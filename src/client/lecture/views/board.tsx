@@ -49,7 +49,7 @@ import type { Jots } from '../jot/state.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
-import { UnitView, WriteCard } from './write.js'
+import { heldUnits, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
   readonly segments?: readonly Segment[] | undefined
   readonly questionTopic?:string|undefined
@@ -314,7 +314,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     return (
       <div className="dt2-wb-desk" data-dt2-wb-desk={pictures.length}>
         {facts.length > 0 && <div className="dt2-wb-facts" role="group" aria-label={copy.deskFacts}>{facts.map(({ at, from, units }) => {
-          return <div key={`${at}-${from}`} data-beat={at} data-at={at} className="dt2-wb-item dt2-wb-fact"><div className="dt2-wb-line"><div className="dt2-wb-line-body">{units.map((unit, i) => <UnitView key={i} unit={unit} index={from + i} shown />)}</div></div>{ringsAt(at)}</div>
+          return <div key={`${at}-${from}`} data-beat={at} data-at={at} className="dt2-wb-item dt2-wb-fact"><div className="dt2-wb-line"><div className="dt2-wb-line-body">{heldUnits(units, from, true)}</div></div>{ringsAt(at)}</div>
         })}</div>}
         {pictures.length > 0 && <div className="dt2-wb-cards" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${DESK_WIDEST}px))` }}>{pictures.map((item) => {
           const { at } = item

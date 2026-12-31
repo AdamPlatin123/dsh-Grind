@@ -32,6 +32,7 @@ import type { TeachArgs } from '../../model/lecture/schema.js'
 import { openRetell } from '../../model/lecture/retell.js'
 import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { modelOf } from '../../model/lecture/physics/registry.js'
+import { broughtAlong } from '../../model/lecture/bring.js'
 import { unpictured } from '../../model/lecture/pictured.js'
 import { CALM_MS, unseen, unshown } from '../../model/lecture/seen.js'
 import { spokenAdvice } from '../../model/lecture/spoken.js'
@@ -267,6 +268,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         }
         const owes = missingAtEnd(input.steps)
         if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
+        // 回答里新举一个有形状的例子却没画：他正停下来等，也值得补这一次，不然补了等于没补
+        const undrawn = args.kind === 'answer' && tries === 0 ? unpictured({ kind: args.kind, steps: input.steps, onBoard }) : undefined
+        if (undrawn && !nagged.has(sessionId)) talk.push({ step: 0, message: undrawn })
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = input.steps
@@ -296,6 +300,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           if (!dropped.includes(from + 1)) dropped.push(from + 1)
           return [{ index, line }]
         })
+        if (args.kind === 'lesson') steps = input.steps === steps ? (input.steps = broughtAlong(steps, standing, onBoard)) : broughtAlong(steps, standing, onBoard)
         // 课程术语标注会复制数组，但不会改变已经核验过的绘图动作。
         const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)

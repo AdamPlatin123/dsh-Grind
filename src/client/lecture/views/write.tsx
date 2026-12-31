@@ -8,6 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { findSnippet, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
 import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/types.js'
+import { closing, Held, opening } from '../../ui/hold.js'
 import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
@@ -26,6 +27,24 @@ export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly
   return <span data-u={index} className={shown ? 'dt2-wb-on' : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
 
+/** 公式和贴着它的标点捆在一起，别让逗号掉到下一行开头。`first`：这一行第一个字在整块里是第几个。 */
+export function heldUnits(units: readonly Unit[], first: number, shown?: boolean): ReactNode[] {
+  const views = units.map((unit, i) => <UnitView key={first + i} unit={unit} index={first + i} {...(shown ? { shown } : {})} />)
+  const out: ReactNode[] = []
+  const sign = (at: number, test: (text: string) => string): boolean => { const unit = units[at]; return unit !== undefined && unit.kind !== 'math' && !unit.code && test(unit.ch) !== '' }
+  for (let i = 0; i < units.length;) {
+    let at = i
+    while (sign(at, opening)) at++
+    const unit = units[at]
+    let end = at + 1
+    while (sign(end, closing)) end++
+    if (unit?.kind === 'math' && !unit.display && end - i > 1) out.push(<Held key={`h${first + i}`}>{views.slice(i, end)}</Held>)
+    else { end = Math.max(at, i + 1); out.push(...views.slice(i, end)) }
+    i = end
+  }
+  return out
+}
+
 /** 圈边上的一句：接在第几个字所在的那一行底下。 */
 interface Beside { readonly mark: At<MarkAction>; readonly from: number; readonly no: number }
 /** 文字内容不变就不重画，已经显示出来的字才不会被 React 改回去。 */
@@ -33,7 +52,8 @@ const Ink = memo(function Ink({ blocks, asides, player }: { readonly blocks: rea
   let index = 0
   return blocks.map((block, at) => {
     const first = index
-    const units = block.units.map((unit) => <UnitView key={index} unit={unit} index={index++} />)
+    const units = heldUnits(block.units, first)
+    index += block.units.length
     return (
       <div key={at} className={`dt2-wb-line dt2-wb-line-${block.kind}`}>
         {block.marker !== undefined && <span className="dt2-wb-marker" data-u={first}>{block.marker}</span>}

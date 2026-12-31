@@ -208,6 +208,7 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 /* 四支马克笔轮着用：流程图的方框、学习路线的模块 */
 /* 宿主会把公式放大 1.21 倍，这里压回跟旁边的字一样大 */
 .dt2-math > span, .dt2-math > span > span { margin: 0; font-size: 1em; }
+.dt2-held { white-space: nowrap; }
 .dt2-tone-0 { --n: var(--dt2-accent); } .dt2-tone-1 { --n: var(--dt2-teal); } .dt2-tone-2 { --n: var(--dt2-amber); } .dt2-tone-3 { --n: var(--dt2-coral); } .dt2-tone-4 { --n: var(--dt2-plum); } .dt2-tone-5 { --n: var(--dt2-moss); }
 
 /* 开场、备课、读不出来：一幅画、一句话、一个按钮 */

@@ -11,7 +11,7 @@ import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
 import { LikeThis } from './from-exam.js'
 import { useGaugeText } from './gauge-text.js'
-import { Often } from './often.js'
+import { Often, oftenOf } from './often.js'
 import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, skipQuiz, useCourse } from './state.js'
@@ -19,12 +19,12 @@ import { useCourseText } from './text.js'
 import { Line, Words } from '../ui/words.js'
 import { awaitsWork, WorkCard } from './work.js'
 
-/** 全部未答对时，可以挑一个有依据的起点。先选有具体作答的题。 */
-function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: CourseView; quiz: QuizView; onChat: (() => void) | undefined }): ReactNode {
+/** 全部未答对时，可以挑一个有依据的起点。先选反复错的那一处，再选有具体作答的题。 */
+function OneStep({ lesson, view, quiz, again, onChat }: { lesson: LessonView; view: CourseView; quiz: QuizView; again: QuizItem | undefined; onChat: (() => void) | undefined }): ReactNode {
   const copy = useCourseText()
   const { busy } = useCourse()
   const [sent, setSent] = useState(false)
-  const item = quiz.items.find(entry => entry.chosen != null) ?? quiz.items[0]
+  const item = again ?? quiz.items.find(entry => entry.chosen != null) ?? quiz.items[0]
   if (!item) return null
   const home = view.lessons.find(entry => entry.id === item.older?.lesson) ?? lesson
   const number = item.older?.point ?? item.point
@@ -37,9 +37,9 @@ function OneStep({ lesson, view, quiz, onChat }: { lesson: LessonView; view: Cou
     onChat?.()
   }
   return <div data-dt2-first-step="">
-    <p className="dt2-muted"><Line text={copy.oneStep(term ?? text)} /></p>
+    {again ? <Often view={view} lesson={lesson} item={again} onChat={onChat} lead /> : <p className="dt2-muted"><Line text={copy.oneStep(term ?? text)} /></p>}
     {sent ? <span role="status">{copy.askedOne}</span> :
-      <button type="button" className="dt2-btn-link" data-dt2-action="try-one" disabled={busy} onClick={() => { void tryOne() }}><Icon name="quiz" size={16} />{copy.tryOne}</button>}
+      <button type="button" className={again ? 'dt2-btn-link' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} data-dt2-action="try-one" disabled={busy} onClick={() => { void tryOne() }}><Icon name="quiz" size={16} />{copy.tryOne}</button>}
   </div>
 }
 
@@ -62,21 +62,27 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
   const { busy, error } = useCourse()
   const next = view.lessons.find(({ id }) => id === view.next)
   const items = [...quiz.items].sort((a, b) => Number(isRight(a.chosen, a.right)) - Number(isRight(b.chosen, b.right)))
+  // 错了一半以上，先别催着往下走：反复错的那一处放最前面，没有反复错的就先带着练一道
+  const shaky = quiz.correct * 2 < quiz.items.length
+  const wrong = items.filter((item) => !isRight(item.chosen, item.right))
+  const again = wrong.map((item) => ({ item, found: oftenOf(view, lesson, item) })).filter(({ found }) => found && !found.mended).sort((a, b) => b.found!.count - a.found!.count)[0]
+  const onward = shaky || awaitsWork(lesson) ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'
   return (
     <div className="dt2-cq-result" data-dt2-quiz-result={`${quiz.correct}/${quiz.items.length}`}>
       <header>
         <TutorFace size={56} mood="talk" />
         <h2>{copy.resultTitle(quiz.correct, quiz.items.length)}</h2>
         <span className="dt2-cq-row" aria-hidden="true">{quiz.items.map((item, i) => <i key={i} data-right={isRight(item.chosen, item.right)} />)}</span>
-        {quiz.correct === 0 ? <OneStep key={quiz.no} view={view} lesson={lesson} quiz={quiz} onChat={onChat} /> :
+        {quiz.correct === 0 ? <OneStep key={quiz.no} view={view} lesson={lesson} quiz={quiz} again={again?.item} onChat={onChat} /> :
           <p className="dt2-muted">{quiz.correct === quiz.items.length ? copy.resultAll : items.some(item => item.chosen === null) ? copy.resultUnsure : copy.resultMore}</p>}
+        {quiz.correct > 0 && shaky && again && <Often view={view} lesson={lesson} item={again.item} onChat={onChat} lead />}
         <div className="dt2-row">
           {/* 题先做完了，课还没听完：先回去听完 */}
           {lesson.kind === 'lesson' && !lesson.taught
             ? <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="hear-rest" onClick={() => showTab('board')}>{copy.hearRest}</button>
             : next && next.id !== lesson.id
-            ? <button type="button" className={awaitsWork(lesson) ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
-            : <button type="button" className={awaitsWork(lesson) ? 'dt2-btn dt2-btn-lg' : 'dt2-btn dt2-btn-accent dt2-btn-lg'} onClick={showRoute}>{copy.toRoute}</button>}
+            ? <button type="button" className={onward} data-dt2-action="next-lesson" disabled={busy} onClick={() => { void openLesson(next) }}><Line text={copy.nextLesson(next.title)} /><Icon name="forward" /></button>
+            : <button type="button" className={onward} onClick={showRoute}>{copy.toRoute}</button>}
           <button type="button" className="dt2-btn dt2-btn-lg" data-dt2-action="retake" disabled={busy} onClick={() => { void requestQuiz(lesson.id) }}>{copy.retake}</button>
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}

@@ -31,17 +31,23 @@ function wordsIn(step: Step): string {
 }
 const kinds = (text: string, words: RegExp): Set<string> => new Set([...text.matchAll(words)].map(([one]) => one.toLowerCase()))
 
-/** 这一段少的是哪种图。不少就是 undefined。 */
+/** 回答里又举了一个新的：「换一个新节点」「看一道没做过的新题」。 */
+const ANOTHER = /换一?[个道条组]|另[一外][一]?[个道条组]|再[来看举]一?[个道条组]|新(?:的|一)?(?:例子?|节点|电路|斜面|三角形|图形?|题)|\b(?:another|a (?:new|different|second)) \w+/i
+
+/** 这一段少的是哪种图。不少就是 undefined。回答多半指着板上已经有的图，只管里面新举的那一个。 */
 export function unpictured({ kind, steps, onBoard }: { readonly kind: SegmentKind; readonly steps: readonly Step[]; readonly onBoard: ReadonlyMap<string, Element> }): string | undefined {
-  if (kind !== 'lesson' || steps.length < 2) return undefined
+  const from = kind === 'answer' ? steps.findIndex(({ say }) => ANOTHER.test(say)) : 0
+  const own = from < 0 ? [] : steps.slice(from)
+  if (own.length < 2) return undefined
   const typeOf = (action: ReturnType<typeof stepActions>[number]): string => ('target' in action ? onBoard.get(action.target)?.type ?? '' : action.type)
-  if (steps.flatMap(stepActions).some((action) => { const type = typeOf(action); return SIGHTS.has(type) && !WORDS_ONLY.has(type) })) return undefined
-  const told = steps.map(wordsIn)
+  if (own.flatMap(stepActions).some((action) => { const type = typeOf(action); return SIGHTS.has(type) && !WORDS_ONLY.has(type) })) return undefined
+  const told = own.map(wordsIn)
   for (const { what, words, with: tool } of SHAPES) {
     // 至少两步在说它，或者一步里说了三样，才是这一段的正事
     const counts = told.map((text) => kinds(text, words).size)
-    const at = counts.findIndex((many) => many >= 2)
-    if (at < 0 || (counts.filter((many) => many >= 2).length < 2 && Math.max(...counts) < 3)) continue
+    const first = counts.findIndex((many) => many >= 2)
+    const at = first + from
+    if (first < 0 || (counts.filter((many) => many >= 2).length < 2 && Math.max(...counts) < 3)) continue
     const ready = [...onBoard.values()].filter(({ type }) => SIGHTS.has(type) && !WORDS_ONLY.has(type)).map(({ id, type }) => `${id} (${type})`)
     return `step ${at + 1} speaks of ${what}, and the learner has only words, formulas or a table in front of them. A table cannot show that. Draw this very case (${tool}) with its own names and values at step ${at + 1} and speak to it${ready.length > 0 ? `, or bring back the drawing that shows exactly this case (${ready.join(', ')})` : ''}`
   }

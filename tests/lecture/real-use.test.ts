@@ -7,6 +7,7 @@ import type { Chalk } from '../../src/model/lecture/chalk/types.js'
 import { plainMath } from '../../src/model/lecture/labels.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { dollared } from '../../src/model/lecture/loose.js'
+import { broughtAlong } from '../../src/model/lecture/bring.js'
 import { unpictured } from '../../src/model/lecture/pictured.js'
 import { dotsClear, endsOf, placesOf, rectOf, tagsOf } from '../../src/model/lecture/scene.js'
 import type { ScenePart, Vec } from '../../src/model/lecture/scene.js'
@@ -28,7 +29,31 @@ describe('换一道题也要有这一道的图', () => {
     const board = new Map([['old', { id: 'old', type: 'chalk' } as unknown as Element]])
     expect(unpictured({ kind: 'lesson', steps: [...spoken, step('回到这张。', { type: 'point', target: 'old' })], onBoard: board })).toBeUndefined()
   })
+  it('回答、补讲里新举的例子也要画；指着原来那张讲的不催', () => {
+    const mend = [step('你三次都把两个电流相减。', { type: 'write', id: 'd', text: '共同的岔口' }), ...spoken]
+    expect(unpictured({ kind: 'answer', steps: mend, onBoard: none })).toMatch(/at step 2/)
+    expect(unpictured({ kind: 'answer', steps: [step('节点 A 上的支路电流，参考方向指向节点。', { type: 'write', id: 'x', text: '好' }), spoken[1]!], onBoard: none })).toBeUndefined()
+    expect(unpictured({ kind: 'answer', steps: [...mend, step('看图。', { type: 'chalk', id: 'c', domain: 'circuit', parts: [] })], onBoard: none })).toBeUndefined()
+  })
   it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
+})
+
+describe('嘴上说「图上」，图就得在眼前', () => {
+  const board = new Map([['lens', { type: 'physics' }], ['task', { type: 'table' }]] as [string, Element][])
+  const before = [{ steps: [step('先看这片镜片。', { type: 'physics', id: 'lens', model: 'lens' }), step('列出来。', { type: 'table', id: 'task', rows: [['a', 'b'], ['1', '2']] })] }]
+  const calc = step('把数代进去。', { type: 'derive', id: 'd', lines: [{ tex: 'v=30' }] })
+  const brings = (steps: Step[], had = before): unknown[] => broughtAlong(steps, had, board).map((one) => one.beside ?? null)
+  it('这一段还没有图，把最近讲过的那张搬过来，只搬一次', () => {
+    expect(brings([calc, step('图上像高与物高之比，该怎么算？', undefined), step('图上还有一处。', undefined)])).toEqual([null, { type: 'show', target: 'lens' }, null])
+  })
+  it('这一步、前面或下一步自己有图的，不搬；没有图可搬的，不动', () => {
+    expect(brings([step('回到图上。', { type: 'show', target: 'lens' })])).toEqual([null])
+    expect(brings([step('画在图上看看。', undefined), step('画。', { type: 'plot', id: 'p', fn: 'x' })])).toEqual([null, null])
+    expect(brings([step('图上的点。', undefined)], [])).toEqual([null])
+  })
+  it('「地图上」「意图」不是说板上的图', () => {
+    expect(brings([step('他家在地图上的 (−2, 1)。', undefined), step('这句话的意图在这里。', undefined)])).toEqual([null, null])
+  })
 })
 
 describe('示意图里的字让开线', () => {
