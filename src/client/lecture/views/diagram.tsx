@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 
-import { LINE_H, NOTE_H, THING_H, curveAt, findRoute, layoutDiagram, textWidth, tokenSpan, wrapValue } from '../../../model/lecture/layout.js'
+import { LINE_H, NOTE_H, THING_H, curveAt, findRoute, layoutDiagram, wrapValue } from '../../../model/lecture/layout.js'
+import { stepAside, TOKEN_H, tokenSpan, tokenWidth } from '../../../model/lecture/moving.js'
 import { lightAngle } from '../../../model/lecture/things.js'
 import type { Thing } from '../../../model/lecture/things.js'
 import { plainMath } from '../../../model/lecture/ink.js'
@@ -27,12 +28,12 @@ function Token({ send, layout, player }: { readonly send: At<SendAction>; readon
   const p = useProgress(player, send.beat)
   const route = findRoute(layout, send.action.from, send.action.to)
   if (!route || p === 0) return null
-  const width = textWidth(send.action.label, 12.8) + 18
+  const width = tokenWidth(send.action.label)
   const [start, end] = tokenSpan(layout, route, send.action.from, send.action.to, width)
   const at = curveAt(route, start + (end - start) * ease(clamp01(p * 1.1)))
   return (
     <g className="dt2-wb-token" transform={`translate(${at.x} ${at.y})`}>
-      <rect x={-width / 2} y={-13} width={width} height={26} rx={13} />
+      <rect x={-width / 2} y={-TOKEN_H / 2} width={width} height={TOKEN_H} rx={TOKEN_H / 2} />
       <text y={4.5}><Label text={send.action.label} /></text>
     </g>
   )
@@ -104,10 +105,11 @@ export function DiagramCard({ item: raw, player, width, active }: {
           const drawn = slot(layout.nodes.length + i)
           if (drawn === 0) return null
           const name = spots.edge(labelOf(edge.from), labelOf(edge.to), edge.label)
+          const aside = moving && stepAside(layout, i, moving.action)
           return (
             <g key={`${edge.from}>${edge.to}`}>
               <path className="dt2-wb-edge" {...spot(`e${i}`, name, 'line')} d={`M${a.x} ${a.y}Q${c.x} ${c.y} ${b.x} ${b.y}`} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - drawn} markerEnd={drawn === 1 ? `url(#dt2-wb-arrow-${domId(item.at)})` : undefined} />
-              {label?.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H} opacity={drawn}><Label text={line} /></text>)}
+              {label && <g className="dt2-wb-edge-note" style={aside ? { transform: `translate(${aside.x}px, ${aside.y}px)` } : undefined} opacity={aside === null ? 0 : drawn}>{label.lines.map((line, n) => <text key={n} className="dt2-wb-edge-label" {...spot(`e${i}`, name)} x={label.at.x} y={label.at.y + n * NOTE_H}><Label text={line} /></text>)}</g>}
             </g>
           )
         })}

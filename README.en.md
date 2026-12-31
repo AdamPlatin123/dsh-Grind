@@ -165,6 +165,10 @@ You choose whether to use each paid option.
 - DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). The same goes for pictures if you set “Pictures from the web” to the whole web, at most 6 searches in one lesson. Each request currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
 - Pasting a public link or choosing from the guide incurs no search fee. Pages that require a login or scripts may fail to load. You can save an accessible page as a PDF and add the file.
 
+**Does it only work with DeepSeek models?**
+
+No. Any model you have set up in DSH works, including ones from other providers. Add it in DSH's settings first, then pick it under "Model" at the top right of the home page. How well it teaches and draws depends on the model.
+
 **Where do my books and records go?**
 
 They stay on your computer. I don't receive any of it.

@@ -45,8 +45,10 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-today-date { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 0 0 18px; font-size: 38px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 .dt2-today-date small { color: var(--dt2-muted); font-size: 16px; font-weight: 500; letter-spacing: 0; }
 .dt2-tutor { flex: none; width: auto; height: 252px; margin-bottom: -4px; animation: dt2-print 820ms var(--dt2-inout) both; }
-.dt2-today { isolation: isolate; }
+.dt2-today { isolation: isolate; } .dt2-today > .dt2-home-new { margin: 24px 0 44px; }
 .dt2-tutor[data-behind] { position: relative; z-index: -1; margin-bottom: -10px; }
+/* 第一次来的：下面先是「今天想学点什么？」那一行字，她站到再下面的输入框上 */
+.dt2-today:has(> .dt2-home-new) .dt2-tutor { margin-bottom: -67px; } .dt2-today:has(> .dt2-home-new) .dt2-tutor[data-behind] { margin-bottom: -73px; }
 .dt2-bubble { position: relative; margin: 0; padding: 18px 12px 10px 22px; border-radius: 24px; background: var(--dt2-tint); }
 /* 气泡的尾巴指着鲸鱼娘；简约模式里她不在，也就没有尾巴 */
 .dt2-today-top:not(:has(> .dt2-tutor)) { grid-template-columns: minmax(0, 1fr); padding-right: 8px; } .dt2-today-top:not(:has(> .dt2-tutor)) .dt2-bubble::after { display: none; }
@@ -173,7 +175,7 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-snips { grid-column: 2 / -1; min-width: 0; } .dt2-snips > p { margin: 8px 0 0; font-size: 14px; font-weight: 600; } .dt2-snips > small { display: block; margin-top: 10px; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; }
 body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snips > div { display: flex; margin: 10px 12px 0 0; padding: 4px 0 8px; } .dt2-snips > div > span { flex: 0 1 230px; min-width: 0; height: 84px; margin-right: -26px; padding: 8px 10px; overflow: hidden; border-radius: 3px; background: #fff; box-shadow: 0 0 0 0.5px rgba(31, 53, 110, 0.24), 0 8px 18px -10px rgba(31, 53, 110, 0.55); transform: rotate(-1.4deg); animation: dt2-snipped 460ms var(--dt2-spring) backwards; } .dt2-snips > div > span:nth-child(2) { transform: translateY(4px) rotate(1.1deg); animation-delay: 90ms; } .dt2-snips > div > span:nth-child(3) { margin-right: 0; transform: translateY(1px) rotate(-0.6deg); animation-delay: 180ms; } .dt2-snips .dt2-clip { width: 360px; }
 @keyframes dt2-snipped { from { opacity: 0; transform: translateY(-16px) rotate(4deg); } }
-.dt2-toc-pages { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; } .dt2-toc-pages > .dt2-input { width: 76px; min-height: 34px; padding: 4px 10px; }
+.dt2-toc-pages { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; } .dt2-toc-pages > .dt2-input { width: 76px; min-height: 34px; padding: 4px 10px; } .dt2-toc-pages > .dt2-input:not(:focus), .dt2-scan-ways > .dt2-btn:not(.dt2-btn-accent, .dt2-btn-quiet) { box-shadow: inset 0 0 0 1px var(--dt2-line); }
 .dt2-drop { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px dashed #f59a23; border-radius: inherit; background: color-mix(in srgb, var(--dt2-amber-tint) 40%, var(--dt2-raised)); color: var(--dt2-amber-ink); text-align: center; pointer-events: none; } .dt2-drop > b { color: var(--dt2-text); font-size: 17px; } .dt2-drop > span { color: var(--dt2-muted); font-size: 13px; }
 /* 三种学法 */
 .dt2-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }

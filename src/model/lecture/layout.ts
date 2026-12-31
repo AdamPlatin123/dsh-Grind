@@ -29,12 +29,12 @@ const ROW_GAP = 60
 /** 方框里有小图时，字往下让这么多。 */
 export const THING_H = 56
 export const LINE_H = 17
-const NODE_PAD = 28
+export const NODE_PAD = 28
 const PAD = 14
 const MIN_CELL = 118
 const MAX_CELL = 200
 /** 箭头上的字：字号、行高，一行最宽多少；离方框至少留这么多，箭头也露得出来。 */
-const NOTE = 12
+export const NOTE = 12
 export const NOTE_H = 15
 const NOTE_W = NOTE * 6.5
 const NOTE_GAP = 12
@@ -89,9 +89,9 @@ function leave(box: NodeBox, toward: Pt, gap: number): Pt {
 
 /** 箭头上的一句话：折好的行，最宽的一行多宽。 */
 interface Note { readonly lines: readonly string[]; readonly w: number }
-interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+export interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 const inside = (p: Pt, area: Area): boolean => p.x > area.left && p.x < area.right && p.y > area.top && p.y < area.bottom
-const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top
+export const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top
 
 /** 字贴着线写：先试线的上面（竖线是右边），再试另一边，最后才压在线上。不碰方框、箭头尖和别的字，能不压别的线就不压。 */
 function placeNote(curve: EdgeCurve, note: Note, width: number, boxes: readonly NodeBox[], placed: readonly Area[], others: readonly EdgeCurve[]): Area {
@@ -228,20 +228,6 @@ export function findRoute(layout: DiagramLayout, from: string, to: string): Pick
   if (forward) return forward
   const back = layout.edges.find(({ edge }) => edge.from === to && edge.to === from)
   return back && { a: back.b, c: back.c, b: back.a }
-}
-
-/** 方块沿线走的起止位置：停在方框外面，不盖住框里的字。两框离得太近时只好全程走。 */
-export function tokenSpan(layout: DiagramLayout, route: Pick<EdgeCurve, 'a' | 'b' | 'c'>, from: string, to: string, width: number): readonly [number, number] {
-  const clear = (id: string, t: number): boolean => {
-    const box = layout.nodes.find((node) => node.id === id)
-    const p = curveAt(route, t)
-    return !box || p.x + width / 2 < box.x || p.x - width / 2 > box.x + box.w || p.y + 13 < box.y || p.y - 13 > box.y + box.h
-  }
-  let start = 0
-  let end = 1
-  while (start < 1 && !clear(from, start)) start += 0.02
-  while (end > 0 && !clear(to, end)) end -= 0.02
-  return end - start < 0.2 ? [0, 1] : [start, end]
 }
 
 export interface PlotLayout {
