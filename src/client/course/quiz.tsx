@@ -16,7 +16,7 @@ import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
 import { answerQuiz, askAbout, askInChat, openLesson, quizSource, requestQuiz, showRoute, showTab, skipQuiz, useCourse } from './state.js'
 import { useCourseText } from './text.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { awaitsWork, WorkCard } from './work.js'
 
 /** 全部未答对时，可以挑一个有依据的起点。先选反复错的那一处，再选有具体作答的题。 */
@@ -88,7 +88,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
       {lesson.work && <WorkCard work={lesson.work} />}
-      <ul>
+      <Roomy><ul>
         {items.map((item, index) => {
           const right = isRight(item.chosen, item.right)
           return (
@@ -107,7 +107,7 @@ function Result({ view, lesson, quiz, onChat }: { readonly view: CourseView; rea
             </li>
           )
         })}
-      </ul>
+      </ul></Roomy>
     </div>
   )
 }

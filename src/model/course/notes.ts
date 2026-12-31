@@ -95,14 +95,14 @@ const LABELS = {
     page: '考前这一页', step: '第一步：', mixed: '当时选成了：', notGone: '（没过，只看第一步）',
     key: '记住', example: '举例', careful: '容易错', plain: '', term: '术语', def: '定义', learned: '学了什么', slipsCareful: '容易弄错的地方', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', astray: '（解析里的 A、B、C 是出题时的选项顺序）', paused: '停下来的地方', own: '我自己是这么讲的', pending: '（未核对完整）',
     told: (what: string, said: string) => `自己讲的时候说「${what}」，没讲清${said && `：${said}`}`, left: (what: string, said: string) => `自己讲的时候漏了「${what}」${said && `：${said}`}`,
-    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
+    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, wrote: (what: string, said: string) => `「${what}」自己写的时候写错了${said && `：${said}`}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
     lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
   },
   en: {
     page: 'The page before the exam', step: 'First step: ', mixed: 'You had chosen: ', notGone: ' (not gone over, first step only)',
     key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', term: 'Term', def: 'Definition', learned: 'What it covered', slipsCareful: 'Easy to get wrong', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', astray: ' (A, B, C in this explanation follow the order the question was written in)', paused: 'Where you paused', own: 'How I explained it', pending: ' (not reviewed in full)',
     told: (what: string, said: string) => `Said “${what}”, which was not clear${said && `: ${said}`}`, left: (what: string, said: string) => `Left out “${what}”${said && `: ${said}`}`,
-    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
+    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, wrote: (what: string, said: string) => `“${what}” went wrong when you wrote it out${said && `: ${said}`}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
     lesson: (no: number, title: string) => `Lesson ${no}: ${title}`, from: (date: string) => `Collected from the board and quizzes, ${date}`,
   },
 } as const

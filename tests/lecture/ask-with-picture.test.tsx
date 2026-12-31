@@ -8,6 +8,7 @@ import { foldBoard } from '../../src/client/lecture/fold.js'
 import { paired } from '../../src/client/lecture/views/ask.js'
 import { fitting } from '../../src/client/lecture/views/keep-clear.js'
 import { fnName, ownName } from '../../src/client/lecture/views/plot-names.js'
+import { Line, Roomy } from '../../src/client/ui/words.js'
 import { SheetView } from '../../src/client/lecture/views/sheet.js'
 import type { Segment } from '../../src/model/lecture/types.js'
 
@@ -40,6 +41,11 @@ describe('写在图上和笔记里的字', () => {
   })
   it('写给程序看的函数换成记号', () => {
     expect(['sqrt(x)', 'sqrt(x+1)-2', '2*abs(x)', 'exp(-x)', 'sqrt(x', 'sin(pi*x)'].map((fn) => fnName(fn))).toEqual(['y = √x', 'y = √(x + 1) − 2', 'y = 2|x|', 'y = e⁻ˣ', 'y = sqrt(x', 'y = sin(π·x)'])
+  })
+  it('题目里的分数按正常大小排，别处照旧', () => {
+    const text = '$\\frac{22}{3}$ 和 $x^2$'
+    const plain = renderToStaticMarkup(<Line text={text} />), roomy = renderToStaticMarkup(<Roomy><Line text={text} /></Roomy>)
+    expect([plain.includes('displaystyle="true"'), roomy.split('displaystyle="true"').length]).toEqual([false, 2])
   })
   it('笔记里只有一个字母的，不单独摆一行', () => {
     const html = (tex: string): string => renderToStaticMarkup(<SheetView sheet={{ words: [{ word: '焦距', def: '焦点到光心的距离，用 $f$ 表示。', tex }], learned: [] } as never} />)

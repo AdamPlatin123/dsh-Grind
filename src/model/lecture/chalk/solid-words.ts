@@ -1,8 +1,8 @@
 import type {Inquiry,Part} from './types.js'
 import {letters,type Point} from './solid-space.js'
 
-const objects=/正方体|立方体|长方体|直四棱柱|球体|球面|球心|圆[柱锥]|圆管|底板|轴套|套筒|方块|矩形块|机械制图|工程制图|机械装配|零件装配|装配图|爆炸图|第一角法|三视图|剖视图|通孔|盲孔|空间几何|立体几何|剖切平面|体对角线|半径.{0,20}的?球|球.{0,15}截[面圆]|截[面圆].{0,15}球|\b(?:cube|cuboid|cylinder|cone|sphere|rectangular prism|orthographic|first.angle|sectional views?|section (?:plane|view)|cutting plane|solid geometry|exploded view|mechanical assembly|bushing|blind hole|through hole)\b/i
-const outside=/静电|高斯面|导体球|势能|抛体|自由落体|万有引力|向心力|球面坐标|二次曲面|滚动|力矩|质心|气缸|弹簧|抛出|摆球|旋转体积分|高斯定律|球形电容|压强|浮力|热传导|地球|月球|星球|圆柱坐标|圆柱电容|electr|gravit|pressure|centripetal|projectile|cylindrical coordinates|spherical coordinates/i
+const objects=/旋转体|圆盘法|垫圈法|绕\s*\$?[xy]\$?\s*轴(?:旋转|转)|solids? of revolution|(?:disk|disc|washer) method|正方体|立方体|长方体|直四棱柱|球体|球面|球心|圆[柱锥]|圆管|底板|轴套|套筒|方块|矩形块|机械制图|工程制图|机械装配|零件装配|装配图|爆炸图|第一角法|三视图|剖视图|通孔|盲孔|空间几何|立体几何|剖切平面|体对角线|半径.{0,20}的?球|球.{0,15}截[面圆]|截[面圆].{0,15}球|\b(?:cube|cuboid|cylinder|cone|sphere|rectangular prism|orthographic|first.angle|sectional views?|section (?:plane|view)|cutting plane|solid geometry|exploded view|mechanical assembly|bushing|blind hole|through hole)\b/i
+const outside=/静电|高斯面|导体球|势能|抛体|自由落体|万有引力|向心力|球面坐标|二次曲面|滚动|力矩|质心|气缸|弹簧|抛出|摆球|高斯定律|球形电容|压强|浮力|热传导|地球|月球|星球|圆柱坐标|圆柱电容|electr|gravit|pressure|centripetal|projectile|cylindrical coordinates|spherical coordinates/i
 const talking=/不要.{0,8}(?:图|演示|动画)|不用画|不[看用]图|只要文字|just the definition|without a diagram|no diagram/i
 const action=/修改|改成|换[为成]|改[为到]|增大|缩小|切[开展换]|切面|沿|截面|截圆|剖[开切面]|孔径|孔深|钻孔|通孔|盲孔|三视图|装回|拆开|复位|换成|半径|直径|高度|长宽高|移[到动]|加一个|再[加叠添]|装回|合上|section|slice|bore|projection|radius|diameter|height|width|change|move|cut |add |stack |explode|assemble/i
 export const viewCue=/三视图|正投影|工程制图|机械制图|第一角法|主视图|俯视图|左视图|orthographic|three.views?|first.angle|front view|top view/i

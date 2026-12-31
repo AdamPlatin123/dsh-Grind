@@ -3,6 +3,7 @@
 import type {Extrusion} from '../../../model/lecture/labs/drafting-solid.js'
 import {dot,pair,type Body,type Plane,type Point,type World} from '../../../model/lecture/chalk/solid-space.js'
 import {emptyHit,tracer,type Hit} from '../labs/drafting-depth.js'
+import {revolveCast} from './solid-revolve-ray.js'
 export {emptyHit}
 type Cast=(x:number,y:number,z:number,hit:Hit)=>void
 type Interval={lo:number;hi:number}
@@ -140,7 +141,10 @@ function crossCast(b:Body,p:Plane):Cast{
     const d=p.distance-nx*x-ny*y-nz*z
     v[0]=x+d*nx;v[1]=y+d*ny;v[2]=z+d*nz
     if(Math.abs(v[0]-c[0])>s[0]/2||Math.abs(v[1]-c[1])>s[1]/2||Math.abs(v[2]-c[2])>s[2]/2)return
-    if(r){
+    if(b.revolved){
+      const [far,near]=b.revolved.radii((b.revolved.from+b.revolved.to)/2+v[a]-c[a]),q=Math.hypot(v[i]-c[i],v[j]-c[j])
+      if(q>far||q<near)return
+    }else if(r){
       const radial=(v[i]-c[i])**2+(v[j]-c[j])**2
       if(b.part.kind==='sphere'?radial+(v[a]-c[a])**2>r*r:
         radial>(b.part.kind==='cone'?r*(.5-(v[a]-c[a])/s[a]):r)**2)return
@@ -161,7 +165,7 @@ export function ray(w:World,eye:Point,mode:Mode):Cast{
   if((mode==='view'||!w.plane)&&w.bodies.every(b=>(!b.r||b.part.kind==='cylinder')&&!b.holes.length))
     return tracer({pieces:w.bodies.map(b=>b.extrusion)},eye)
   const casts=w.bodies.map(b=>mode==='face'&&w.plane?crossCast(b,w.plane):
-    solidCast(b,eye,mode==='body'?w.plane:undefined))
+    (b.revolved?revolveCast:solidCast)(b,eye,mode==='body'?w.plane:undefined))
   return (x,y,z,h)=>{
     h.depth=-Infinity;h.id=-1
     for(let i=0;i<casts.length;i++)casts[i]!(x,y,z,h)

@@ -10,11 +10,11 @@ import type { IconName } from '../../ui/icons.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 
-export const PAUSE_ICONS: Record<PauseKind, IconName> = { guess: 'edit', pick: 'close', circle: 'circle', ask: 'hand', told: 'chat', left: 'plus' }
+export const PAUSE_ICONS: Record<PauseKind, IconName> = { guess: 'edit', pick: 'close', wrote: 'write', circle: 'circle', ask: 'hand', told: 'chat', left: 'plus' }
 /** 这一处叫什么。图的名字和圈住的东西照板书排；学习者自己打的字原样摆出来，里面的记号不当格式。 */
 export const pauseName = ({ what }: Pause): ReactNode => <Line text={what} />
 /** 副标题直接摆原因的几种：差在哪、其实是怎样。 */
-export const saysWhy = ({ kind }: Pause): boolean => kind === 'guess' || kind === 'pick' || kind === 'told' || kind === 'left'
+export const saysWhy = ({ kind, said }: Pause): boolean => (kind === 'wrote' && said !== '') || kind === 'guess' || kind === 'pick' || kind === 'told' || kind === 'left'
 /** 一次先摆这么多，再多点开看。 */
 const SHOWN = 4
 

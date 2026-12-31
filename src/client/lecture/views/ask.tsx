@@ -4,7 +4,7 @@ import { useState } from 'react'
 
 import { AnswerRow, Choice } from '../../ui/answer.js'
 import { TutorFace } from '../../ui/tutor.js'
-import { Line, Words } from '../../ui/words.js'
+import { Line, Roomy, Words } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
 import { judged, rightOf } from '../../../model/lecture/ask.js'
@@ -35,7 +35,7 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
   const verdict = judged(item.action, item.reply)
   const markOf = (option: string): string | undefined => (open ? undefined : option === right ? 'right' : option === item.reply ? (verdict === false ? 'wrong' : 'picked') : 'rest')
   return (
-    <div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
+    <Roomy><div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
       <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
       <div className="dt2-wb-question" {...spot('q', copy.spots.quote(question))}><Words text={shownOf(question)} /></div>
       {options.length > 0 && <div className="dt2-wb-options" data-pair={paired(options) ? '' : undefined}>{options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }} data-mark={markOf(option)}><span {...spot(`o${i}`, copy.spots.quote(option))}><Line text={shownOf(option)} /></span></Choice>)}</div>}
@@ -53,6 +53,6 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
         </p>
       )}
       {!open && shared && !item.action.replies && <p className="dt2-wb-muted">{copy.sharedNote}</p>}
-    </div>
+    </div></Roomy>
   )
 }

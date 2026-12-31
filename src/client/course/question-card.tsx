@@ -10,7 +10,7 @@ import { pointsByPlace } from '../../model/options.js'
 import { Choice } from '../ui/answer.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { useChoiceKeys } from './parts.js'
 import { useCourseText } from './text.js'
 
@@ -71,7 +71,7 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, on
       </div>
   )
   return (
-    <div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
+    <Roomy><div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
       <div className="dt2-grill-top">
         <span className="dt2-grill-dots" aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-on={i <= at ? '' : undefined} />)}</span>
         <span>{copy.counter(at + 1, total)}</span>
@@ -112,6 +112,6 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, on
         </div>
       )}
       {failed && <p className="dt2-error" role="alert">{copy.failed}</p>}
-    </div>
+    </div></Roomy>
   )
 }

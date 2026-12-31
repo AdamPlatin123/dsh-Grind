@@ -4,6 +4,7 @@
 import { readable } from './readable.js'
 import {block,bounds,cylinder,type Axis,type Extrusion,type Finish,type Point} from '../labs/drafting-solid.js'
 import type {Chalk,Part} from './types.js'
+import {cells,revolved,type Revolved} from './solid-revolve.js'
 export type {Axis,Finish,Point}
 export const axes:Axis[]=[0,1,2]
 export const basis:Point[]=[[1,0,0],[0,1,0],[0,0,1]]
@@ -16,11 +17,11 @@ export const sub=(a:Point,b:Point):Point=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
 export const unit=(a:Point)=>scale(a,1/Math.hypot(...a))
 export const pair=(a:Axis):[Axis,Axis]=>a===0?[1,2]:a===1?[0,2]:[0,1]
 export const pretty=(n:number)=>readable(n).toString().replace(/^-/,'−')
-export const isBody=(p:Part)=>['box','cube','cylinder','sphere','cone'].includes(p.kind)
+export const isBody=(p:Part)=>['box','cube','cylinder','sphere','cone','revolve'].includes(p.kind)
 export const limit=64
 export interface Body{
   part:Part; id:number; a:Axis; center:Point; size:Point; r:number; finish:Finish
-  extrusion:Extrusion; holes:Hole[]; start:Point; shift:Point
+  extrusion:Extrusion; holes:Hole[]; start:Point; shift:Point; revolved?:Revolved|undefined
 }
 export interface Hole{
   part:Part; id:number; a:Axis; center:Point; size:Point; r:number; blind:boolean; extrusion:Extrusion
@@ -61,6 +62,15 @@ export function span(b:Body,d:Point):[number,number]{
     const r=b.r*Math.hypot(...d)
     return [x-r,x+r]
   }
+  if(b.revolved){
+    const [i,j]=pair(b.a),m=Math.hypot(d[i],d[j]),h=b.size[b.a]
+    let lo=Infinity,hi=-Infinity
+    b.revolved.outer.forEach((q,n)=>{
+      const s=x+(n/cells-.5)*h*d[b.a],r=Math.sqrt(q)*m
+      lo=Math.min(lo,s-r);hi=Math.max(hi,s+r)
+    })
+    return [lo,hi]
+  }
   if(b.part.kind==='cone'){
     const [i,j]=pair(b.a),dy=b.size[b.a]*d[b.a]/2,r=b.r*Math.hypot(d[i],d[j])
     return [x+Math.min(dy,-dy-r),x+Math.max(dy,-dy+r)]
@@ -80,11 +90,13 @@ export function extent(bodies:Body[],d:Point,sweep=false):[number,number]{
 
 const colors:Finish[]=['enamel','brass','jade','steel']
 function body(p:Part,index:number,base:Body|undefined,move:Part|undefined,t:number):Body{
-  const a=axis(p),length=(key:string)=>val(p,key,undefined,true)
-  const r=p.kind==='box'||p.kind==='cube'?0:length('r')
+  const turned=p.kind==='revolve'?revolved(p):undefined
+  const a=axis(p,turned?0:2),length=(key:string)=>val(p,key,undefined,true)
+  const r=turned?turned.max:p.kind==='box'||p.kind==='cube'?0:length('r')
   const size:Point=p.kind==='box'?[length('w'),length('d'),length('h')]:
-    p.kind==='cube'?Array(3).fill(length('size')) as Point:radialSize(a,r,p.kind==='sphere'?2*r:length('h'))
+    turned?radialSize(a,r,turned.to-turned.from):p.kind==='cube'?Array(3).fill(length('size')) as Point:radialSize(a,r,p.kind==='sphere'?2*r:length('h'))
   let start:Point=[val(p,'x',0),val(p,'y',0),val(p,'z',0)]
+  if(turned)start[a]+=(turned.from+turned.to)/2
   if(base)start=add(start,base.start)
   if(p.face!==undefined){
     if(!base||typeof p.face!=='string'||!/^[-+]?[xyz]$/.test(p.face))
@@ -96,11 +108,11 @@ function body(p:Part,index:number,base:Body|undefined,move:Part|undefined,t:numb
   const shift=base?add(base.shift,motion):motion,center=add(start,scale(shift,t))
   if(p.finish!==undefined&&!colors.includes(p.finish as Finish))fail(p,'finish = enamel | brass | jade | steel')
   const finish=(p.finish??colors[index%4]) as Finish
-  return {part:p,id:index,a,center,start,shift,size,r,finish,holes:[],extrusion:extrude(a,center,size,r,index,finish)}
+  return {part:p,id:index,a,center,start,shift,size,r,finish,holes:[],extrusion:extrude(a,center,size,r,index,finish),...turned&&{revolved:turned}}
 }
 function bore(b:Body,p:Part,id:number){
   const a=axis(p,b.a),r=val(p,'r',undefined,true),depth=val(p,'depth',b.size[a],true)
-  if(['sphere','cone'].includes(b.part.kind)||b.r&&a!==b.a)
+  if(['sphere','cone','revolve'].includes(b.part.kind)||b.r&&a!==b.a)
     fail(p,'孔限于方块或同轴向的圆柱 / bores require a block or an axial cylinder')
   if(depth>b.size[a])fail(p,'孔深超过实体厚度 / depth exceeds thickness')
   if(p.side!==undefined&&p.side!=='-'&&p.side!=='+')fail(p,'side = + | -')
@@ -128,7 +140,7 @@ function plane(p:Part,bodies:Body[],t:number):Plane{
 }
 
 const fields:Record<string,string>={
-  box:'w d h',cube:'size',cylinder:'axis r h',sphere:'r',cone:'axis r h',
+  box:'w d h',cube:'size',cylinder:'axis r h',sphere:'r',cone:'axis r h',revolve:'axis fn inner from to',
   hole:'of r axis u v depth side',slice:'axis normal from pos',move:'of dx dy dz',views:'',
 }
 export function world(scene:Chalk):World{

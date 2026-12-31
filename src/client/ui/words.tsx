@@ -1,6 +1,6 @@
 /** 导师写的字：代码、`**重点**`，还有 `$x^2$` 这样的公式。课程、提问和表格都用它，不会把 $ 和星号原样露出来。 */
 import type { ReactNode } from 'react'
-import { Fragment } from 'react'
+import { createContext, Fragment, useContext } from 'react'
 
 import { dollared, uncoded } from '../../model/lecture/loose.js'
 import { struck } from '../../model/text.js'
@@ -10,6 +10,15 @@ import { tex } from './tex.js'
 
 /** 「$5 和 $10」是钱：开头的 $ 后面、结尾的 $ 前面不能是空格，结尾的 $ 后面不能是数字。 */
 const MATH = /(\$\$[^$]+\$\$|\$(?!\s)[^$\r\n]*[^$\s]\$(?!\d))/
+
+/** 题目、选项和解析里的分数、积分按正常大小排。夹在行里的那种小分数，做题的时候得凑近了看。 */
+const RoomyContext = createContext(false)
+export const Roomy = ({ children }: { readonly children: ReactNode }): ReactNode => <RoomyContext.Provider value>{children}</RoomyContext.Provider>
+const TALL = /\\(?:[td]?frac|int|sum|prod|lim)(?![a-zA-Z])/
+function Formula({ of }: { readonly of: string }): ReactNode {
+  const roomy = useContext(RoomyContext) && TALL.test(of)
+  return <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(roomy ? `\\displaystyle ${of}` : of) }} />
+}
 
 type Plain = (text: string) => ReactNode
 const asIs: Plain = (text) => text
@@ -23,7 +32,7 @@ function withMath(text: string, plain: Plain): ReactNode {
       const to = tied(i + 1) ? opening(piece.slice(from)).length : 0
       return <Fragment key={i}>{plain(piece.slice(from, piece.length - to))}</Fragment>
     }
-    const math = <span key={i} className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bare(piece)) }} />
+    const math = <Formula key={i} of={bare(piece)} />
     if (!tied(i)) return math
     // 夹在两个公式中间、整段都是标点的，算前一个的
     const before = pieces[i - 1]!

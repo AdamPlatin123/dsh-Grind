@@ -162,7 +162,7 @@ export const COURSE_STYLES = `
 .dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px; min-height: 30px; padding: 3px 0; line-height: 1.6; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
 .dt2-lettered { display: flex; flex-wrap: wrap; gap: 2px 16px; } .dt2-lettered b { margin-right: 2px; }
-.dt2-points .dt2-btn-link[data-dt2-mend] { grid-column: 2; justify-self: start; }
+.dt2-point-more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; } .dt2-point-more:empty { display: none; }
 .dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; } .dt2-points > [data-point="unfound"] .dt2-point-dot { box-shadow: inset 0 0 0 2px var(--dt2-coral); color: var(--dt2-coral-ink); }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }

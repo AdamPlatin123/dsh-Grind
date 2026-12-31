@@ -223,6 +223,7 @@ function placeLine({ kind, at, what, said, during, answer, result }: PauseView):
   const words = JSON.stringify(what)
   const asked = kind === 'told' || kind === 'left' ? `${kind === 'told' ? `said ${words} when explaining the lesson back, which was not right or not clear` : `left out ${words} when explaining the lesson back`}; you told them: ${JSON.stringify(said)}`
     : kind === 'pick' ? `chose a wrong option on the board. ${words}: ${said}`
+    : kind === 'wrote' ? `wrote a wrong answer to ${words}; you corrected it in ${answer?.id} ${JSON.stringify(said)}`
     : kind === 'guess' ? `guessed ${words} (${at}) before seeing it; the program told them: ${JSON.stringify(said)}`
     : `${kind === 'circle' ? `circled ${words} and asked ${JSON.stringify(said)}` : `asked ${words} while hearing ${JSON.stringify(during ?? '')}`}; you answered in ${answer?.id} ${JSON.stringify(answer?.title)}`
   return `${asked}${result === undefined ? '' : result === 'right' ? '; answered right when tested later' : '; missed when tested later'}`

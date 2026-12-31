@@ -1,4 +1,4 @@
-import {dot,extent,type Finish,type Point,type World} from '../../../model/lecture/chalk/solid-space.js'
+import {cross,dot,extent,unit,type Finish,type Point,type World} from '../../../model/lecture/chalk/solid-space.js'
 import {frameOf} from '../../../model/lecture/chalk/solid-section.js'
 import {iso,look,pointOnFilm,type Camera,type Viewport} from '../labs/drafting-camera.js'
 import {emptyHit,ray,type Mode} from './solid-ray.js'
@@ -9,8 +9,15 @@ const pigments:Record<Finish,Tone>={
   brass:[133,64,24,255,207,123],jade:[14,77,99,120,222,201],
 }
 const inner:Tone=[27,50,108,160,195,238],highlight:Tone=[143,57,34,255,188,99]
-const section:Tone=[157,77,25,255,218,158],light:Point=[-.48,-.48,.735]
+const section:Tone=[157,77,25,255,218,158]
+/** 旋转体照平面图的样子摆：x 朝右、y 朝上，眼睛稍微偏到切面那一侧。学生能认出刚才那条曲线。 */
+const turned=(w:World)=>w.bodies.some(b=>b.revolved&&b.a!==2)
+function upright(a:number):Camera{
+  const eye=unit(a===0?[.55,.32,.77]:[.3,.6,.74]),right=unit(cross([0,1,0],eye))
+  return {eye,right,up:cross(eye,right)}
+}
 export function initial(w:World):Camera{
+  if(turned(w))return upright(w.bodies.find(b=>b.revolved)!.a)
   if(!w.plane||dot(w.plane.eye,iso.eye)>.48)return iso
   const n=w.plane.eye
   const az=Math.atan2(n[0],-n[1])*180/Math.PI,el=Math.asin(Math.max(-1,Math.min(1,n[2])))*180/Math.PI
@@ -49,6 +56,7 @@ export function hit(w:World,f:Viewport,mode:Mode,x:number,y:number){
  * ink, and a moving section rim. Hatching is attached to world coordinates. */
 export function paint(w:World,f:Viewport,mode:Mode,selected:number[],rgba:Uint8ClampedArray,
   width:number,height:number,dark:boolean,moving=false,hidden=false){
+  const light:Point=turned(w)?[-.42,.62,.663]:[-.48,-.48,.735]
   const {right:r,up:u,eye}=f,cast=ray(w,eye,hidden?'view':mode),sample=emptyHit()
   const count=width*height,zbuf=new Float64Array(count),normals=new Int8Array(count*3),ids=new Uint8Array(count)
   const sx=f.w/width/f.scale,sy=f.h/height/f.scale
@@ -60,6 +68,8 @@ export function paint(w:World,f:Viewport,mode:Mode,selected:number[],rgba:Uint8C
   const step=1/f.scale,pad=step*8,hasFocus=selected.length>0
   const pieces=new Map(w.bodies.map((b,i)=>[b.id,i]))
   const rings=new Set(selected),partFocus=w.bodies.map(o=>o.holes.some(h=>rings.has(h.id))?o.id:-1)
+  // 旋转体切掉的那半截留个影子，还看得出原来整个是什么样
+  const ghost=mode==='body'&&p&&w.bodies.some(b=>b.revolved)?ray(w,eye,'view'):null,ghosts=ghost?new Uint8Array(count):null
   const shade=!moving&&mode==='body'?ray(w,light,hidden?'view':mode):null,shadow=emptyHit()
   const thickness=Math.max(1,Math.round(width/f.w*.9))
   rgba.fill(0)
@@ -100,6 +110,14 @@ export function paint(w:World,f:Viewport,mode:Mode,selected:number[],rgba:Uint8C
         }
         rgba[k+3]=255
         normals[i*3]=nx*120;normals[i*3+1]=ny*120;normals[i*3+2]=nz*120
+      }else if(ghost&&ghosts){
+        ghost(x,y,z,shadow)
+        if(shadow.id>=0){
+          ghosts[i]=1
+          const ink=pigments[shadow.finish]
+          for(let j=0;j<3;j++)rgba[k+j]=dark?ink[j+3]!:.5*(ink[j]!+ink[j+3]!)
+          rgba[k+3]=26+34*Math.max(0,1-Math.abs(shadow.nx*eye[0]+shadow.ny*eye[1]+shadow.nz*eye[2]))
+        }
       }
       if(ring&&p){
         const d=(p.distance-x*p.eye[0]-y*p.eye[1]-z*p.eye[2])/den
@@ -117,6 +135,7 @@ export function paint(w:World,f:Viewport,mode:Mode,selected:number[],rgba:Uint8C
   const q=thickness,near=[q,-q,q*width,-q*width]
   for(let row=q;row<height-q;row++)for(let col=q;col<width-q;col++){
     const i=row*width+col,off=i*3,k=i*4
+    if(ghosts?.[i]&&near.some(d=>!ids[i+d]&&!ghosts[i+d]))rgba[k+3]=Math.max(rgba[k+3]!,130)
     if(!ids[i])continue
     let amount=0,outer=false
     for(let e=0;e<4;e++){

@@ -8,12 +8,13 @@ type Props=ChalkViewProps&{w:World;chosen:Part}
 const names:Record<string,[string,string]>={
   r:['半径','Radius'],w:['长 x','Length x'],d:['宽 y','Depth y'],h:['高','Height'],size:['棱长','Edge'],
   x:['位置 x','Position x'],y:['位置 y','Position y'],z:['位置 z','Position z'],
+  from:['起点','From'],to:['终点','To'],
   depth:['孔深','Bore depth'],u:['偏移 u','Offset u'],v:['偏移 v','Offset v'],gap:['间距','Gap'],
 }
 function options(p:Part,w:World):[string,number][]{
   const keys=p.kind==='hole'?['r','depth','u','v']:p.kind==='box'?['w','d','h']:p.kind==='cube'?['size']:
-    p.kind==='sphere'?['r']:['r','h']
-  if(p.kind!=='hole')keys.push('x','y','z')
+    p.kind==='sphere'?['r']:p.kind==='revolve'?['from','to']:['r','h']
+  if(p.kind!=='hole'&&p.kind!=='revolve')keys.push('x','y','z')
   if(p.face)keys.push('gap')
   return keys.map(key=>{
     if(key==='depth'&&p[key]===undefined){
@@ -61,7 +62,7 @@ export function Controls({scene,w,zh,chosen,edit}:Props){
   }
   const close=()=>{
     if(p)send({drop:[p.part.id],at:scene.parts.some(p=>p.kind==='move')?w.at:0,focus:[chosen.id]})
-    else axis(2)
+    else axis(w.bodies[0]!.revolved?w.bodies[0]!.a:2)
   }
   const resetPlane=()=>{
     if(!p)return

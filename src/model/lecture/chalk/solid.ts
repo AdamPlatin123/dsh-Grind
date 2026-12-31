@@ -5,7 +5,7 @@ import {axisSection,parse} from './solid-parse.js'
 import {axes,dot,sub,world,type Body} from './solid-space.js'
 import {Reading,follow,hasInput,holeCue,moveCue,normalize,question,score,sleeveCue,sliceCue,viewCue} from './solid-words.js'
 
-const guide='solid 真3D，位置为中心，x右 y后 z上；长度统一 unit:mm/cm/m。box(w,d,h)、cube(size)、cylinder/cone(r,h,axis?默认z)、sphere(r)，可给x/y/z或base引用+face:"+z"贴合、gap间隙。hole(of实体,r，选axis,u/v偏心,depth盲深,side:"+")。slice(axis或normal:[a,b,c],pos，选from起点，法向量点乘坐标=pos)，views三视图，move(of,dx/dy/dz)拆装，动画at 0–64。例 parts:[{id:"B",kind:"box",w:60,d:36,h:18,unit:"mm"},{id:"H",kind:"hole",of:"B",r:8},{id:"S",kind:"slice",axis:"y",pos:0}]'
+const guide='solid 真3D，位置为中心，x右 y后 z上；长度统一 unit:mm/cm/m。box(w,d,h)、cube(size)、cylinder/cone(r,h,axis?默认z)、sphere(r)、revolve(fn:"2*x",from,to,axis?默认x,inner?第2条曲线)，可给x/y/z或base引用+face:"+z"贴合、gap间隙。hole(of实体,r，选axis,u/v偏心,depth盲深,side:"+")。slice(axis或normal:[a,b,c],pos，选from起点，法向量点乘坐标=pos)，views三视图，move(of,dx/dy/dz)拆装，动画at 0–64。revolve 是曲线绕轴转一圈的旋转体，fn 里的自变量一律写 x。讲旋转体体积、圆盘法、垫圈法，先转出立体，再用同轴的 slice 切给人看，挪 pos 看圆盘或圆环怎么变，别只放平面图。例 parts:[{id:"T",kind:"revolve",fn:"2*x",from:0,to:1},{id:"S",kind:"slice",axis:"x",from:0.1,pos:0.5}]；parts:[{id:"B",kind:"box",w:60,d:36,h:18,unit:"mm"},{id:"H",kind:"hole",of:"B",r:8},{id:"S",kind:"slice",axis:"y",pos:0}]'
 const check=(s:Chalk)=>{
   try{world(s);return []}
   catch(e){return [e instanceof Error?e.message:'检查实体的尺寸和连接 / check the solid dimensions and references']}
@@ -122,6 +122,7 @@ export function conflict(q:Inquiry,actual:Chalk):string|undefined{
     const ratio=a.unit&&b.unit?meters[b.unit]!/meters[a.unit]!:1
     const placed=/中心|球心|原点|cent(?:re|er)|origin/i.test(raw)&&/[（(].*?[,，].*?[,，].*?[）)]/.test(raw)
     for(const part of b.bodies){
+      if(part.revolved)continue
       const candidates=a.bodies.filter(x=>similar(x,part))
       if(!candidates.length){
         if(a.bodies.length===1&&b.bodies.length===1)return t('实体种类与原题不同。','The solid differs from the stated shape.')

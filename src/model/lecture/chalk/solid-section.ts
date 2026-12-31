@@ -2,14 +2,17 @@ import {
   add,axes,basis,cross,dot,pair,scale,span,sub,unit,
   type Body,type Hole,type Plane,type Point,type World,
 } from './solid-space.js'
+import {axialArea,turnedVolume} from './solid-revolve.js'
 
-export type Outline='empty'|'point'|'edge'|'polygon'|'disk'|'triangle'|'rectangle'|'ellipse'|'arc'|'oblique'
+export type Outline='empty'|'point'|'edge'|'polygon'|'disk'|'triangle'|'rectangle'|'ellipse'|'arc'|'oblique'|'profile'
 export interface Section{
   body:Body
   outline:Outline
   points:Point[]
   area?:number|undefined
   radius?:number|undefined
+  /** 旋转体切出圆环时里面那个圆的半径。 */
+  inner?:number|undefined
   removed:number
   distance:number
 }
@@ -57,7 +60,7 @@ function diskStrip(r:number,x:number){
   const u=Math.min(r,Math.max(-r,x))
   return r*r*Math.asin(u/r)+u*Math.sqrt(Math.max(0,r*r-u*u))
 }
-type Face={outline:Outline;area?:number|undefined;radius?:number|undefined}
+type Face={outline:Outline;area?:number|undefined;radius?:number|undefined;inner?:number|undefined}
 /** An inclined plane through a finite cylinder projects onto an exact strip of
  * its end disk. Divide by the cosine once. An axial section is a chord × length. */
 function rod(b:Body|Hole,p:Plane):Face{
@@ -95,6 +98,16 @@ function cone(b:Body,p:Plane):Face{
   return {outline:'oblique'}
 }
 
+/** 垂直于轴切是圆或圆环，过轴切是曲线和它的倒影围成的一片。斜着切只画，不报面积。 */
+function turned(b:Body,p:Plane):Face{
+  const s=b.revolved!,[i,j]=pair(b.a),n=p.eye,d=p.distance-dot(n,b.center)
+  if(Math.hypot(n[i],n[j])<1e-12){
+    const mid=(s.from+s.to)/2,at=mid+d/n[b.a],[radius,inner]=s.radii(Math.max(s.from,Math.min(s.to,at)))
+    return {outline:radius<1e-9?'point':'disk',radius,area:Math.PI*(radius**2-inner**2),...inner>1e-9&&{inner}}
+  }
+  return Math.abs(n[b.a])<1e-12&&Math.abs(d)<1e-9*b.r?{outline:'profile',area:axialArea(s)}:{outline:'oblique'}
+}
+
 export function section(b:Body,p:Plane):Section{
   const [l,h]=span(b,p.eye),distance=Math.abs(p.distance-dot(p.eye,b.center)),tol=(h-l)*1e-12
   if(p.distance<l-tol||p.distance>h+tol)return {body:b,distance,points:[],area:0,removed:0,outline:'empty'}
@@ -102,7 +115,8 @@ export function section(b:Body,p:Plane):Section{
   if(b.part.kind==='sphere'){
     const radius=Math.sqrt(Math.max(0,(b.r-distance)*(b.r+distance)))
     main={outline:radius?'disk':'point',area:Math.PI*radius**2,radius}
-  }else if(b.part.kind==='cone')main=cone(b,p)
+  }else if(b.revolved)main=turned(b,p)
+  else if(b.part.kind==='cone')main=cone(b,p)
   else if(b.r)main=rod(b,p)
   else{
     points=rectangleSection(b,p)
@@ -115,6 +129,7 @@ export function section(b:Body,p:Plane):Section{
 }
 
 export function volume(b:Body):number{
+  if(b.revolved)return Math.PI*turnedVolume(b.revolved)
   const raw=b.part.kind==='sphere'?4*Math.PI*b.r**3/3:
     b.r?Math.PI*b.r*b.r*b.size[b.a]/(b.part.kind==='cone'?3:1):b.size[0]*b.size[1]*b.size[2]
   return raw-b.holes.reduce((sum,h)=>sum+Math.PI*h.r*h.r*h.size[h.a],0)

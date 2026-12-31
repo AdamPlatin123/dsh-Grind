@@ -6,6 +6,7 @@ import {pretty} from '../../../model/lecture/chalk/solid-space.js'
 import {front,left,top,project,rotate,type Camera,type Viewport} from '../labs/drafting-camera.js'
 import {fitWorld,hit,initial,paint} from './solid-paint.js'
 import type {Mode} from './solid-ray.js'
+import {CurveLines} from './solid-curve.js'
 interface Props{
   w:World;zh:boolean;narrow:boolean;hidden:boolean;active:number[];editable:boolean
   pick:(id:number)=>void
@@ -160,6 +161,7 @@ function Film(props:Pane){
     </canvas>
     {mode==='view'&&<BoreLines w={w} f={f}/>}
     {mode==='body'&&<Compass camera={f}/>}
+    {mode==='body'&&!hidden&&w.bodies.length===1&&w.bodies[0]!.revolved&&<CurveLines w={w} f={f}/>}
     {marked&&mode==='body'&&<SphereRadii w={w} f={f} s={section(w.bodies[0]!,p)} zh={props.zh}/>}
     {marked&&<VertexMap s={section(w.bodies[0]!,p)} f={f} mode={mode}/>}
   </div>
@@ -193,7 +195,8 @@ export function SectionView(props:Props){
       <b>{name}</b>
       {values.map(s=><div key={s.body.id}>
         {read.length>1&&<span>{s.body.part.label??s.body.part.id} · </span>}
-        {s.radius!==undefined&&!s.removed&&<span>r ≈ {pretty(s.radius)}{w.unit}<br/></span>}
+        {s.radius!==undefined&&!s.removed&&<span>{s.inner?'R':'r'} ≈ {pretty(s.radius)}{w.unit}<br/></span>}
+        {s.inner&&<span>r ≈ {pretty(s.inner)}{w.unit}<br/></span>}
         {s.area!==undefined&&<span>{zh?'面积':'Area'} ≈ {pretty(s.area)}{squared(w.unit,zh)}</span>}
       </div>)}
     </div>
