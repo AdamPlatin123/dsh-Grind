@@ -2,14 +2,26 @@
 import type { ReactNode } from 'react'
 
 import type { ScenePart, Vec } from '../../../model/lecture/scene.js'
-import { holdOf, wareScale, wareSpot, wareTurn } from '../../../model/lecture/ware.js'
+import { holdOf, mirrored, wareScale, wareSpot, wareTurn } from '../../../model/lecture/ware.js'
 import type { Ware } from '../../../model/lecture/ware.js'
 
 /** `rim`：玻璃的线。`body`：装东西的那块地方，不写就是把线收拢。`more`：旋塞、刻度这些小东西。 */
-interface Shape { readonly rim: string; readonly body?: string; readonly more?: string; readonly solid?: string }
+interface Shape { readonly rim: string; readonly body?: string; readonly more?: string; readonly solid?: string
+  /** 上了颜色的车身、船身；中间的窗户空着。 */
+  readonly paint?: boolean
+  /** 人的身子和胳膊腿：走哪几点，多粗。`true` 是穿着颜色的上身。 */
+  readonly limbs?: readonly (readonly [string, number, boolean?])[] }
 const BULB = 'M-3.3 -15.5L-2.6 -14.9V-1.09A8.5 8.5 0 1 0 2.6 -1.09V'
 const marks = (from: number, to: number, count: number, x: number, long: number): string => Array.from({ length: count + 1 }, (_, i) => `M${x} ${(from + ((to - from) * i) / count).toFixed(2)}h${i % 5 === 0 ? long : long * 0.6}`).join('')
+const ring = (x: number, y: number, r: number): string => `M${x - r} ${y}A${r} ${r} 0 1 0 ${x + r} ${y}A${r} ${r} 0 1 0 ${x - r} ${y}Z`
+const BIKE = { rim: `${ring(-10, 4, 5.5)}${ring(10, 4, 5.5)}M-10 4L-1.4 4.4L-4 -5.6M-1.4 4.4L7 -3.2M-3.5 -3.9L6.7 -4.6M-10 4L-3.5 -3.9M10 4L6.2 -7.4L8.4 -7.8M-6 -5.9H-2.2`, body: `${ring(-10, 4, 5.5)}${ring(10, 4, 5.5)}`, solid: `${ring(-10, 4, 0.8)}${ring(10, 4, 0.8)}${ring(-1.4, 4.4, 1.3)}` }
 const SHAPES: Readonly<Record<Ware, Shape>> = {
+  bike: BIKE,
+  cyclist: { ...BIKE, limbs: [['M-3.6 -7.2L0.6 -0.8L-3.2 3.2', 1.7], ['M-3.4 -7.6L2.6 -15.6', 3.6, true], ['M-3.4 -7L2.4 -3.2L0.4 5.4H2.2', 2], ['M2.8 -15.4L3.8 -10.9L7.2 -8.2', 1.6], [`${ring(5.2, -19.8, 1.3)}`, 2.6]] },
+  car: { rim: 'M-17 3V-0.6Q-17 -2 -15.2 -2.4L-10.6 -3.2L-6.6 -7.1Q-5.8 -7.8 -4.8 -7.8H4Q5.1 -7.8 5.9 -7L9.8 -3.2L15 -2Q17 -1.4 17 0.4V3Q17 4.4 15.6 4.4H-15.6Q-17 4.4 -17 3ZM-8.2 -3.2L-5 -6.4H-0.7V-3.2ZM0.7 -3.2V-6.4H3.8L7.2 -3.2Z', paint: true, solid: `${ring(-10, 3.8, 3.4)}${ring(10, 3.8, 3.4)}` },
+  cart: { rim: 'M-9 -5H9V2H-9Z', paint: true, solid: `${ring(-5.6, 3, 2)}${ring(5.6, 3, 2)}` },
+  person: { rim: '', limbs: [['M-0.2 0.4L-1.6 5L-1.8 10H-0.4', 1.8], ['M0.2 0.4L1.4 5L1.6 10H3', 1.8], ['M0 -5V0.4', 3.4, true], ['M0.2 -5.2L1.8 -1.6L4.6 -1.2', 1.4], [`${ring(0.3, -8.6, 0.9)}`, 1.9]] },
+  boat: { rim: 'M-14 0.5H14L10.4 6.5H-10.6ZM-6 0.5V-5H4L6.4 0.5Z', paint: true, more: 'M-4 -2.4H-1.6M0.4 -2.4H2.8' },
   flask: { rim: `${BULB}-14.9L3.3 -15.5` },
   'distilling-flask': { rim: `${BULB}-8.03L13.39 -3.67M14.07 -5.33L2.6 -9.97V-14.9L3.3 -15.5`, body: `${BULB}-8.03L13.39 -3.67L14.07 -5.33L2.6 -9.97V-14.9L3.3 -15.5Z` },
   'conical-flask': { rim: 'M-3 -8L-2.4 -7.5V-4.6L-7.2 6.2Q-8 8 -6 8H6Q8 8 7.2 6.2L2.4 -4.6V-7.5L3 -8' },
@@ -35,9 +47,9 @@ const BUBBLES = [[-3.4, 0.72, 0.5], [2.6, 0.8, 0.42], [0.4, 0.5, 0.6], [-1.6, 0.
 export function WareView({ part, at, px, clip, corked, boiling, show, fill }: { readonly part: ScenePart; readonly at: Vec; readonly px: number; readonly clip: string; readonly corked: boolean; readonly boiling: boolean; readonly show: number; readonly fill: number }): ReactNode {
   const { ware, liquid = 'clear' } = part
   if (!ware) return null
-  const { rim, body = `${rim}Z`, more, solid } = SHAPES[ware]
+  const { rim, body = `${rim}Z`, more, solid, paint, limbs } = SHAPES[ware]
   const [turn, k] = [wareTurn(part), wareScale(part) * px]
-  const move = `translate(${at.x} ${at.y}) rotate(${turn}) scale(${k * (0.94 + 0.06 * show)})`
+  const move = `translate(${at.x} ${at.y}) rotate(${turn}) scale(${k * (0.94 + 0.06 * show) * (mirrored(part) ? -1 : 1)} ${k * (0.94 + 0.06 * show)})`
   const hold = holdOf(ware)
   // 瓶子歪着，液面还是平的：先按转过以后的上下两头量，再拿瓶子的形状去裁
   const wide = 60 * k
@@ -49,7 +61,7 @@ export function WareView({ part, at, px, clip, corked, boiling, show, fill }: { 
   return (
     <g className="dt2-wb-ware" data-ware={ware}>
       {ware === 'burner' && <g transform={move} className="dt2-wb-ware-flame"><path d="M0 -8C2.6 -5 2.2 -2.8 0 -2.5C-2.2 -2.8 -2.6 -5 0 -8Z" /><path data-inner="" d="M0 -5.6C1.2 -4.2 1 -3 0 -2.8C-1 -3 -1.2 -4.2 0 -5.6Z" /></g>}
-      <path className="dt2-wb-ware-body" transform={move} d={body} data-metal={ware === 'rod' ? '' : undefined} />
+      <path className="dt2-wb-ware-body" transform={move} d={body} data-metal={ware === 'rod' ? '' : undefined} data-paint={paint ? '' : undefined} />
       {wet && <>
         <clipPath id={clip}><path transform={move} d={body} /></clipPath>
         <g clipPath={`url(#${clip})`} data-liquid={liquid} data-jacket={jacket ? '' : undefined} className="dt2-wb-ware-liquid" transform-origin="0 0">
@@ -62,6 +74,7 @@ export function WareView({ part, at, px, clip, corked, boiling, show, fill }: { 
       {more && <path className="dt2-wb-ware-marks" transform={move} d={more} />}
       {rim && <path className="dt2-wb-ware-rim" transform={move} d={rim} />}
       {solid && <path className="dt2-wb-ware-solid" transform={move} d={solid} />}
+      {limbs?.map(([d, wide, shirt], i) => <path key={i} className="dt2-wb-ware-limb" data-shirt={shirt ? '' : undefined} transform={move} d={d} style={{ strokeWidth: wide }} />)}
       {corked && <path className="dt2-wb-ware-cork" transform={`${move} translate(0 ${CORK[ware] ?? 0})`} d="M-3.1 -1.5H3.1L2.3 1.7H-2.3Z" />}
     </g>
   )

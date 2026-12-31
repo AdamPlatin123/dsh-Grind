@@ -42,6 +42,7 @@ export const SCENE_STYLES = `
 /* 实验仪器：玻璃是细线加一层很淡的底，里面的东西才有颜色 */
 .dt2-wb-ware { --g: color-mix(in srgb, var(--p) 46%, var(--dt2-text)); } .dt2-wb-ware path, .dt2-wb-ware-pipe path { vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .dt2-wb-ware-body { fill: color-mix(in srgb, var(--dt2-raised) 78%, transparent); } .dt2-wb-ware-body[data-metal] { fill: color-mix(in srgb, var(--dt2-text) 34%, var(--dt2-raised)); stroke: var(--g); stroke-width: 1.8; }
+.dt2-wb-ware-body[data-paint] { fill: color-mix(in srgb, var(--p) 26%, var(--dt2-raised)); fill-rule: evenodd; } .dt2-wb-ware path.dt2-wb-ware-limb { vector-effect: none; fill: none; stroke: color-mix(in srgb, var(--dt2-text) 72%, var(--p)); } .dt2-wb-ware path.dt2-wb-ware-limb[data-shirt] { stroke: color-mix(in srgb, var(--p) 78%, var(--dt2-raised)); }
 .dt2-wb-ware-rim { fill: none; stroke: var(--g); stroke-width: 2.2; } [data-look="bright"] > .dt2-wb-ware > .dt2-wb-ware-rim { stroke: var(--p); stroke-width: 3; }
 .dt2-wb-ware-marks { fill: none; stroke: var(--g); stroke-width: 1; opacity: 0.6; } .dt2-wb-ware-solid { fill: color-mix(in srgb, var(--dt2-text) 46%, var(--dt2-raised)); stroke: var(--g); stroke-width: 1.4; }
 .dt2-wb-ware-cork { fill: color-mix(in srgb, var(--dt2-amber) 52%, var(--dt2-raised)); stroke: color-mix(in srgb, var(--dt2-amber) 70%, var(--dt2-text)); stroke-width: 1.4; }

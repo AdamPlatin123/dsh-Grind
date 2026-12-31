@@ -103,4 +103,17 @@ describe('实验仪器自己拼到一起', () => {
     expect(unpictured({ kind: 'lesson', steps: steps as never, onBoard: new Map() })).toContain('splits')
     expect(unpictured({ kind: 'lesson', steps: [...steps, { say: '看图。', do: { type: 'diagram', id: 'd', nodes: [], edges: [] } }] as never, onBoard: new Map() })).toBeUndefined()
   })
+
+  it('骑车的人、汽车也有现成的：轮子着地的地方有名字，掉头是朝左，不是四脚朝天', () => {
+    const add: ScenePart[] = [{ id: 'b', is: 'ware', ware: 'cyclist', x: 46, y: 46.5 }, { id: 'A', is: 'dot', on: 'b-front', text: 'A' }, { id: 'c', is: 'ware', ware: 'car', x: 80, y: 48.8, turn: 180, r: 8 }]
+    expect(checkGrow([], { add })).toEqual([])
+    const places = placesOf(grown([], { add }))
+    expect(places.get('A')).toMatchObject({ x: 56, y: 56 })
+    expect(places.get('c-nose')!.x).toBeLessThan(80)
+    expect(places.get('c-rear')!.y).toBeGreaterThan(48.8)
+  })
+  it('拿小人、棍子凑骑车的，告诉导师有现成的', () => {
+    expect(checkGrow([], { add: [{ id: 'rider', is: 'thing', thing: 'person', x: 49, y: 24, text: '骑手' }] })[0]).toContain('ready drawing')
+    expect(checkGrow([], { add: [{ id: 'p', is: 'thing', thing: 'person', x: 49, y: 24, text: '买家' }] })).toEqual([])
+  })
 })

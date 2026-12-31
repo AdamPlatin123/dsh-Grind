@@ -1,12 +1,14 @@
 /**
  * 实验仪器：烧瓶、冷凝管、温度计、电极这些。导师只写「哪一件、接在谁的哪个口上」，摆在哪由这里算，
- * 所以同一套东西能搭出蒸馏、滴定、制气、原电池，不用一张张预先画好。样子在 `client/lecture/views/scene-ware.tsx`。
+ * 所以同一套东西能搭出蒸馏、滴定、制气、原电池，不用一张张预先画好。会动的东西（车、人、船）也在这里，轮子着地的地方都有名字，受力画得准。样子在 `client/lecture/views/scene-ware.tsx`。
  */
 import type { Places, Rect, ScenePart, Vec } from './scene.js'
 
 export const WARES = ['flask', 'distilling-flask', 'conical-flask', 'beaker', 'test-tube', 'bottle', 'cylinder', 'trough',
-  'condenser', 'adapter', 'thermometer', 'burner', 'burette', 'funnel', 'separating-funnel', 'rod'] as const
+  'condenser', 'adapter', 'thermometer', 'burner', 'burette', 'funnel', 'separating-funnel', 'rod', 'bike', 'cyclist', 'car', 'cart', 'person', 'boat'] as const
 export type Ware = (typeof WARES)[number]
+/** 车、人、船：平时朝右，`turn: 180` 是掉头朝左，不是翻过来。 */
+export const MOVERS: ReadonlySet<Ware> = new Set(['bike', 'cyclist', 'car', 'cart', 'person', 'boat'])
 /** 里面的东西是什么颜色。`clear` 是无色的，照样看得见液面。 */
 export const LIQUIDS = ['clear', 'blue', 'green', 'yellow', 'orange', 'red', 'pink', 'purple', 'brown', 'white'] as const
 export type Liquid = (typeof LIQUIDS)[number]
@@ -41,10 +43,18 @@ const SPECS: Readonly<Record<Ware, Spec>> = {
   funnel: { ports: { mouth: [0, -8], tip: [0, 8] }, joint: [0, 4], box: [-6, -8, 6, 8], hold: [-8, -1] },
   'separating-funnel': { ports: { mouth: [0, -12], tap: [0, 4.4], tip: [0, 12] }, joint: [0, 7], box: [-4.8, -12, 4.8, 12], hold: [-9.6, 2.6] },
   rod: { ports: { top: [0, -9], surface: [1.1, 4], bottom: [0, 9] }, joint: [0, 9], box: [-1.1, -9, 1.1, 9], hold: [-9, 9] },
+  bike: { ports: { rear: [-10, 9.5], front: [10, 9.5], 'rear-hub': [-10, 4], 'front-hub': [10, 4], saddle: [-4.2, -6.2], bars: [6.4, -7.6], center: [0, 0] }, joint: [0, 9.5], box: [-15.5, -8, 15.5, 9.5] },
+  cyclist: { ports: { rear: [-10, 9.5], front: [10, 9.5], 'rear-hub': [-10, 4], 'front-hub': [10, 4], head: [5.2, -23], center: [-0.6, -9] }, joint: [0, 9.5], box: [-15.5, -23.4, 15.5, 9.5] },
+  car: { ports: { rear: [-10, 7.2], front: [10, 7.2], back: [-17, 0.5], nose: [17, 0.5], roof: [0, -7.8], center: [0, 0] }, joint: [0, 7.2], box: [-17, -7.8, 17, 7.2] },
+  cart: { ports: { left: [-9, -1.5], right: [9, -1.5], top: [0, -5], bottom: [0, 5], center: [0, -1.5] }, joint: [0, 5], box: [-9, -5, 9, 5] },
+  person: { ports: { head: [0.3, -10.5], shoulder: [0, -5], hand: [4.6, -1.2], feet: [0, 10.5], center: [0, 0] }, joint: [0, 10.5], box: [-2.8, -10.5, 4.8, 10.5] },
+  boat: { ports: { left: [-14, 0.5], right: [14, 0.5], deck: [-1, -5], bottom: [0, 6.5], center: [0, 2] }, joint: [0, 3], box: [-14, -5, 14, 6.5] },
 }
 export const portsOf = (ware: Ware): readonly string[] => Object.keys(SPECS[ware].ports)
 export const holdOf = (ware: Ware): Spot | undefined => SPECS[ware].hold
-export const wareTurn = ({ ware, turn }: ScenePart): number => turn ?? (ware && SPECS[ware].turn) ?? 0
+/** 掉了头，朝左。 */
+export const mirrored = ({ ware, turn }: ScenePart): boolean => ware !== undefined && MOVERS.has(ware) && Math.abs(turn ?? 0) === 180
+export const wareTurn = (part: ScenePart): number => (mirrored(part) ? 0 : part.turn ?? (part.ware && SPECS[part.ware].turn) ?? 0)
 /** `r` 是最长那边的一半，不写就是平常大小。 */
 export function wareScale({ ware, r }: ScenePart): number {
   if (!ware || r === undefined) return 1
@@ -52,7 +62,8 @@ export function wareScale({ ware, r }: ScenePart): number {
   return (r * 2) / Math.max(x1 - x0, y1 - y0)
 }
 /** 自己身上的一个地方，在画布上离正中间多远。 */
-export function wareSpot(part: ScenePart, [x, y]: Spot): Vec {
+export function wareSpot(part: ScenePart, [right, y]: Spot): Vec {
+  const x = mirrored(part) ? -right : right
   const [way, k] = [(wareTurn(part) * Math.PI) / 180, wareScale(part)]
   return { x: (x * Math.cos(way) - y * Math.sin(way)) * k, y: (x * Math.sin(way) + y * Math.cos(way)) * k }
 }
@@ -71,6 +82,7 @@ export function outward(port: ScenePart | undefined, parts: readonly ScenePart[]
   const body = port?.port === undefined ? undefined : parts.find(({ id }) => id === port.of)
   const spot = body?.ware ? SPECS[body.ware].ports[port!.port!] : undefined
   if (!body || !spot) return undefined
+  if (MOVERS.has(body.ware!)) return { x: Math.abs(spot[0]) > 8 && spot[1] < 7 ? Math.sign(spot[0]) * (mirrored(body) ? -1 : 1) : 0, y: Math.abs(spot[0]) > 8 && spot[1] < 7 ? 0 : spot[1] > 5 ? 1 : -1 }
   const [x, y] = /^water/.test(port!.port!) ? [0, Math.sign(spot[1])] : Math.abs(spot[0]) > 1 && Math.abs(spot[0]) > Math.abs(spot[1]) ? [Math.sign(spot[0]), 0] : [0, Math.sign(spot[1]) || -1]
   const way = (wareTurn(body) * Math.PI) / 180
   return { x: x * Math.cos(way) - y * Math.sin(way), y: x * Math.sin(way) + y * Math.cos(way) }
@@ -171,4 +183,8 @@ const VESSELS: ReadonlySet<Ware> = new Set(['flask', 'distilling-flask', 'conica
 const TOOL = /烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|广口瓶|水槽|盐桥|\b(?:flask|beaker|test.?tube|condenser|thermometer|burette|funnel|salt.?bridge)\b/i
 /** 有现成的仪器却拿圆圈和线去凑：说清是哪一样。 */
 export const namesWare = (label: string | undefined, parts: readonly ScenePart[]): boolean => label !== undefined && TOOL.test(label) && !parts.some(({ is }) => is === 'ware') && parts.filter(({ is }) => is === 'line' || is === 'shape').length >= 4
-export const fakedWare = ({ id, is, text = '', thick }: ScenePart): boolean => ((is === 'shape' || (is === 'line' && thick === true)) && (TOOL.test(text) || TOOL.test(id.replace(/[_-]/g, ' '))))
+const RIDE = /骑手|骑车|自行车|单车|汽车|轿车|\b(?:bike|bicycle|cyclist|rider|car)\b/i
+export const fakedWare = ({ id, is, text = '', thick }: ScenePart): boolean => {
+  const names = (words: RegExp): boolean => words.test(text) || words.test(id.replace(/[_-]/g, ' '))
+  return ((is === 'shape' || (is === 'line' && thick === true)) && (names(TOOL) || names(RIDE))) || (is === 'thing' && names(RIDE))
+}

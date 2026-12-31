@@ -15,7 +15,7 @@ interface Shape { readonly what: string; readonly words: RegExp; readonly with: 
 /** 同一句里说到两样不一样的，才算在说它的样子。只提一嘴名字的不算。 */
 const SHAPES: readonly Shape[] = [
   { what: 'how a circuit is connected', with: 'chalk circuit', words: /支路|节点|并接|并联|串联|回路|接地|电池|电源|负载|内阻|电阻|电容|二极管|运放|集电极|基极|发射极|\b(?:branch(?:es)?|node|loop|battery|resistor|capacitor|in parallel|in series|internal resistance|load)\b/gi },
-  { what: 'which way the forces point', with: 'chalk incline or motion', words: /斜面|斜坡|支持力|摩擦力|拉力|张力|弹力|滑轮|重力|分力|合力|受力|\b(?:incline|ramp|normal force|friction|tension|pulley|weight|net force|components?)\b/gi },
+  { what: 'which way the forces point', with: 'chalk incline or motion, or a scene with a ware (cyclist, car, cart, person, boat) and an arrow for each force', words: /斜面|斜坡|支持力|摩擦力|拉力|张力|弹力|惯性力|浮力|滑轮|重力|分力|合力|受力|重心|力矩|力臂|转轴|支点|\b(?:incline|ramp|normal force|friction|tension|pulley|weight|net force|components?|cent(?:er|re) of (?:mass|gravity)|torque|lever arm|pivot)\b/gi },
   { what: 'what hangs below what', with: 'chalk tree or graph, or a diagram', words: /子树|左孩子|右孩子|父结点|根结点|叶子|中序|前序|后序|后继|前驱|邻接点?|入度|出度|\b(?:subtree|left child|right child|parent node|root node|leaf|in-?order|successor|predecessor|adjacent)\b/gi },
   { what: 'where the lines and points lie', with: 'plane, chalk geometry or solid', words: /三角形|四边形|圆心|半径|切线|对角线|垂足|平行线|棱|法向量|夹角|外接圆|内切圆|中垂线|\b(?:triangle|circle|radius|tangent line|diagonal|perpendicular|normal vector|midpoint)\b/gi },
   { what: 'where the rays go', with: 'chalk optics or ray', words: /透镜|光线|光心|焦点|像距|物距|焦距|入射角|折射角|反射角|法线|实像|虚像|\b(?:lens|rays?|focal point|image distance|object distance|incident|refracted|virtual image)\b/gi },
@@ -27,7 +27,7 @@ const SHAPES: readonly Shape[] = [
   { what: 'which state leads to which', with: 'a diagram: one box per state, one named arrow per event', words: /就绪态?|运行态|阻塞态?|挂起|唤醒|状态转换|状态图|状态机|次态|\b(?:ready state|running state|blocked|suspended|state (?:diagram|machine|transition)|next state)\b/gi },
   { what: 'how the atoms are joined', with: 'chalk chemistry, molecule or a picture', words: /苯环|单键|双键|三键|羟基|羧基|氨基|醛基|手性碳|中心原子|孤对电子|键角|离去基团|亲核试剂|碳正离子|\b(?:double bond|single bond|triple bond|hydroxyl|carboxyl|chiral carbon|central atom|lone pairs?|bond angle|leaving group|nucleophile|carbocation)\b/gi },
   { what: 'how the whole group splits into parts', with: 'a diagram: the whole group on top, one arrow to each part, its count in value', words: /患病率|真有病|没有?病|健康人|灵敏度|特异度|误报|漏报|[真假]阳性|[真假]阴性|报阳性|先验概率|后验概率|\b(?:prevalence|sensitivity|specificity|(?:false|true) (?:positives?|negatives?)|prior|posterior)\b/gi },
-  { what: 'how the apparatus is put together', with: 'a scene made of ware parts', words: /烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|水银球|支管|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|导管|水槽|盐桥|电解槽|\b(?:flask|beaker|test tube|condenser|thermometer|burette|funnel|salt bridge|delivery tube)\b/gi },
+  { what: 'how the apparatus is put together', with: 'a scene made of ware parts, whose liquid changes colour or level as you speak', words: /指示剂|酚酞|石蕊|甲基橙|无色|粉红|褪色|变色|烧瓶|锥形瓶|烧杯|试管|量筒|冷凝管|温度计|水银球|支管|酒精灯|滴定管|漏斗|集气瓶|洗气瓶|导管|水槽|盐桥|电解槽|\b(?:flask|beaker|test tube|condenser|thermometer|burette|funnel|salt bridge|delivery tube)\b/gi },
   { what: 'where the parts of the cell are', with: 'a diagram, a scene or a picture', words: /细胞膜|细胞核|细胞壁|线粒体|叶绿体|染色体|染色单体|着丝[粒点]|纺锤[体丝]|赤道板|高尔基体|内质网|核糖体|突触|囊泡|\b(?:cell membrane|nucleus|mitochondri\w+|chloroplasts?|chromosomes?|chromatids?|centromeres?|spindle|golgi|ribosomes?|synap\w+|vesicles?)\b/gi },
 ]
 /** 绕 $x$ 轴旋转：去掉算式以后「轴旋转」还连着。 */

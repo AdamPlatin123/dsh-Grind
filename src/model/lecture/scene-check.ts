@@ -32,7 +32,7 @@ export function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction,
   for (const part of add) {
     const known = new Set(now.map(({ id }) => id))
     const refs = [part.on, part.from, part.to, part.by, part.about].filter((ref) => ref !== undefined)
-    const need = fakedWare(part) ? `this is laboratory ware: use is "ware" with ware one of ${WARES.join(', ')}` : NEEDS[part.is](part)
+    const need = fakedWare(part) ? `there is a ready drawing of this: use is "ware" with ware one of ${WARES.join(', ')}` : NEEDS[part.is](part)
     if (ids.has(part.id)) issues.push(`part id "${part.id}" is already used`)
     else if (wraps(part) && !now.some(({ is }) => is === 'block')) issues.push(`part "${part.id}": there are no blocks to wrap; give x, y and r`)
     else if (need !== null) issues.push(`part "${part.id}": ${need}`)
