@@ -257,7 +257,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
         const lab = tries === 0 ? omittedModel(args.title, input.steps, opening ? before.lecture.topic : '',
           [before.lecture.topic, ...subject]) : undefined
-        const bare = lab ? labHint(lab) : tries === 0 ? motionless(input.steps, onBoard) ?? unpictured({ kind: args.kind, steps: input.steps, onBoard }) ?? unseen({ kind: args.kind, steps: input.steps, last: args.last, onBoard }) : undefined
+        const bare = lab ? labHint(lab) : tries === 0 ? motionless(input.steps, onBoard) ?? unseen({ kind: args.kind, steps: input.steps, last: args.last, onBoard }) : undefined
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         // 备课时自己写下「得亲眼看见」的，到收尾还没摆出来过：也只提一次，它改了主意就照旧
         const missingAtEnd = (steps: Step[]): string => {
@@ -268,9 +268,9 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         }
         const owes = missingAtEnd(input.steps)
         if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
-        // 回答里新举一个有形状的例子却没画：他正停下来等，也值得补这一次，不然补了等于没补
-        const undrawn = args.kind === 'answer' && tries === 0 ? unpictured({ kind: args.kind, steps: input.steps, onBoard }) : undefined
-        if (undrawn && !nagged.has(sessionId)) talk.push({ step: 0, message: undrawn })
+        // 讲的、问的是有形状的东西却没画：哪怕他正停下来等，也值得补这一次，没有图他就只能凭空想
+        const undrawn = tries === 0 ? unpictured({ kind: args.kind, steps: input.steps, onBoard }) : undefined
+        if (undrawn && !nagged.has(sessionId)) talk.push({ step: 0, message: `${undrawn}. If every line is clear without that, send the same part again unchanged` })
         if (bare && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
         if (talk.length > 0) nagged.add(sessionId)
         let steps = input.steps

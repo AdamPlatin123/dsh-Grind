@@ -35,6 +35,12 @@ describe('换一道题也要有这一道的图', () => {
     expect(unpictured({ kind: 'answer', steps: [step('节点 A 上的支路电流，参考方向指向节点。', { type: 'write', id: 'x', text: '好' }), spoken[1]!], onBoard: none })).toBeUndefined()
     expect(unpictured({ kind: 'answer', steps: [...mend, step('看图。', { type: 'chalk', id: 'c', domain: 'circuit', parts: [] })], onBoard: none })).toBeUndefined()
   })
+  it('留给他做的题：围成的区域、绕轴转出来的东西，一步里说清了题也要有图', () => {
+    const task = (text: string, question: string): Step[] => [step('先热身。', { type: 'write', id: 'w', text }), step('等于下面哪一个？', { type: 'ask', question, options: ['$1$', '$2$'] })]
+    expect(unpictured({ kind: 'lesson', steps: task('求曲线 $y=x^2$ 与直线 $y=3x-2$ 围成区域的面积。', '面积等于哪一个定积分？'), onBoard: none })).toMatch(/how the curves run.*plot with curve and area/)
+    expect(unpictured({ kind: 'lesson', steps: task('由曲线 $y=x^2+1$ 围成的图形绕 $x$ 轴旋转，在 $x$ 处切出薄圆盘。', '薄圆盘的体积微元是哪一个？'), onBoard: none })).toMatch(/turned body.*kind revolve/)
+    expect(unpictured({ kind: 'lesson', steps: task('先算 $2+3$。', '和是多少？'), onBoard: none })).toBeUndefined()
+  })
   it('只提一嘴名字的不算', () => expect(unpictured({ kind: 'lesson', steps: [step('电池也会老化。', { type: 'write', id: 'a', text: '慢慢变差' }), step('先记到这里。', { type: 'write', id: 'b', text: '好' })], onBoard: none })).toBeUndefined())
 })
 

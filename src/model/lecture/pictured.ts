@@ -19,9 +19,11 @@ const SHAPES: readonly Shape[] = [
   { what: 'what hangs below what', with: 'chalk tree or graph, or a diagram', words: /子树|左孩子|右孩子|父结点|根结点|叶子|中序|前序|后序|后继|前驱|邻接点?|入度|出度|\b(?:subtree|left child|right child|parent node|root node|leaf|in-?order|successor|predecessor|adjacent)\b/gi },
   { what: 'where the lines and points lie', with: 'plane, chalk geometry or solid', words: /三角形|四边形|圆心|半径|切线|对角线|垂足|平行线|棱|法向量|夹角|外接圆|内切圆|中垂线|\b(?:triangle|circle|radius|tangent line|diagonal|perpendicular|normal vector|midpoint)\b/gi },
   { what: 'where the rays go', with: 'chalk optics or ray', words: /透镜|光线|光心|焦点|像距|物距|焦距|入射角|折射角|反射角|法线|实像|虚像|\b(?:lens|rays?|focal point|image distance|object distance|incident|refracted|virtual image)\b/gi },
+  { what: 'what the turned body looks like', with: 'chalk solid, kind revolve', words: /旋转体|旋转一周|轴(?:旋转|转一圈)|圆盘|圆环|垫圈|截面|切片|薄片|外半径|内半径|\b(?:solid of revolution|revolved?|rotated about|disk method|washers?|cross-sections?|outer radius|inner radius)\b/gi },
   { what: 'how the curves run', with: 'plot with curve and area', words: /曲线|抛物线|图像|交点|围成|阴影|斜率|开口|极大值|极小值|拐点|渐近线|\b(?:curves?|parabola|intersections?|enclosed|slope|maximum|minimum|inflection|asymptote)\b/gi },
 ]
-const plain = (text: string): string => text.replace(/\$[^$]*\$/g, ' ')
+/** 绕 $x$ 轴旋转：去掉算式以后「轴旋转」还连着。 */
+const plain = (text: string): string => text.replace(/\s*\$[^$]*\$\s*/g, ' ')
 /** 这一步学习者听到的和看到的字。算式不看，里面的字母认不出是什么。 */
 function wordsIn(step: Step): string {
   return [step.say, ...stepActions(step).flatMap((action) => (
@@ -42,12 +44,14 @@ export function unpictured({ kind, steps, onBoard }: { readonly kind: SegmentKin
   const typeOf = (action: ReturnType<typeof stepActions>[number]): string => ('target' in action ? onBoard.get(action.target)?.type ?? '' : action.type)
   if (own.flatMap(stepActions).some((action) => { const type = typeOf(action); return SIGHTS.has(type) && !WORDS_ONLY.has(type) })) return undefined
   const told = own.map(wordsIn)
+  /** 出了题让他做的：题里的东西摆在哪，全靠他自己想，说到两样就该画出来。 */
+  const asks = own.some((step) => stepActions(step).some(({ type }) => type === 'ask'))
   for (const { what, words, with: tool } of SHAPES) {
     // 至少两步在说它，或者一步里说了三样，才是这一段的正事
     const counts = told.map((text) => kinds(text, words).size)
     const first = counts.findIndex((many) => many >= 2)
     const at = first + from
-    if (first < 0 || (counts.filter((many) => many >= 2).length < 2 && Math.max(...counts) < 3)) continue
+    if (first < 0 || (!asks && counts.filter((many) => many >= 2).length < 2 && Math.max(...counts) < 3)) continue
     const ready = [...onBoard.values()].filter(({ type }) => SIGHTS.has(type) && !WORDS_ONLY.has(type)).map(({ id, type }) => `${id} (${type})`)
     return `step ${at + 1} speaks of ${what}, and the learner has only words, formulas or a table in front of them. A table cannot show that. Draw this very case (${tool}) with its own names and values at step ${at + 1} and speak to it${ready.length > 0 ? `, or bring back the drawing that shows exactly this case (${ready.join(', ')})` : ''}`
   }
