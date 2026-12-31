@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { orderBeats } from '../../src/model/lecture/order.js'
 import { foldBoard } from '../../src/client/lecture/fold.js'
 import { paired } from '../../src/client/lecture/views/ask.js'
+import { typed } from '../../src/client/lecture/views/ask.js'
 import { fitting } from '../../src/client/lecture/views/keep-clear.js'
 import { fnName, ownName } from '../../src/client/lecture/views/plot-names.js'
 import { Line, Roomy } from '../../src/client/ui/words.js'
@@ -52,4 +53,14 @@ describe('写在图上和笔记里的字', () => {
     expect(html('f')).not.toContain('dt2-wb-sheet-tex')
     expect(html('1/v=1/f-1/u')).toContain('dt2-wb-sheet-tex')
   })
+})
+
+describe('学习者自己打的式子', () => {
+  it.each([
+    ['左段 x^3-x，右段 x-x^3；各 1/4', '左段 $x^3-x$，右段 $x-x^3$；各 1/4'],
+    ['R = sqrt(x)，V = pi∫(R - r)^2 dx，往下不会算了', '$R = \\sqrt{x}$，$V = \\pi \\int (R - r)^2 dx$，往下不会算了'],
+    ['v=-10 cm，镜前同侧；2 倍', '$v=-10$ cm，镜前同侧；2 倍'],
+    ['I1+I2=I3，U=6V', '$I_1+I_2=I_3$，$U=6$ V'],
+  ])('整条排成公式：%s', (said, shown) => { expect(typed(said)).toBe(shown) })
+  it.each(['我选 B，因为图上是正的', 'A4 纸、H2O 和 CO2', 'int main() { return 0; }', '用 $x^2$ 算的'])('不是式子的不动：%s', (said) => { expect(typed(said)).toBe(said) })
 })

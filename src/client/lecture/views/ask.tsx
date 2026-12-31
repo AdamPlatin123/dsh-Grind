@@ -10,10 +10,13 @@ import type { Item } from '../fold.js'
 import { judged, rightOf } from '../../../model/lecture/ask.js'
 import { skipExplanation } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
+import { typedMath } from '../../../model/lecture/typed.js'
 import { useLocale, useText } from '../text.js'
 
-/** 键盘上打不出 π，都是打 pi。 */
-const typed = (text: string): string => text.replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π')
+/** 学习者打的式子排成式子。键盘上打不出 π 和 √，都是打 pi、sqrt；挨着运算符号的 I1 是 I₁。单位留在外面，不然排成斜的。 */
+export const typed = (text: string): string => (text.includes('$') ? text : typedMath(text.replace(/(?<![a-zA-Z\\])pi(?![a-zA-Z])/g, 'π').replace(/(?<![a-zA-Z])sqrt\s*(?=\()/g, '√')
+  .replace(/(?<![a-zA-Z])([A-Z])(\d)(?=\s*[=+\-*/×])|(?<=[=+\-*/×]\s*)([A-Z])(\d)(?![\d.a-zA-Z])/g, (_, a: string, i: string, b: string, j: string) => `${a ?? b}_${i ?? j}`))
+  .replace(/(\d)\s*((?:[cmknμ]?m|[mk]?g|[mkM]?[NVAWJ]|[kM]?Hz|k?Pa|s|min|h|Ω)(?:\/s)?(?:\^?[23²³])?)\$/g, (_, n: string, unit: string) => `${n}$ ${unit.replace(/\^?2$/, '²').replace(/\^?3$/, '³')}`))
 /** 选项都不长，就两个一排，好把图和题放在同一屏。汉字算两格，公式里的命令算一格。 */
 export const paired = (options: readonly string[]): boolean => options.length > 2 && options.every((option) => {
   const seen = shownOf(option).replace(/\\(?:[dt]?frac|left|right|text|mathrm|,)|[{}$_^]/g, '').replace(/\\[a-zA-Z]+/g, 'x')
