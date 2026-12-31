@@ -3,6 +3,8 @@ import { lookup } from 'node:dns/promises'
 import { get as http } from 'node:http'
 import { get as https } from 'node:https'
 import { BlockList, isIP } from 'node:net'
+import { promisify } from 'node:util'
+import { brotliDecompress, gunzip, inflate } from 'node:zlib'
 import { raceAbort } from './timeout.js'
 
 const reserved = new BlockList()
@@ -28,7 +30,7 @@ const virtual = new BlockList()
 virtual.addSubnet('198.18.0.0', 15)
 const isVirtual = (address: string): boolean => isIP(address) === 4 && virtual.check(address)
 
-interface Reply { status: number; data: Buffer; location?: string | undefined; size?: number | undefined; type?: string | undefined }
+interface Reply { status: number; data: Buffer; location?: string | undefined; size?: number | undefined; type?: string | undefined; /** 压缩过的，是哪种。 */ encoding?: string | undefined }
 export type Load = (url: URL, address: string, pdf: boolean, signal: AbortSignal, most?: number) => Promise<Reply>
 const LIMIT = 1024 * 1024
 const PREFIX = 1024
@@ -43,7 +45,7 @@ const load: Load = (url, address, pdf, signal, most = LIMIT) => new Promise((res
     const size = Number(headers['content-range']?.split('/')[1] ?? (status === 200 ? headers['content-length'] : undefined))
     const chunks: Buffer[] = []
     let received = 0
-    const finish = (): void => resolve({ status, data: Buffer.concat(chunks), location: headers.location, size: Number.isSafeInteger(size) && size > 0 ? size : undefined, type: headers['content-type'] })
+    const finish = (): void => resolve({ status, data: Buffer.concat(chunks), location: headers.location, size: Number.isSafeInteger(size) && size > 0 ? size : undefined, type: headers['content-type'], encoding: headers['content-encoding'] })
     response.on('error', reject)
     if (status !== 200 && status !== 206) { finish(); response.destroy(); return }
     response.on('data', (chunk: Buffer) => {
@@ -59,6 +61,20 @@ const load: Load = (url, address, pdf, signal, most = LIMIT) => new Promise((res
   })
   request.on('error', reject)
 })
+
+const UNPACK = { gzip: promisify(gunzip), 'x-gzip': promisify(gunzip), deflate: promisify(inflate), br: promisify(brotliDecompress) } as const
+/** 解开以后最多这么大，免得一个小压缩包撑爆内存。 */
+const UNPACKED = 4 * LIMIT
+/** 说了不要压缩，有的网站（B 站）还是压缩了发。不解开就是一堆乱码。 */
+async function unpacked(data: Buffer, encoding: string, most: number): Promise<Buffer> {
+  let out = data
+  for (const one of encoding.toLowerCase().split(',').map((name) => name.trim()).reverse()) {
+    if (one === '' || one === 'identity') continue
+    if (!(one in UNPACK)) throw new Error(`unknown encoding ${one}`)
+    out = await UNPACK[one as keyof typeof UNPACK](out, { maxOutputLength: most })
+  }
+  return out
+}
 
 /** 国内学校的网站还有不少是 GBK 的，照它自己写的编码读。 */
 function textOf(data: Buffer, type = ''): string {
@@ -100,7 +116,7 @@ async function reach(link: string, options: Options & { readonly most?: number }
     if (!addresses.length || !addresses.every((one) => isPublic(one) || (proxied && isVirtual(one)))) throw new Error('blocked address')
     if (proxied && url.protocol === 'http:') { url.protocol = 'https:'; continue }
     const address = addresses.find((one) => isIP(one) === 4) ?? addresses[0]!
-    const { status, data, location, size, type } = await raceAbort(read(url, address, pdf, signal, ...(options.most === undefined ? [] : [options.most])), signal)
+    const { status, data, location, size, type, encoding } = await raceAbort(read(url, address, pdf, signal, ...(options.most === undefined ? [] : [options.most])), signal)
     if ([301, 302, 303, 307, 308].includes(status) && location) {
       const next = new URL(location, url)
       if (url.protocol === 'https:' && next.protocol !== 'https:') throw new Error('insecure redirect')
@@ -109,7 +125,8 @@ async function reach(link: string, options: Options & { readonly most?: number }
     }
     if (status !== 200 && !(pdf && status === 206)) throw new Error(`HTTP ${status}`)
     if (!data.length || data.length > most) throw new Error('bad size')
-    return { url, data, size, type }
+    // 只要开头一小截的 PDF 不解：截断了也解不开
+    return { url, data: encoding && !pdf ? await raceAbort(unpacked(data, encoding, options.most ?? UNPACKED), signal) : data, size, type }
   }
   throw new Error('too many redirects')
 }
