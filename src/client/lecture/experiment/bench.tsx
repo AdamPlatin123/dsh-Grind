@@ -14,6 +14,7 @@ import { Position, type Comparison } from './position.js'
 import { Ruler, amountOf, rail, withLabel } from './ruler.js'
 import { Hand, snapToScale, type Hands } from '../physics/drag.js'
 import { useLabRoom } from '../physics/room.js'
+import { useSnug } from './snug.js'
 import { TracePlot } from './trace.js'
 
 interface Kit extends ExperimentProps {
@@ -91,6 +92,7 @@ export function Bench({ Scene, study, primary, previous, observation, hint: hand
   const { metrics, formula, note, issue } = spec.sample(p, now, zh)
   // 题干已交代所求，课名可能直接点出「限幅」或「冒险」。盲答时只给原始条件。
   const question = comparing?.marker.choice && locked
+  useSnug(frame, !!question)
   const title = question ? zh ? '题图' : 'Question diagram' : zh ? spec.title : spec.en
   const stops = stopsFor(name, p, localEnd)
   // 公共进度条不是 B 组的单组时钟。短组的读数、图面、回看、圈问都使用该组实际采样时刻。

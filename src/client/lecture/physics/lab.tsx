@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Bench } from '../experiment/bench.js'
+import { chinesePoints } from '../experiment/snug.js'
 import type { ExperimentProps } from '../experiment/bench.js'
 import { PositionTrial } from '../experiment/position.js'
 import type { Comparison } from '../experiment/position.js'
@@ -83,5 +84,5 @@ export function Experiment(props: ExperimentProps) {
     stopsFor={moments}
     observation={lab ? (_,p,t,__metrics,__running,zh)=>lab.feedback?.(p,t,zh) ?? lab.hint[zh?0:1] : observation}
     hint={lab ? (_name,_p,zh)=>lab.hint[zh?0:1] : handleHint} legacyTime={name === 'buoyancy'} steppingWave={name === 'wave'}
-    conditions={lab?.given ? (_,p,zh)=>lab.given!(p,zh) : givens} />
+    conditions={lab?.given ? (_,p,zh)=>zh?chinesePoints(lab.given!(p,zh)):lab.given!(p,zh) : givens} />
 }
