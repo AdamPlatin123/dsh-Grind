@@ -81,8 +81,16 @@ export interface ExamAction { type: 'exam'; id: string; q: string; book?: string
 export interface ClipAction extends Clipping { type: 'clip'; id: string; book?: string | undefined; part?: string | undefined; page?: number | undefined; from?: string | undefined; to?: string | undefined; cuts?: Cut[] | undefined; label?: string | undefined }
 /** 编号最后是图的宽和高：图还没读出来，先按这个留好地方，画面不会跳。 */
 export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
-/** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
-export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string }
+/**
+ * 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。
+ * `site` 只有全网搜来的才有：说不清授权，只给他自己看。这种图发给别人时 `src` 是空的，只留网址。
+ */
+export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string; readonly site?: string | undefined }
+/** 网上配图去哪里找，由学习者选：不找；维基百科，不花钱；全网，用 DeepSeek 搜，按次从他的账户扣。 */
+export const PICTURE_SOURCES = ['off', 'wiki', 'web'] as const
+export type PictureSource = (typeof PICTURE_SOURCES)[number]
+/** 一节课最多花钱搜这么多次。界面上写着这个数。 */
+export const PAID_PER_LESSON = 6
 /** 活模型：角度、亮暗、折射都由程序按真实规律算，导师只管挑哪一个、什么时候动它。学习者讲完也能自己动手。 */
 export type Formula = 'H2O' | 'CO2' | 'H2S' | 'SO2' | 'NO2' | 'O3'
 /** 夹角、没成键的电子、哪头偏正哪头偏负。 */

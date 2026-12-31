@@ -13,7 +13,8 @@ import { BREATH_MS } from '../playing.js'
 import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
 import { useLocale, useText } from '../text.js'
-import { setPicturesOn, usePicturesOn } from '../pictures.js'
+import { choosePictures, usePictureChoice } from '../pictures.js'
+import { PICTURE_SOURCES } from '../../../model/lecture/types.js'
 import { CircleCaption, CirclePanel } from './circle.js'
 import type { PenState } from './circle.js'
 import type { Jots } from '../jot/state.js'
@@ -92,17 +93,18 @@ function Type(): ReactNode {
   )
 }
 
-/** 导师能不能去网上找图。这是给以后的课定的，已经贴上的图不受影响。 */
+/** 导师去哪里找网上的图。这是给以后的课定的，已经贴上的图不受影响。 */
 function Photos(): ReactNode {
   const copy = useText()
-  const on = usePicturesOn()
-  if (on === null) return null
+  const now = usePictureChoice()
+  const [locked, setLocked] = useState(false)
+  if (now === null) return null
   return (
     <div className="dt2-wb-pop-row">{copy.photos}
-      <div className="dt2-seg" data-at={on ? 0 : 1}>
-        {([true, false] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={on === value} data-dt2-photos={value ? 'on' : 'off'} onClick={() => { void setPicturesOn(value) }}>{value ? copy.photosOn : copy.photosOff}</button>)}
+      <div className="dt2-seg" data-of="3" data-at={PICTURE_SOURCES.indexOf(now.source)}>
+        {PICTURE_SOURCES.map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={now.source === one} data-dt2-photos={one} onClick={() => { const shut = one === 'web' && !now.web; setLocked(shut); if (!shut) void choosePictures(one) }}>{copy.photoSources[one]}</button>)}
       </div>
-      <small>{copy.photosHint}</small>
+      <small role={locked ? 'status' : undefined}>{locked ? copy.photoKey : copy.photoHints[now.source]}</small>
     </div>
   )
 }
@@ -148,7 +150,8 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
           <Type />
           <div className="dt2-wb-pop-row"><PlainSwitch locale={look} /></div>
           {!shared && <div className="dt2-wb-pop-row"><GlassSwitch locale={look} /></div>}
-          {!shared && <Photos />}
+          {/* 一门课里，它跟讲法、学法放在一起 */}
+          {!shared && !tune && <Photos />}
         </div>
       )}
     </div>

@@ -287,7 +287,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'term': return <TermCard item={item} player={player} />
       case 'brace': return <BraceCard item={item} player={player} />
       case 'versus': return <VersusCard item={item} player={player} />
-      case 'picture': return <PictureCard item={item} player={player} />
+      case 'picture': return <PictureCard item={item} player={player} width={width} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />

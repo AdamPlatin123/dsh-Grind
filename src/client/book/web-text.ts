@@ -5,7 +5,7 @@ import { useLocale } from '../text.js'
 interface Facts { readonly school: string; readonly hard: number; readonly hours: string }
 /** 官网直连接口按成功请求计费。若本地没能显示内容，不能据此判定服务端没计费。
  * https://api-docs.deepseek.com/zh-cn/guides/search/ 及 https://api-docs.deepseek.com/zh-cn/guides/fetch/ */
-const SEARCH_YUAN = 5 / 1000
+export const SEARCH_YUAN = 5 / 1000
 const FETCH_YUAN = 5 / 1000
 const zh = {
   open: '照网上的课学', which: '想跟哪门课？', pick: '挑一门课，或者贴一个网址', keep: '读到的文字留在本机。导师用到哪几段，才把那几段发给模型。', ask: '贴一个网址，或者写想学什么，比如「操作系统」', read: '读这个网址', free: '不花钱，直接从这台电脑去读。只读公开的网页，不带你的登录信息。',

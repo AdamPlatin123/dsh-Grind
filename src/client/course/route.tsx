@@ -25,7 +25,7 @@ import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
-import { Ways } from './ways.js'
+import { PictureNow, Ways } from './ways.js'
 import { WorkSwitch } from './work.js'
 import { Answers, Astray } from './question-card.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
@@ -143,7 +143,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <OldRoute view={view} />
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
-          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<em>{waysCopy(locale).change}</em></summary>
+          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<PictureNow /><em>{waysCopy(locale).change}</em></summary>
           <Ways course={course} /><WorkSwitch course={course} />
         </details>
       )}

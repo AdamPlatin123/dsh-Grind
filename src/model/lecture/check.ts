@@ -10,15 +10,14 @@ import { bitsOf, bitWith, hasBits } from './bits.js'
 import { compileExpr } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
-import { checkGuess, inviteOf } from './guess.js'
-import type { GuessAction } from './guess.js'
-import { noteElement } from './elements.js'
-import type { Element } from './elements.js'
+import { checkGuess, inviteOf, type GuessAction } from './guess.js'
+import { noteElement, type Element } from './elements.js'
 import { checkModel } from './physics/registry.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkNumbers } from './check-numbers.js'
 import { checkVector, noteVector, planesOf } from './check-plane.js'
 import type { PlaneNames } from './check-plane.js'
+import { pictureMark } from './check-picture.js'
 import { LOST_SAY, pointsAt } from './pointing.js'
 import { aloudOf, plainSay, sayProblem } from './said.js'
 import { checkGrow } from './scene.js'
@@ -38,6 +37,7 @@ export interface CheckInput {
   readonly checkTex: (tex: string) => string | null
   /** 这张图拿到了没有，返回原因，拿到了返回 null。不给就不查。 */
   readonly checkPick?: ((pick: string) => string | null) | undefined
+  readonly seenPick?: ((pick: string) => /** 导师看过这张网上的图。 */ boolean) | undefined
   /** 这份资料的这一页上有哪些字；翻不到就返回原因。不给就是这节课没有带资料。 */
   readonly pageOf?: ((book: string, page: number, /** 要按位置标，得先看过那一页的图。 */ area?: boolean) => BookPage | string) | undefined
   /** 往年卷子上的这一题印着哪些字，一块一块的；没有这一题就返回原因。 */
@@ -53,7 +53,7 @@ export const issueLines = (issues: readonly Issue[]): string => issues.map(({ st
 
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
+function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, seenPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'seenPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -111,6 +111,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       if (sheet?.type === 'page') { onPage(sheet.book, sheet.page, action.area ? undefined : action.snippet, action.area !== undefined); break }
       if (sheet?.type === 'exam') { onQuestion(sheet.q, action.snippet); break }
       if (sheet?.type === 'clip') { onClip(sheet, action.snippet); break }
+      if (sheet?.type === 'picture') { issues.push(...pictureMark(action, sheet, seenPick)); break }
       if (sheet && hasBits(sheet)) {
         if (bitWith(sheet, action.snippet) === undefined) issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from one of: ${JSON.stringify(bitsOf(sheet).map(({ text }) => text))}`)
         break

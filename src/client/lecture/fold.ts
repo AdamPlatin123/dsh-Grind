@@ -33,7 +33,7 @@ type Made =
   | { readonly kind: 'table'; readonly beat: number; readonly action: TableAction; readonly changes: At<LightAction | FillAction>[] }
   | { readonly kind: 'bars'; readonly beat: number; readonly action: BarsAction }
   | { readonly kind: 'timeline'; readonly beat: number; readonly action: TimelineAction }
-  | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction }
+  | { readonly kind: 'picture'; readonly beat: number; readonly action: PictureAction; readonly marks: At<MarkAction>[] }
   | { readonly kind: 'molecule'; readonly beat: number; readonly action: MoleculeAction; readonly moves: At<AdjustAction>[] }
   | { readonly kind: 'schematic'; readonly beat: number; readonly action: Schematic; readonly moves: At<Rewire>[] }
   | { readonly kind: 'circuit'; readonly beat: number; readonly action: CircuitAction; readonly moves: At<AdjustAction>[] }
@@ -74,7 +74,7 @@ function copied(from: Item, at: string, segment: Segment, borrowed: readonly At<
     case 'brace': return { ...from, ...base, marks: [...from.marks], planned: notesFor(segment, id) }
     case 'versus': return { ...from, ...base, marks: [...from.marks], planned: notesFor(segment, id) }
     case 'derive': return { ...from, ...base, marks: [...from.marks], planned: notesFor(segment, id) }
-    case 'page': case 'exam': case 'clip': return { ...from, ...base, marks: [...from.marks] }
+    case 'page': case 'exam': case 'clip': case 'picture': return { ...from, ...base, marks: [...from.marks] }
     case 'diagram': return { ...from, ...base, sends: [], sets: [...from.sets], planned: later(segment, id, 'set') }
     case 'plot': return { ...from, ...base, points: [...from.points], curves: [...from.curves], areas: [...from.areas], planned: later(segment, id, 'curve', 'point') }
     case 'plane': return { ...from, ...base, moves: [...from.moves, ...borrowed], planned: later(segment, id, 'vector', 'transform') }
@@ -154,7 +154,7 @@ export function foldBoard(beats: readonly Beat[], spoken = false): Group[] {
       case 'derive': item = { kind: 'derive', beat, action, ...marks(action.id) }; break
       case 'bars': item = { kind: 'bars', beat, action }; break
       case 'timeline': item = { kind: 'timeline', beat, action }; break
-      case 'picture': item = { kind: 'picture', beat, action }; break
+      case 'picture': item = { kind: 'picture', beat, action, marks: [] }; break
       case 'diagram': item = { kind: 'diagram', beat, action, sends: [], sets: [], planned: later(segment, action.id, 'set') }; break
       case 'plot': item = { kind: 'plot', beat, action, points: [], curves: [], areas: [], planned: later(segment, action.id, 'curve', 'point') }; break
       case 'plane': item = { kind: 'plane', beat, action, moves: [], planned: later(segment, action.id, 'vector', 'transform') }; break

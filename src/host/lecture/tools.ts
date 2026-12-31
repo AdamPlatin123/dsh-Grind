@@ -35,6 +35,7 @@ import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction, mendQuestion } from './mend.js'
 import { mixedAsk } from './mix.js'
+import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { measurements, motionless } from './physics.js'
@@ -177,7 +178,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead') }
+        const input = { kind: args.kind, steps: args.steps, onBoard, pageOf, questionOf, clipOf, drawn: actionsOf(standing), locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead'), seenPick: (pick: string) => hasLooked(sessionId, pick, 0) }
         const issues = checkSteps(input)
         // 讲得好不好只退一次：再退，学习者就要一直等着
         const talk = nagged.has(sessionId) ? [] : checkTalk({ kind: args.kind, title: args.title, steps: args.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points: course.points?.(board) } : {}), topic: before.lecture.topic, zh: before.lecture.locale === 'zh', before: standing })
@@ -279,9 +280,9 @@ export function createRegistry(
 
   const linked = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
   const teach = createTeachTool(store, linked, course, pictures, efforts)
-  const find = pictures && createPictureTool(pictures, linked)
   /** 这个会话正开着的那块白板。一门课里还没打开哪一节，就没有。 */
   const boardOf = (id: string): string | undefined => { if (course?.has(id) !== true) return id; try { return course.keyOf(id, undefined) } catch { return undefined } }
+  const find = pictures && createPictureTool(ctx, pictures, linked, (id) => boardOf(id) ?? id)
   const listen = createListenTool(store, linked, boardOf, (id) => {
     // 听完了：下一步起换回这门课原来的推理等级
     efforts?.settle(id)
