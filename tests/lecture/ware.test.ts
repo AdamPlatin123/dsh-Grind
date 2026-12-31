@@ -97,4 +97,10 @@ describe('实验仪器自己拼到一起', () => {
     const steps = [{ say: '温度计的水银球要放在支管口旁边，蒸气从这里进冷凝管。' }, { say: '把它插进烧瓶的液体里，温度计读的就是液体。', do: { type: 'write', id: 'n', text: '水银球在支管口' } }]
     expect(unpictured({ kind: 'lesson', steps: steps as never, onBoard: new Map() })).toContain('ware')
   })
+
+  it('一万人分成几路只有表和数，也提醒画出来', () => {
+    const steps = [{ say: '真有病的约 10 人，没病的约 9990 人。' }, { say: '9990 位健康人里约 100 人会被误报成阳性，这就是假阳性。', do: { type: 'write', id: 'n', text: '真阳性约 10 人，假阳性约 100 人' } }]
+    expect(unpictured({ kind: 'lesson', steps: steps as never, onBoard: new Map() })).toContain('splits')
+    expect(unpictured({ kind: 'lesson', steps: [...steps, { say: '看图。', do: { type: 'diagram', id: 'd', nodes: [], edges: [] } }] as never, onBoard: new Map() })).toBeUndefined()
+  })
 })
