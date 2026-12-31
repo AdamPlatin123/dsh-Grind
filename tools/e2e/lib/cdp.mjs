@@ -1,8 +1,40 @@
 // Chrome 的 CDP pipe 使用 NUL 分隔 JSON。管道和浏览器配置目录由单次运行独占。
 import { spawn } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+
+export function resolveChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
+  if (process.platform === 'darwin') {
+    return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  }
+  const candidates = [
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/local/bin/google-chrome',
+    '/usr/local/bin/chromium',
+    '/snap/bin/chromium',
+  ]
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin
+  }
+  const pwCache = join(homedir(), '.cache', 'ms-playwright')
+  if (existsSync(pwCache)) {
+    const dirs = readdirSync(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
+    for (const dir of dirs) {
+      for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
+        const bin = join(pwCache, dir, rel)
+        if (existsSync(bin)) return bin
+      }
+    }
+  }
+  throw new Error('找不到可用的 Chrome/Chromium，请安装或通过 CHROME_PATH 指定路径')
+}
 
 export async function until(test, label, signal, limit = Infinity) {
   const end = Date.now() + limit
@@ -21,8 +53,9 @@ export async function openBrowser(root, url, signal) {
   const acceptLanguage = english ? 'en-US,en' : 'zh-CN,zh'
   const systemLocale = english ? 'en_US.UTF-8' : 'zh_CN.UTF-8'
   const profile = await mkdtemp(join(root, 'tmp', 'chrome-'))
-  const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+  const chrome = spawn(resolveChrome(), [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    ...(process.platform === 'linux' && process.env.DTUTOR_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     '--use-mock-keychain', '--password-store=basic',
     '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
     // 假麦克风：放一段录好的声音，不碰真的麦克风。Chrome 的声音进程平时读不到这个文件，关掉它的沙箱才行
