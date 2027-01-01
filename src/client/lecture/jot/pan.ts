@@ -11,11 +11,18 @@ export const EDGE = 520
 const SLACK = 4
 /** 手指停下多久，才轮到白板自己滚。松了手还会滑一段，每滑一下重新算；一直按着不动，最多等这么久。 */
 const [GLIDE_MS, RESTING_MS] = [400, 4000]
-/** 按在这些上面是选字、点按钮、玩图，不是拖白板。 */
-const CONTENT = '.dt2-wb-item, .dt2-wb-group-head, .dt2-wb-answer-head, .dt2-wb-instant, .dt2-wb-end, .dt2-wb-desk'
+// 板书外框和普通文字行会铺满整栏。图两侧、正文行尾的留白仍是白板，只有里面的内容接住鼠标。
+export const CONTENT = [
+  '.dt2-wb-item > :not(.dt2-wb-note, .dt2-wb-line, .dt2-lab[data-lesson])',
+  // 讲课图里的 SVG 禁止选字，静态图形可以拖白板。操作点由 HELD 接管。
+  '.dt2-lab > :not(header, .dt2-lab-stage, .dt2-lab-below)',
+  '.dt2-lab > header > *', '.dt2-lab-stage > :not(svg)', '.dt2-lab-below > *',
+  '.dt2-wb-note[data-style]', '.dt2-wb-marker', '.dt2-wb-line-body > *',
+  '.dt2-wb-group-head', '.dt2-wb-answer-head', '.dt2-wb-instant', '.dt2-wb-end',
+].join(', ')
 export const CONTROLS = 'button, a, input, textarea, select, label, summary, video, [data-jot-edit]'
 /** 图上能画线、能拖着走的地方：手按在这上面是在动图。 */
-const HELD = '.dt2-wb-draw rect, .dt2-wb-grab, .dt2-wb-aim, .dt2-wb-bar-room, .dt2-lab-drag'
+const HELD = '.dt2-wb-draw rect, .dt2-wb-grab, .dt2-wb-aim, .dt2-wb-bar-room, .dt2-lab-drag, [data-lab-miss]'
 
 /** 板书正好摆在中间时，横着滚了多少。没有留白的地方（主页小窗、还没排版）是 0。 */
 export const homeOf = (el: HTMLElement): number => (el.querySelector('.dt2-wb-canvas') && el.scrollWidth > el.clientWidth ? EDGE : 0)
@@ -57,7 +64,7 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
     const down = (event: PointerEvent): void => {
       const target = event.target as Element
       const wheel = event.button === 1
-      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(`${CONTROLS}, ${HELD}`) || (!hand && !wheel && target.closest(CONTENT))) return
+      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(`${CONTROLS}, ${HELD}`) || (!hand && !wheel && target.closest(`${CONTENT}, .dt2-wb-desk`))) return
       // 手指划就是上下翻，划斜了也不带着横着跑，不然板书就跑出屏幕了。已经翻到边上看备注的，还能划回来
       if (event.pointerType === 'touch' && !hand && Math.abs(el.scrollLeft - EDGE) < 2) return
       // 按的是滚动条
