@@ -11,7 +11,7 @@ import { splitVerdict } from '../../../model/lecture/instant.js'
 import type { Locale, Segment } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { BREATH_MS } from '../playing.js'
-import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
+import { CMU, localFonts, RATES, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
 import { useLocale, useText } from '../text.js'
 import { choosePictures, usePictureChoice } from '../pictures.js'
@@ -68,7 +68,6 @@ export interface ControlsProps {
   readonly quick?: { readonly items: readonly Quick[]; readonly note?: string | undefined } | undefined
 }
 
-const RATES = [0.8, 1, 1.25, 1.5, 2]
 
 /** 白板的字体和大小。列出来的都是这台机器上真有的，没有想要的就自己填名字。 */
 function Type(): ReactNode {
@@ -138,11 +137,11 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
           {listen === 'sound' && <VoicePick locale={locale} ownOnly={shared} />}
           {listen !== 'read' && <><div className="dt2-wb-pop-row">{copy.pace}
             <div className="dt2-seg" data-at={view.pace === 'step' ? 1 : 0}>
-              {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => player.setPace(pace)}>{copy[pace]}</button>)}
+              {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => setBoardPrefs({ pace })}>{copy[pace]}</button>)}
             </div>
           </div>
           <div className="dt2-wb-pop-row">{copy.speed}
-            <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
+            <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => setBoardPrefs({ rate })}>{rate}×</button>)}</div>
           </div></>}
           <div className="dt2-wb-pop-row">{copy.trying}
             <div className="dt2-seg" data-of="3" data-at={TRYING.indexOf(trying)}>

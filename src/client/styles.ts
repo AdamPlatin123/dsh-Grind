@@ -147,7 +147,6 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + CHAT_STYLES + `
 .dt2-chip, .dt2-ol-tag { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; margin: 0; padding: 3px 10px; border: 0; border-radius: 9px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
 :is(button.dt2-chip, button.dt2-ol-tag) { cursor: pointer; transition: background-color 160ms, color 160ms, transform 160ms var(--dt2-out); }
 :is(button.dt2-chip, button.dt2-ol-tag):hover, button.dt2-ol-tag[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
-:is(button.dt2-chip, button.dt2-ol-tag):active { transform: scale(0.97); }
 .dt2-why { display: flex; flex-direction: column; gap: 10px; }
 .dt2-why-title { margin: 0; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-facts { display: flex; flex-direction: column; gap: 8px; margin: 0; }

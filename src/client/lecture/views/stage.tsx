@@ -134,7 +134,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const subject = useContext(SymbolTopic)
   const jots = useJots(api.jots, !still)
   const voiceFailed = useRef<() => void>(() => undefined)
-  const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
+  const { voice: choice, trying, sound: aloud, read: reading, pace, rate: speed } = useBoardPrefs()
   const sound = aloud && !reading
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
   const spoken = useRef(locale)
@@ -178,6 +178,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const offer = trying !== 'listen'
   useEffect(() => player.setOffer(offer), [player, offer])
   useEffect(() => player.setReading(reading), [player, reading])
+  // 每节课都是新的播放器，照学习者上次选的来
+  useEffect(() => player.setPace(pace), [player, pace])
+  useEffect(() => player.setRate(speed), [player, speed])
   useEffect(() => {
     if (!sound) return undefined
     const wake = (): void => { void wakeVoice(spoken.current, choice) }

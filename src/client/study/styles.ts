@@ -181,7 +181,6 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
 .dt2-kind { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px; border-radius: 18px; background: var(--dt2-hover); color: var(--dt2-muted); cursor: pointer; transition: background-color 160ms, box-shadow 160ms, transform 160ms var(--dt2-out); }
 .dt2-kind:hover { background: var(--dt2-press); }
-.dt2-kind:active { transform: scale(0.985); }
 .dt2-kind > svg { flex: none; }
 .dt2-kind > span { display: flex; flex-direction: column; min-width: 0; }
 .dt2-kind b { color: var(--dt2-text); font-size: 14px; font-weight: 600; } .dt2-kind small { font-size: 12px; line-height: 1.5; }
@@ -222,7 +221,6 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
 .dt2-ideas-h { grid-column: 1 / -1; margin: 0; color: var(--dt2-muted); font-size: 13px; }
 .dt2-idea { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 200ms var(--dt2-out); }
-.dt2-idea:active { transform: scale(0.98); }
 .dt2-idea .dt2-art { width: 100%; aspect-ratio: 8 / 5; border-radius: 18px; transition: box-shadow 260ms, transform 260ms var(--dt2-out); }
 .dt2-idea > span:last-child { margin: 10px 4px 0; font-weight: 500; line-height: 1.45; }
 @media (hover: hover) and (pointer: fine) { .dt2-idea:hover .dt2-art { transform: translateY(-3px); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--dt2-art-ink) 50%, transparent); } }
