@@ -8,6 +8,7 @@ export const ASK_STYLES = `
 .dt2-wb-fast { position: absolute; z-index: 5; top: 14px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 999px; background: rgb(20 24 40 / 0.78); color: #fff; font-size: 13px; pointer-events: none; white-space: nowrap; }
 .dt2-wb-stage[data-fast] { user-select: none; -webkit-user-select: none; }
 .dt2-wb-options { display: grid; gap: inherit; }
+.dt2-wb-followup { display: grid; gap: 8px; } .dt2-wb-followup > p { margin: 0; } .dt2-wb-followup > .dt2-btn { justify-self: start; }
 .dt2-wb-options[data-pair] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 250px)), 1fr)); }
 /* 过一遍的课多出快点、慢点、来一道：和播放键放一排，不把上面的图顶掉一截。别的按钮只留小图，腾出地方 */
 .dt2-wb-dock:has(.dt2-wb-quick) { width: min(820px, calc(100% - 32px)); } .dt2-wb-bar:has(.dt2-wb-quick) .dt2-wb-hand-label { display: none; }
