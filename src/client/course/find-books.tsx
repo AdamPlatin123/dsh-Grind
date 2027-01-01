@@ -7,7 +7,8 @@ import { ObsidianPicker } from '../book/obsidian.js'
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
 import { useBookText } from '../book/text.js'
 import { useWebText } from '../book/web-text.js'
-import { borrowTray, broughtNow, closeDraft, trayState, useTray } from '../book/tray.js'
+import { borrowTray, closeDraft } from '../book/draft.js'
+import { broughtNow, trayState, useTray } from '../book/tray.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys } from './parts.js'
@@ -146,7 +147,7 @@ export function FindBooks({ course, selection }: { course: Course; selection: Se
     <div className="dt2-grill-main">
       <div className="dt2-grill-say"><TutorFace size={34} /><div>
         <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书或一门课学？' : 'Would you like to follow a textbook or a course?') : selection.step === 'own' ? web ? online.which : empty ? (zh ? '把你的书放进来' : 'Add your book') : (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
-        <p className="dt2-muted"><Line text={course.topic} /></p>
+        <p className="dt2-muted">{ask ? (zh ? '没有也没关系，选「不用书，直接讲」就行。' : 'No book is fine. Pick the last one and go straight to the lesson.') : <Line text={course.topic} />}</p>
       </div></div>
       {ask ? <div className="dt2-grill-card dt2-grill-options">
         {ORDER.map((choice, at) =>

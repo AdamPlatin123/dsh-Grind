@@ -43,6 +43,19 @@ describe('U23 · 讲稿进度、实际合场与模型时间分开', () => {
   })
 })
 
+it('两支箭头停在同一处，或者尖挨着尖，名字也各写各的', () => {
+  const sets = [
+    [{ name: 'Aw', x: 1, y: -1, label: '变换后 Aw' }, { name: 'w', x: 1, y: -1, label: '待判断 w' }, { name: 'Av', x: 3, y: 3, label: '变换后 Av' }],
+    [{ name: 'Av', x: 3, y: 3, label: '变换后 Av' }, { name: 'v', x: 1, y: 1, label: '原箭头 v' }, { name: 'Au', x: 2, y: 1, label: '变换后 Au' }, { name: 'u', x: 1, y: 0, label: '原箭头 u' }],
+  ]
+  for (const width of [350, 560]) for (const vectors of sets) {
+    const player = Object.assign(new LecturePlayer(), { durationOf: () => 1000, elapsedOf: () => 1000 })
+    act(() => root.render(<PlaneCard key={++id} player={player} width={width} item={{ kind: 'plane', at: 's:0', beat: -1, action: { type: 'plane', id: 'f', vectors }, moves: [], planned: [] }} />))
+    const boxes = vectors.map(({ name }) => { const at = vector(name).querySelector('text')!; return areaOf(Number(at.getAttribute('x')), Number(at.getAttribute('y')), at.getAttribute('text-anchor') as Anchor, at.textContent ?? '') })
+    boxes.forEach((box, i) => expect(hits(box, boxes.filter((_, j) => j !== i)), `${width} ${vectors[i]!.name}`).toBe(0))
+  }
+})
+
 // U29 · CAD-2-C 的原场景与两孔分行的坐标联动对照。
 const plate: SceneAction = { type: 'scene', id: 'plate', parts: [{ is: 'shape', id: 'A', x: 45, y: 17, r: 2 },
   { id: 'edge', is: 'line', x: 50, y: 6, x2: 50, y2: 26, arrow: false },

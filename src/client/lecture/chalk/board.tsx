@@ -14,7 +14,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
-import { coveredReads } from '../../../model/lecture/chalk/kit-said.js'
+import { coveredReads, partOver, toldStep } from '../../../model/lecture/chalk/kit-said.js'
 import { amplifierDetail, previewOf, unsolvedYet, withholdResult } from './withheld.js'
 import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
@@ -157,8 +157,15 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     }
   },[trial,phase,item])
   const end=current.study.end??0
-  const to=base.at??end
-  const from=before?(item.moves.at(-1)?.action.at===undefined?to:before.scene.at??before.study.end??0):0
+  // 得数已经说出口，图就走到那一步；导师再来翻的时候从走到的地方接着动，不退回去
+  const told=useMemo(()=>{
+    const moved=(upTo:number)=>item.moves.slice(0,upTo).findLast(({action:a})=>a.at!==undefined||a.set||a.vars||a.add||a.drop)?.beat??item.beat
+    return hidden||quiet?{now:undefined,was:undefined}:{
+      now:toldStep(playback.beats,moved(item.moves.length),playback.active,current.scene,zh),
+      was:before&&toldStep(playback.beats,moved(item.moves.length-1),beat-1,before.scene,zh)}
+  },[hidden,quiet,playback.beats,playback.active,item,current,before,beat,zh])
+  const to=Math.max(base.at??end,told.now??0)
+  const from=before?(item.moves.at(-1)?.action.at===undefined?to:told.was??before.scene.at??before.study.end??0):0
   const frame=hidden&&!preview||reduced||!end||progress>=1||player.durationOf(beat)===0?to:
     Math.round(Math.min(from,end)+(to-Math.min(from,end))*progress)
   const visible=useMemo(()=>snapshotAt(current,frame,zh),[current,frame,zh])
@@ -246,7 +253,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   }
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
-  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} guess={proposed}
+  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} over={partOver(playback.beats,item.beat,playback.active)} guess={proposed}
     previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}

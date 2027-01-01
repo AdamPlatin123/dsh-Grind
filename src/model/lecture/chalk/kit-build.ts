@@ -5,7 +5,7 @@
 import { filled, formula, shown } from './kit-expr.js'
 import { fitted, widened } from './kit-fit.js'
 import { materialLine, materialOf, materials } from './kit-shelf.js'
-import type { Input, Say, Value } from './kit-types.js'
+import { has, type Given, type Input, type Say, type Value } from './kit-types.js'
 import type { Chalk, Field, Knob, Part } from './types.js'
 
 export interface Pt { readonly x: number; readonly y: number }
@@ -13,11 +13,11 @@ export type Range = readonly [number, number]
 export type Ink = 'ink' | 'blue' | 'hot' | 'green' | 'violet' | 'muted'
 export const INKS: readonly Ink[] = ['ink', 'blue', 'hot', 'green', 'violet', 'muted']
 export type Side = 'above' | 'below' | 'left' | 'right' | 'center'
-export interface Frame { id: string; kind: 'axes' | 'space' | 'lanes'; x?: Range | undefined; y?: Range | undefined; xLabel: string; yLabel: string; names: readonly string[]; equal: boolean; bare: boolean }
+export interface Frame { id: string; kind: 'axes' | 'space' | 'lanes'; x?: Range | undefined; y?: Range | undefined; xLabel: string; yLabel: string; names: readonly string[]; equal: boolean; bare: boolean | 'x' }
 interface Base { id: string; owner: string; frame: string; tone: Ink; off: boolean }
 export type Mark = Base & (
-  | { k: 'path'; pts: readonly Pt[]; closed: boolean; fill: boolean; arrow?: 'end' | 'both' | undefined; dash: boolean; thick: boolean; free: boolean }
-  | { k: 'link'; a: Pt; b: Pt; from?: string | undefined; to?: string | undefined; text: string; arrow?: 'end' | 'both' | undefined; dash: boolean; thick: boolean; bend: number; lost: boolean }
+  | { k: 'path'; pts: readonly Pt[]; closed: boolean; fill: boolean; arrow?: 'end' | 'both' | undefined; dash: boolean; thick: boolean; thin?: boolean; free: boolean }
+  | { k: 'link'; a: Pt; b: Pt; from?: string | undefined; to?: string | undefined; text: string; arrow?: 'end' | 'both' | undefined; dash: boolean; thick: boolean; thin?: boolean; bend: number; lost: boolean }
   | { k: 'force'; a: Pt; on?: string | undefined; size: number; angle: number; text: string; dash: boolean }
   | { k: 'dot'; a: Pt; hollow: boolean; move: readonly string[] }
   | { k: 'oval'; a: Pt; rx: number; ry: number; fill: boolean; dash: boolean }
@@ -36,11 +36,10 @@ export class KitError extends Error {}
 const wrong = (message: string): never => { throw new KitError(message) }
 const listOf = (field: Field | undefined): (string | number)[] => (Array.isArray(field) ? [...field] : typeof field === 'string' ? field.split(/[,，\s]+/).filter(Boolean) : typeof field === 'number' ? [field] : [])
 
-/** 素材的一个条件，导师写了什么就是什么；没写又不是举例，就得说清楚缺哪一个。 */
-function given(use: Part, name: string, input: Input, example: boolean, zh: boolean): Field {
-  const field = use[name]
-  if (field !== undefined) return field
-  if (!input.opt && !example) wrong(`${use.id} (${String(use.of)}) needs ${name}${input.label ? ` (${input.label[1]})` : ''}. If the learner did not give it, say so, or set example:true and say aloud that it is an example. ${materialLine(materialOf(String(use.of))!)}`)
+/** 导师没写的条件：不是举例又少不了，就得说清楚缺哪一个；可以不写的，不拿举例的数去算这道题。`pure`：整张都是举例，一个条件也没给。 */
+function missing(use: Part, name: string, input: Input, example: boolean, zh: boolean, so: Given, pure: boolean): Value {
+  if ((!input.opt || input.need?.(so)) && !example) wrong(`${use.id} (${String(use.of)}) needs ${name}${input.label ? ` (${input.label[1]})` : ''}. If the learner did not give it, say so, or set example:true and say aloud that it is an example. ${materialLine(materialOf(String(use.of))!)}`)
+  if (input.unsaid !== undefined && !pure) return typeof input.unsaid === 'function' ? input.unsaid(so) : input.unsaid
   return zh ? input.value : input.en ?? input.value
 }
 
@@ -67,7 +66,14 @@ export class Kit {
       const odd = Object.keys(use).filter((key) => !known.has(key))
       if (odd.length) wrong(`${use.id} (${material.name}) has no ${odd.join(', ')}. ${materialLine(material)}`)
       const values = new Map<string, Value>()
-      for (const [name, input] of Object.entries(material.inputs)) values.set(name, this.read(use, name, input, given(use, name, input, scene.example === true, zh)))
+      const pure = scene.example === true && !Object.keys(material.inputs).some((name) => use[name] !== undefined)
+      for (const [name, input] of Object.entries(material.inputs)) {
+        const made = use[name] ?? missing(use, name, input, scene.example === true, zh, Object.fromEntries(values), pure)
+        // 没给的不用过范围，也不出旋钮
+        const ours = use[name] === undefined && (typeof made === 'number' ? !has(made) : true)
+        const value = ours ? made as Value : this.read(use, name, input, made)
+        values.set(name, hidden && input.veil ? input.veil(value) : value)
+      }
       const bad = material.check?.(Object.fromEntries(values) as never, z)
       if (bad) wrong(`${use.id} (${material.name}): ${bad}`)
       const parts = material.parts(Object.fromEntries(values) as never, z)
@@ -223,7 +229,7 @@ export class Kit {
       const word = (key: string): string => this.words(scope, part[key], new Map(), part.id)
       out.push(part.kind === 'lanes'
         ? { id, kind: 'lanes', x: [0, Math.max(1, names.length - 1)], y: [0, this.num(scope, part, 'end')], xLabel: '', yLabel: word('yLabel'), names: names.length > 1 ? names : wrong(`${part.id} needs at least two names`), equal: false, bare: false }
-        : { id, kind: part.kind, x: pair(scope, part, 'x'), y: pair(scope, part, 'y'), xLabel: word('xLabel'), yLabel: word('yLabel'), names: [], equal: part.kind === 'space' || part.equal === true, bare: part.bare === true })
+        : { id, kind: part.kind, x: pair(scope, part, 'x'), y: pair(scope, part, 'y'), xLabel: word('xLabel'), yLabel: word('yLabel'), names: [], equal: part.kind === 'space' || part.equal === true, bare: part.bare === 'x' ? 'x' : part.bare === true })
     }
     if (!out.length) {
       const curves = [...this.scopes.values()].some(({ parts }) => parts.some(({ kind, t }) => (kind === 'curve' && t === undefined) || kind === 'area'))
@@ -275,7 +281,7 @@ export class Kit {
     const pt = (x: string, y: string, fallback?: Pt): Pt => ({ x: n(x, fallback?.x), y: n(y, fallback?.y) })
     const text = this.words(scope, part.text, loop, part.id)
     const label = (a: Pt, side?: Side): Mark[] => (text ? [{ ...base, id: `${id}~`, k: 'label', a, text, side, big: false }] : [])
-    const dash = part.dash === true, fill = part.fill === true, thick = part.thick === true
+    const dash = part.dash === true, fill = part.fill === true, thick = part.thick === true, thin = part.thin === true
     const side = part.side as Side | undefined
     const arrow = part.kind === 'arrow' ? (part.both === true ? 'both' as const : 'end' as const) : undefined
     switch (part.kind) {
@@ -288,13 +294,13 @@ export class Kit {
           return [target.at, target.id]
         }
         const [a, from] = end('from', 'x', 'y'), [b, to] = end('to', 'x2', 'y2')
-        return [{ ...base, k: 'link', a, b, from, to, text, arrow, dash, thick, bend: n('bend', 0), lost: part.lost === undefined ? false : n('lost') !== 0 }]
+        return [{ ...base, k: 'link', a, b, from, to, text, arrow, dash, thick, thin, bend: n('bend', 0), lost: part.lost === undefined ? false : n('lost') !== 0 }]
       }
       case 'force': {
         const size = n('size'), on = part.on === undefined ? undefined : this.find(scope, String(part.on), loop) ?? wrong(`${part.id}.on: nothing called "${String(part.on)}"`)
         return [{ ...base, k: 'force', a: on?.at ?? pt('x', 'y'), on: on?.id, size, angle: n('angle'), text: text || `${shown(size)} N`, dash }]
       }
-      case 'curve': return this.curve(scope, part, loop, base, frame, text, { dash, thick })
+      case 'curve': return this.curve(scope, part, loop, base, frame, text, { dash, thick, thin })
       case 'area': {
         const [from, to] = [n('from'), n('to')], steps = 80
         const line = (key: string, i: number): Pt => { const x = from + (to - from) * i / steps; return { x, y: this.num(scope, part, key, 0, new Map([...loop, ['x', x]])) } }
@@ -306,13 +312,13 @@ export class Kit {
         const pts = (Array.isArray(part.points) ? part.points : wrong(`${part.id} needs points: ["0,0","3,0"]`)).map(String).map((one) => { const [x, y] = split(one); return { x: this.value(scope, x, loop, part.id), y: this.value(scope, y, loop, part.id) } })
         if (pts.length < 2) wrong(`${part.id} needs at least two points`)
         const mid = { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length }
-        return [{ ...base, k: 'path', pts, closed: part.open !== true, fill, dash, thick, free: false }, ...label(mid, side ?? 'center')]
+        return [{ ...base, k: 'path', pts, closed: part.open !== true, fill, dash, thick, thin, free: false }, ...label(mid, side ?? 'center')]
       }
       case 'circle': { const r = n('r'), ry = n('ry', r), a = pt('x', 'y'); return r > 0 && ry > 0 ? [{ ...base, k: 'oval', a, rx: r, ry, fill, dash }, ...label({ x: a.x, y: a.y + ry }, side ?? 'above')] : wrong(`${part.id}.r has to be positive`) }
       case 'arc': {
         const [r, from, to] = [n('r'), n('from'), n('to')], a = pt('x', 'y')
         const on = (deg: number, far = r): Pt => ({ x: a.x + far * Math.cos(deg * Math.PI / 180), y: a.y + far * Math.sin(deg * Math.PI / 180) })
-        return [{ ...base, k: 'path', pts: Array.from({ length: 33 }, (_, i) => on(from + (to - from) * i / 32)), closed: false, fill: false, arrow: part.arrow === true ? 'end' : undefined, dash, thick, free: true }, ...label(on((from + to) / 2, r * 1.55), 'center')]
+        return [{ ...base, k: 'path', pts: Array.from({ length: 33 }, (_, i) => on(from + (to - from) * i / 32)), closed: false, fill: false, arrow: part.arrow === true ? 'end' : undefined, dash, thick, thin, free: true }, ...label(on((from + to) / 2, r * 1.55), 'center')]
       }
       case 'box': return [{ ...base, k: 'box', a: pt('x', 'y'), w: part.w === undefined ? undefined : n('w'), h: part.h === undefined ? undefined : n('h'), text, note: this.words(scope, part.note, loop, part.id), fill, dash, square: part.square === true }]
       case 'cells': {
@@ -345,7 +351,7 @@ export class Kit {
     return undefined
   }
 
-  private curve(scope: string, part: Part, loop: ReadonlyMap<string, number>, base: Base, frame: Frame, text: string, look: { dash: boolean; thick: boolean }): Mark[] {
+  private curve(scope: string, part: Part, loop: ReadonlyMap<string, number>, base: Base, frame: Frame, text: string, look: { dash: boolean; thick: boolean; thin: boolean }): Mark[] {
     const t = part.t
     const bounds = (field: Field | undefined, spare: Range): Range => (Array.isArray(field) && field.length === 2 ? [0, 1].map((i) => (typeof field[i] === 'number' ? field[i] : this.value(scope, String(field[i]), loop, part.id))) as unknown as Range : spare)
     const free = t === undefined ? 'x' : 't'

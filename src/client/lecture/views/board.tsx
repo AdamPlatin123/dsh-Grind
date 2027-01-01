@@ -9,10 +9,10 @@ import { Guard } from '../../ui/guard.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { splitVerdict } from '../../../model/lecture/instant.js'
-import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
+import { readLoose } from '../circle/words.js'
 import { inBox, middle, regionOf, type Dot } from '../circle/shape.js'
 import { activeRow, followPair } from './pair.js'
 import { AskCard } from './ask.js'
@@ -49,7 +49,7 @@ import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
 import { alone, twins } from './twins.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
-import { heldUnits, WriteCard } from './write.js'
+import { heldUnits, Spoken, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
   readonly segments?: readonly Segment[] | undefined
   readonly questionTopic?:string|undefined
@@ -67,7 +67,7 @@ export interface BoardProps extends EndProps {
   /** 替学习者举手问一句。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
   /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
-  readonly onCircle?: ((picked: Picked | null) => void) | undefined
+  readonly onCircle?: ((picked: Picked | null, words?: string) => void) | undefined
   /** 板上的圈：刚圈的、等着回答的、回答过的。 */
   readonly rings?: readonly Ring[] | undefined
   /** 学习者自己写在板上的。没有就是不能写，也没有。 */
@@ -252,7 +252,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     // 一个数据很小，圈到、点到都算指着它整个
     const onFact = desk !== null && [...(sheet.current?.querySelectorAll('.dt2-wb-fact') ?? [])].some((el) => { const { left, top, width: w, height: h } = el.getBoundingClientRect(); return inBox({ x: left, y: top, w, h }, middle(drawn.box), 0) })
     const circled = sheet.current && readBoard(sheet.current, onFact ? { ...drawn, kind: 'tap' } : drawn, copy.spots)
-    onCircle?.(circled ? { circled, raw: dots } : null)
+    onCircle?.(circled ? { circled, raw: dots } : null, circled || !sheet.current ? undefined : readLoose(sheet.current, drawn, copy.spots)?.words)
     return circled !== null
   }
 
@@ -298,12 +298,12 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
-      case 'said': return <p className="dt2-wb-said"><Line text={shownOf(item.action.text)} /></p>
+      case 'said': return <div className="dt2-wb-said"><Spoken text={item.action.text} /></div>
       case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }
 
-  const jotsAt = (item: Item): ReactNode => { const own = jots?.near(item.at) ?? [], draft = jots?.draft?.at === item.at ? jots.draft : null; return (own.length > 0 || draft) && <JotLayer jots={own} zoom={SCALED.has(item.kind) ? figure : 1} draft={draft} onDone={typed} /> }
+  const jotsAt = (item: Pick<Item, 'at' | 'kind'>): ReactNode => { const own = jots?.near(item.at) ?? [], draft = jots?.draft?.at === item.at ? jots.draft : null; return (own.length > 0 || draft) && <JotLayer jots={own} zoom={SCALED.has(item.kind) ? figure : 1} draft={draft} onDone={typed} /> }
   const ringsAt = (at: string | undefined): ReactNode => { const own = ringsOn(rings, at); return own.length > 0 && <Rings rings={own} flash={flash} onAnswer={(id) => turnTo(({ dataset }) => dataset.dt2WbGroup === id)} /> }
   /** 换学习者来讲时面前摆的：上面一排数据，下面几张图。一张图居中，两张以上并排，尽量一眼都看得见。 */
   const laid = ({ pictures, facts }: Desk): ReactNode => {
@@ -338,7 +338,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         <Paper bare={plain === true}><div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
             const answered=group.instant===undefined?undefined:answerDrawing(groups,index,view.beats,questionTopic)
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(splitVerdict(group.instant).why)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><div className="dt2-wb-item dt2-wb-bubble" data-at={`${group.key}/said`}><Spoken text={splitVerdict(group.instant).why} />{ringsAt(`${group.key}/said`)}{jotsAt({ at: `${group.key}/said`, kind: 'said' })}</div>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
             const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&
