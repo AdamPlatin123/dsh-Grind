@@ -71,7 +71,8 @@ export class Kit {
         const made = use[name] ?? missing(use, name, input, scene.example === true, zh, Object.fromEntries(values), pure)
         // 没给的不用过范围，也不出旋钮
         const ours = use[name] === undefined && (typeof made === 'number' ? !has(made) : true)
-        values.set(name, ours ? made as Value : this.read(use, name, input, made))
+        const value = ours ? made as Value : this.read(use, name, input, made)
+        values.set(name, hidden && input.veil ? input.veil(value) : value)
       }
       const bad = material.check?.(Object.fromEntries(values) as never, z)
       if (bad) wrong(`${use.id} (${material.name}): ${bad}`)

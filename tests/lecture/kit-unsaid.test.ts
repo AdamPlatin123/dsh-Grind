@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { Kit } from '../../src/model/lecture/chalk/kit-build.js'
 import { netOf, planOf, sameAs } from '../../src/model/lecture/chalk/kit-gates.js'
-import { partOver } from '../../src/model/lecture/chalk/kit-said.js'
+import { partOver, toldStep } from '../../src/model/lecture/chalk/kit-said.js'
 import { materials, materialsIn } from '../../src/model/lecture/chalk/kit-shelf.js'
 import { engine } from '../../src/model/lecture/chalk/kit.js'
 import type { Chalk, Field } from '../../src/model/lecture/chalk/types.js'
@@ -93,4 +93,40 @@ describe('门电路', () => {
 it('摆图那一段讲完，没说到的数就不再挂着问号', () => {
   const beats = ['s1', 's1', 's2'].map((id, index) => ({ key: `${id}:${index}`, segment: { id }, index })) as unknown as Beat[]
   expect([0, 1, 2].map((active) => partOver(beats, 0, active))).toEqual([false, false, true])
+})
+
+describe('得数说出口，图就跟着走到那一步', () => {
+  const beats = (...say: string[]): Beat[] => say.map((text, index) => ({ key: `s1:${index}`, segment: { id: 's1', steps: [] }, index, step: { say: text } })) as unknown as Beat[]
+  const beam = use('beam-forces', { L: 10, support: 'simple', P: [18], spots: [4] }, { at: 0 })
+
+  it('两个反力都说过了才到第 1 步，只说一个不走', () => {
+    const told = beats('看这根梁', '右端托力是 7.2 kN', '所以左端托力是 10.8 kN', '最大弯矩是 43.2 kN·m，离左端 4 m')
+    // 第 2 步只有剪力图、没有得数可对，所以不跳过去，等导师来翻
+    expect([0, 1, 2, 3].map((active) => toldStep(told, 0, active, beam, true))).toEqual([0, 0, 1, 1])
+  })
+
+  it('导师翻过图以后，以前说的不算；小整数碰巧撞上也不算', () => {
+    expect(toldStep(beats('左 10.8，右 7.2', '回头再看一遍'), 1, 1, beam, true)).toBe(0)
+    expect(toldStep(beats('10 个人，6 张桌子'), 0, 0, use('beam-forces', { L: 8, support: 'simple', P: [16], spots: [3] }, { at: 0 }), true)).toBe(0)
+  })
+
+  it('浮点数的尾数还没讲，指数说完也不抢着亮出来', () => {
+    expect(toldStep(beats('真实指数 2 加上 127 得 129'), 0, 0, use('float-bits', { x: -6.75 }, { at: 1 }), true)).toBe(1)
+  })
+})
+
+it('考题上的门电路只给输入，线上的 0、1 和得数都不露', () => {
+  const made = use('gate-circuit', { rules: ['D = A and B', 'E = A or B', 'F = C and E', 'Y = D or F'], bits: 'A=0 B=1 C=1' })
+  const words = (hidden: boolean): string[] => new Kit(made, true, hidden).board().marks.flatMap((mark) => ('text' in mark ? [mark.text] : []))
+  expect(words(false)).toContain('Y = 1')
+  expect(words(true)).toEqual(expect.arrayContaining(['A = 0', 'B = 1', 'C = 1', 'Y = ?']))
+  expect(words(true).filter((text) => /^[01]$|Y = 1/.test(text))).toEqual([])
+  const hot = (hidden: boolean): number => new Kit(made, true, hidden).board().marks.filter((mark) => mark.k === 'path' && mark.tone === 'hot').length
+  expect(hot(true)).toBeLessThan(hot(false))
+})
+
+it('横梁一摆上来就看得见各段多长、哪头是 A', () => {
+  const words = new Kit(use('beam-forces', { L: 8, support: 'simple', P: [16], spots: [3] }, { at: 0 }), true, false).board().marks.flatMap((mark) => (!mark.off && 'text' in mark ? [mark.text] : []))
+  expect(words).toEqual(expect.arrayContaining(['3 m', '5 m', 'A', 'B']))
+  expect(words.join()).not.toMatch(/\b(?:10 kN|6 kN|30)\b/)
 })

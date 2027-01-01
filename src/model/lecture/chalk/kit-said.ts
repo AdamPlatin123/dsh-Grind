@@ -69,6 +69,29 @@ export function standing(scene: Chalk, zh: boolean, said: string): string[] {
 /** 摆图的那一段已经讲过去了。 */
 export const partOver = (beats: readonly Beat[], beat: number, active: number): boolean => beats[Math.max(active, beat)]?.segment.id !== beats[beat]?.segment.id
 
+/**
+ * 一步步来的图该走到第几步：下一步要露的得数已经全说过了，图就跟过去，不等导师专门来翻。
+ * `from`：导师上次动这张图是哪一步，只数从那以后说的。20 以内的整数到处都是，只撞上这种的不算。
+ */
+export function toldStep(beats: readonly Beat[], from: number, active: number, scene: Chalk, zh: boolean): number | undefined {
+  if (scene.domain !== 'kit' || scene.guess || scene.at === undefined || active < from) return scene.at
+  try {
+    const end = new Kit(scene, zh, false).board().end, since = beats.slice(Math.max(0, from), active + 1).map(({ step, segment }) => spokenIn(step, segment.reply !== undefined)).join(' ; '), said = numbersSaid(since)
+    const on = (at: number): Read[] => new Kit({ ...scene, at }, zh, false).reads(), known = new Set(on(scene.at).map(({ id }) => id))
+    let out = scene.at
+    for (let at = out + 1; at <= end; at += 1) {
+      const fresh = on(at).filter(({ id }) => !known.has(id))
+      // 这一步没有得数可对，就不知道讲到了没有，等导师来翻
+      if (!fresh.length) break
+      const told = fresh.every(({ value, options }) => (options ? since.includes(options[value] ?? '\n') : said.some((one) => near(one, value))))
+      if (!told || fresh.every(({ value, options }) => options || common(value))) break
+      out = at
+      for (const { id } of fresh) known.add(id)
+    }
+    return out
+  } catch { return scene.at }
+}
+
 /** 放到 `active` 这一步时，这张图上还有哪几个读数不该露。点名看某个数、先猜过的、整节讲完了，都不盖。 */
 export function coveredReads(beats: readonly Beat[], beat: number, active: number, scene: Chalk, zh: boolean): string[] {
   const own = beats[beat], now = beats[Math.max(active, beat)]

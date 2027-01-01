@@ -17,6 +17,8 @@ export interface Input {
   readonly unsaid?: Value | ((given: Given) => Value)
   /** 选了这一种就非给不可。 */
   readonly need?: (given: Given) => boolean
+  /** 先让学生猜的时候，这个条件改成什么样：给了它图上就会把答案算出来的那种。 */
+  readonly veil?: (value: Value) => Value
 }
 /** 前面已经读好的条件。 */
 export type Given = Readonly<Record<string, any>>

@@ -92,7 +92,8 @@ export function View({ scene, peer, zh, narrow, hidden, cover, over, edit, pick 
   const focus = (scene.focus ?? []).filter((name) => !board.reads.some(({ id }) => id === name.replace('.', '/')))
 
   // 没说到的里头，只有正在求的那个挂着「?」
-  const listed = board.reads.filter(({ id, first }) => hidden || !cover?.includes(id) || (first && !over))
+  const drawn = new Set(board.marks.flatMap((mark) => (!mark.off && 'text' in mark ? [mark.text] : [])))
+  const listed = board.reads.filter(({ id, first, text, value, unit, options }) => (hidden || !cover?.includes(id) || (first && !over)) && !drawn.has(`${text} = ${hidden ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}`))
   const turn = (values: ReadonlyMap<Dial, number>): void => {
     const vars = scene.vars?.map((knob) => ({ ...knob, value: [...values].find(([dial]) => !dial.of && dial.name === knob.name)?.[1] ?? knob.value }))
     const sets = new Map<string, Record<string, number>>()
