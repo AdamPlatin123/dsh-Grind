@@ -18,6 +18,8 @@ import type { DeepSeekWeb, Hit } from './deepseek.js'
 import { plainPage, sizeOf, THIN } from './page.js'
 import { linkOf, readSite, SiteError } from './site.js'
 import type { Reader, Site } from './site.js'
+import type { MaterialAsk } from '../material-ask.js'
+import { addMaterials, MaterialError, searchMaterials } from './materials.js'
 
 export const WEB_PREFIX = '/diagnostic-tutor/web'
 const KEEP_MS = 10 * 60_000
@@ -28,14 +30,26 @@ const Locale = z.enum(['zh', 'en'])
 const Words = z.string().trim().min(2).max(120)
 const Search = z.object({ words: Words, locale: Locale })
 const Add = z.union([z.strictObject({ url: z.string().trim().min(4).max(2000), paid: z.literal(true).optional() }), z.strictObject({ hit: z.string().max(40) }), z.strictObject({ course: z.string().max(200), locale: Locale })])
+const MaterialWords = z.string().trim().min(1).max(300)
+const MaterialSearch = z.strictObject({
+  words: MaterialWords, locale: Locale, kind: z.enum(['short', 'long', 'review', 'paper']),
+  categories: z.array(z.enum(['syllabus', 'exam', 'book'])).min(1).max(3),
+})
+const MaterialAdd = z.strictObject({
+  items: z.array(z.strictObject({
+    url: z.string().trim().min(4).max(2000), title: z.string().trim().min(1).max(200),
+    category: z.enum(['syllabus', 'exam', 'book']), format: z.enum(['web', 'pdf']),
+  })).min(1).max(6),
+})
 
 /** 真正发出去的那句。界面上照原样给他看。 */
 export const queryOf = (words: string, locale: 'zh' | 'en'): string => `${words.replace(/\s+/g, ' ').trim()} ${locale === 'zh' ? '课程 大纲 讲义' : 'course syllabus lecture notes'}`
 
-interface Deps { readonly books: Books; readonly deepseek: DeepSeekWeb; readonly read?: Reader | undefined; readonly now?: () => number }
+interface Deps { readonly books: Books; readonly deepseek: DeepSeekWeb; readonly read?: Reader | undefined; readonly now?: () => number; readonly ask?: MaterialAsk | undefined }
 
-export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps): ReturnType<typeof guarded> {
+export function createWebHandler({ books, deepseek, read, now = Date.now, ask }: Deps): ReturnType<typeof guarded> {
   const kept = new Map<string, { readonly no: number; readonly at: number; readonly hits: Promise<Hit[]> }>()
+  const materialHits = new Map<string, { readonly at: number; readonly hit: Hit }>()
   let last = 0
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   const bodyOf = async (req: IncomingMessage): Promise<unknown> => {
@@ -99,6 +113,18 @@ export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps
           const order = hits.map((hit, at) => ({ hit, at })).sort((a, b) => Number(b.hit.text.length >= THIN) - Number(a.hit.text.length >= THIN))
           return json(res, 200, { ok: true, hits: order.slice(0, SHOWN).map(({ hit: { title, url: link, about, date }, at }) => ({ id: `${round}-${at}`, title: title.slice(0, 160), url: link, about: about.replace(/\s+/g, ' ').slice(0, ABOUT), ...(date ? { date: date.slice(0, 10) } : {}) })) })
         }
+        case 'POST /materials/search': {
+          const wanted = MaterialSearch.safeParse(await bodyOf(req))
+          if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+          const result = await searchMaterials({ ask, search }, wanted.data, gone.signal, materialHits, now)
+          return json(res, 200, { ok: true, ...result })
+        }
+        case 'POST /materials/add': {
+          const wanted = MaterialAdd.safeParse(await bodyOf(req))
+          if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+          const hitOf = (url: string): Hit | undefined => materialHits.get(url)?.hit
+          return json(res, 200, { ok: true, ...await addMaterials(books, wanted.data.items, hitOf, gone.signal, { read }) })
+        }
         case 'POST /add': {
           const wanted = Add.safeParse(await bodyOf(req))
           if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
@@ -108,6 +134,7 @@ export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps
       }
     } catch (error) {
       if (res.writableEnded || gone.signal.aborted) return
+      if (error instanceof MaterialError) return json(res, error.status, { ok: false, error: { code: error.code, message: error.message } })
       const known = error instanceof SiteError || error instanceof DeepSeekError || error instanceof BookError
       json(res, known ? 422 : 500, { ok: false, error: { code: known ? (error instanceof DeepSeekError ? `ds-${error.code}` : error.code) : 'failed' } })
     }

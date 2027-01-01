@@ -20,6 +20,7 @@ import { hostOffice } from './office.js'
 import { Scans } from './scans.js'
 import { hostSeer } from './seer.js'
 import { Books } from './shelf.js'
+import { hostMaterialAsk } from '../material-ask.js'
 
 export interface BookSide {
   readonly uploadBytes?: () => number
@@ -30,6 +31,8 @@ export interface BookSide {
   readonly examOf: (sessionId: string) => CourseExam | undefined
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
+  /** 找资料时筛候选用的模型。 */
+  readonly materialAsk: ReturnType<typeof hostMaterialAsk>
 }
 export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), own?: Parameters<typeof hostSeer>[1], eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
@@ -38,6 +41,7 @@ export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
   used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []), ...(course?.textbooks?.draft ?? [])].some((one) => one.id === id) }),
+  materialAsk: hostMaterialAsk(ctx, own),
 })
 
 /** 开课和补书时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */

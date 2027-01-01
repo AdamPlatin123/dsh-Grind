@@ -3,8 +3,10 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
+import { MaterialFinder } from '../book/materials.js'
 import { useBookText } from '../book/text.js'
 import { articlesIn, booksIn, examsIn, readAs, trayState, useTray } from '../book/tray.js'
+import { materialGaps } from '../../model/book/materials.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -53,6 +55,8 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const papers = trayState(tray)
   // 带了资料可以不写题目，照着资料学；资料还没读好、章节还没勾，就先不能开始
   const [exams, articles, books] = [examsIn(tray).length > 0, articlesIn(tray).length > 0, booksIn(tray)]
+  const gaps = materialGaps(tray.papers.flatMap(({ book, role, trouble }) => (book && trouble === undefined ? [{ name: book.name, exam: role === 'exam', article: role === 'article' }] : [])))
+    .filter((gap) => !(draft.kind === 'paper' && gap === 'book'))
   /** 选了读论文，手上还没有论文。 */
   const missing = draft.kind === 'paper' && !articles
   const ready = missing ? false : papers === 'none' ? draft.topic.trim() !== '' : papers === 'ready'
@@ -95,6 +99,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
         <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
+        <MaterialFinder topic={draft.topic} kind={draft.kind} gaps={gaps} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">
