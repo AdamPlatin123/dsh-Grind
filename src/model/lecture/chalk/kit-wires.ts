@@ -129,17 +129,19 @@ export const WIRES: readonly Material[] = [
           ...row.map((c, s) => p('box', `b${i}_${s}`, { x: c, y: -i, w: 0.94, h: 0.78, square: true, text: stages[s]!, tone: tones[s]!, fill: true, show: i })),
           ...row.flatMap((c, s) => (s ? Array.from({ length: c - row[s - 1]! - 1 }, (_, k) => row[s - 1]! + 1 + k) : [])).map((c) => p('box', `w${i}_${c}`, { x: c, y: -i, w: 0.94, h: 0.78, square: true, text: z('停', 'stall'), tone: 'muted', dash: true, show: i })),
         ]),
-        ...hands.flatMap((one, k) => { const to = handed(one, stages, count); if (!to) return []; const [from, into] = [all[to.a]![to.s]! + 0.47, all[to.b]![to.t]! - 0.47]; return [p('arrow', `hand${k}`, { x: from, y: -to.a - 0.2, x2: into, y2: -to.b + 0.2, tone: into < from - 0.1 ? 'hot' : 'green', thick: true, show: end })] }),
+        ...hands.flatMap((one, k) => { const to = handed(one, stages, count); if (!to) return []; const [from, into] = [all[to.a]![to.s]! + 0.34, all[to.b]![to.t]! - 0.34]; return [p('arrow', `hand${k}`, { x: from, y: -to.a - 0.27, x2: into, y2: -to.b + 0.27, tone: into < from - 0.1 ? 'hot' : 'green', thick: true, show: end })] }),
         ...(late ? [p('text', 'late', { x: (cycles + 1) / 2, y: -count - 0.1, text: z('箭头往回指：要用的时候，数还没出来', 'the arrow points back: the result is not there yet'), tone: 'hot', show: end })] : []),
-        p('read', 'cycles', { is: cycles, text: z('一共几拍', 'cycles in all'), show: count - 1, ask: true }), p('read', 'speedup', { is: Number((alone / cycles).toPrecision(5)), text: z('比一条条做快几倍', 'times as fast as one by one'), show: count - 1 }),
+        p('read', 'cycles', { is: cycles, text: z('一共几拍', 'cycles in all'), show: count - 1, ask: true }),
+        // 一两条、或者在讲谁等谁的时候，快几倍不是要看的
+        ...(count > 2 && !hands.length ? [p('read', 'speedup', { is: Number((alone / cycles).toPrecision(5)), text: z('比一条条做快几倍', 'times as fast as one by one'), show: count - 1 })] : []),
       ]
     },
   }),
   material<{ x: number }>({
     name: 'float-bits', title: ['一个小数怎么存成 32 位', 'A number in 32-bit floating point'], course: 'computer organization',
     cue: /浮点数|IEEE\s*754|单精度|双精度|阶码|尾数|移码|floating[- ]point|mantissa|biased exponent|single precision/i,
-    shows: 'the 32 empty bits split into 1, 8 and 23 and the number in binary, then as 1.… times a power of two, then the three fields filled in (sign, exponent plus 127, fraction), then the same bits in hexadecimal',
-    inputs: { x: num(-6.75, -1e9, 1e9, ['这个数', 'the number'], { step: 0.25 }) }, end: 3,
+    shows: 'the 32 empty bits split into 1, 8 and 23 and the number in binary, then as 1.… times a power of two, then one field filled at a time (sign, exponent plus 127, fraction), then the same bits in hexadecimal',
+    inputs: { x: num(-6.75, -1e9, 1e9, ['这个数', 'the number'], { step: 0.25 }) }, end: 5,
     check: ({ x }) => (x === 0 || Math.abs(x) < 2 ** -126 ? 'zero and numbers below 2^-126 are stored in another way; take a larger one' : undefined),
     note: ({ x }, z) => (floatOf(x).kept === x ? undefined : z(`32 位存不下全部，存进去的其实是 ${floatOf(x).kept}`, `32 bits cannot hold all of it; what is stored is ${floatOf(x).kept}`)),
     parts: ({ x }, z) => {
@@ -148,11 +150,11 @@ export const WIRES: readonly Material[] = [
         p('space', 'sheet', { x: [-0.3, 12.4], y: [-5.5, 1.5] }),
         p('text', 'num', { x: 6, y: 1.05, text: `${minus}${Number(Math.abs(x).toPrecision(8))} = ${minus}${short(two, 22)}` + z('（二进制）', ' in binary'), tone: 'ink' }),
         p('text', 'norm', { x: 6, y: 0.15, text: `= ${minus}1.${short(plain(fraction))} × 2${[...String(e)].map((c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[Number(c)] ?? '⁻').join('')}`, tone: 'violet', show: 1 }),
-        ...([['sign', 0.35, 0.7, String(sign), z('符号', 'sign'), 'hot'], ['expo', 2.15, 2.8, bits.slice(1, 9), z(`阶码 ${String(e).replace('-', '−')}+127`, `exponent ${String(e).replace('-', '−')}+127`), 'violet'], ['frac', 7.9, 8.6, fraction, z('尾数：小数点后面的', 'fraction: after the point'), 'blue']] as const).flatMap(([id, at, w, text, label, tone]) => [
-          p('box', id, { x: at, y: -1.55, w, h: 1.35, square: true, fill: true, ...(id === 'frac' ? { text: text.slice(0, 12), note: text.slice(12) } : { text }), tone, show: 2 }), p('text', id + 'N', { x: at, y: -2.6, text: label, tone, show: 2 })]),
-        ...([['sign', 0.35, 0.7, z('1 位', '1 bit')], ['expo', 2.15, 2.8, z('8 位', '8 bits')], ['frac', 7.9, 8.6, z('23 位', '23 bits')]] as const).flatMap(([id, at, w, text]) => [p('box', id + '0', { x: at, y: -1.55, w, h: 1.35, square: true, tone: 'muted', hide: 2 }), p('text', id + 'W', { x: at, y: -2.6, text, tone: 'muted', hide: 2 })]),
-        ...row.map((four, i) => p('text', `four${i}`, { x: 0.75 + i * 1.5, y: -3.6, text: four, tone: 'muted', show: 3 })), ...row.map((_, i) => p('text', `hex${i}`, { x: 0.75 + i * 1.5, y: -4.6, text: hex[i]!, tone: 'ink', show: 3 })),
-        p('read', 'stored', { is: stored, text: z('存进去的阶码', 'stored exponent'), show: 2, ask: true }), p('read', 'e', { is: e, text: z('2 的几次方', 'power of two'), show: 1 }),
+        ...([['sign', 0.35, 0.7, String(sign), z('符号', 'sign'), 'hot', 2], ['expo', 2.15, 2.8, bits.slice(1, 9), z(`阶码 ${String(e).replace('-', '−')}+127`, `exponent ${String(e).replace('-', '−')}+127`), 'violet', 3], ['frac', 7.9, 8.6, fraction, z('尾数：小数点后面的', 'fraction: after the point'), 'blue', 4]] as const).flatMap(([id, at, w, text, label, tone, beat]) => [
+          p('box', id, { x: at, y: -1.55, w, h: 1.35, square: true, fill: true, ...(id === 'frac' ? { text: text.slice(0, 12), note: text.slice(12) } : { text }), tone, show: beat }), p('text', id + 'N', { x: at, y: -2.6, text: label, tone, show: beat })]),
+        ...([['sign', 0.35, 0.7, z('1 位', '1 bit'), 2], ['expo', 2.15, 2.8, z('8 位', '8 bits'), 3], ['frac', 7.9, 8.6, z('23 位', '23 bits'), 4]] as const).flatMap(([id, at, w, text, beat]) => [p('box', id + '0', { x: at, y: -1.55, w, h: 1.35, square: true, tone: 'muted', hide: beat }), p('text', id + 'W', { x: at, y: -2.6, text, tone: 'muted', hide: beat })]),
+        ...row.map((four, i) => p('text', `four${i}`, { x: 0.75 + i * 1.5, y: -3.6, text: four, tone: 'muted', show: 5 })), ...row.map((_, i) => p('text', `hex${i}`, { x: 0.75 + i * 1.5, y: -4.6, text: hex[i]!, tone: 'ink', show: 5 })),
+        p('read', 'stored', { is: stored, text: z('存进去的阶码', 'stored exponent'), show: 3, ask: true }), p('read', 'e', { is: e, text: z('2 的几次方', 'power of two'), show: 1 }),
       ]
     },
   }),

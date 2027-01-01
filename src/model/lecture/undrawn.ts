@@ -13,7 +13,9 @@ import type { SegmentKind, Step } from './types.js'
 
 const NOT_DRAWN: ReadonlySet<string> = new Set<Element['type']>(['table', 'versus', 'brace', 'timeline', 'page', 'exam', 'clip'])
 export const isDrawing = (type: string): boolean => SIGHTS.has(type) && !NOT_DRAWN.has(type)
-export const drawingsOn = (onBoard: ReadonlyMap<string, Element>): string[] => [...onBoard.values()].flatMap(({ id, type }) => (isDrawing(type) ? [id] : []))
+/** 方框流程图不顶数：常常只是把词框起来，说的那样东西长什么样还是看不见。 */
+const shown = (type: string): boolean => isDrawing(type) && type !== 'diagram'
+export const drawingsOn = (onBoard: ReadonlyMap<string, Element>): string[] => [...onBoard.values()].flatMap(({ id, type }) => (shown(type) ? [id] : []))
 
 /** 这一段里画了东西没有，接着旧图往下画也算。`boxes` 为假时，方框流程图和小场景不算：它们常常只是把词框起来。 */
 export function drawsHere(steps: readonly Step[], onBoard: ReadonlyMap<string, Element>, boxes = true): boolean {
@@ -73,7 +75,7 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   readonly topic?: string | undefined
 }): Undrawn | undefined {
   if (kind !== 'lesson' || steps.length < 3) return undefined
-  if (drawsHere(steps, onBoard)) return undefined
+  if (steps.flatMap(stepActions).some((one) => shown('target' in one ? onBoard.get(one.target)?.type ?? '' : one.type))) return undefined
   const told = steps.map(wordsOf)
   // 说得最多的那一样才是正事
   const times = ({ cue }: Material): number => told.filter((text) => cue.test(text)).length + (cue.test(title) ? 1 : 0)
@@ -87,9 +89,9 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
     if ((end?.type === 'ask' && !end.options) || !steps.flatMap(stepActions).some(({ type }) => type === 'table' || type === 'fill' || type === 'versus')) return undefined
     return { step, material, message: `step ${step} speaks of something with a shape (${material.title[1]}); its picture ${old.id} stays behind on the board, and here the learner has only a table or words. The same case: bring ${old.id} back at this step (show, or revise it to the state you describe). Other values: draw the new case, then speak to it:\n${materialLine(material)}` }
   }
-  if (meant) return { step: 0, material, message: `the learner has asked about something with a shape (${material.title[1]}) and has seen no picture yet, only text, formulas or a table. The shelf of kit has it. Show this very case in this part with its own values, then speak to it:\n${materialLine(material)}` }
+  if (meant) return { step: 0, material, message: `the learner has asked about something with a shape (${material.title[1]}) and has seen no picture of it yet, only text, formulas, a table or boxes. The shelf of kit has it. Show this very case in this part with its own values, then speak to it:\n${materialLine(material)}` }
   return {
     step, material,
-    message: `step ${step} speaks of something with a shape (${material.title[1]}), and the learner has only text, formulas or a page in front of them. The shelf of kit has it. Show this very case at step ${step} with its own values, then speak to it:\n${materialLine(material)}`,
+    message: `step ${step} speaks of something with a shape (${material.title[1]}), and the learner has only text, formulas, boxes or a page in front of them. The shelf of kit has it. Show this very case at step ${step} with its own values, then speak to it:\n${materialLine(material)}`,
   }
 }

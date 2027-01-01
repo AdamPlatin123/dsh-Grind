@@ -5,6 +5,7 @@ import { cross, outside, placesOf, rectOf, tagsOf, type ScenePart } from '../../
 import { retold, sideless, undrawnMaterial } from '../../src/model/lecture/undrawn.js'
 import { drawingNudge } from '../../src/host/lecture/nudge.js'
 import { leaving, pageRun } from '../../src/model/lecture/chalk/kit-runs.js'
+import { materialOf } from '../../src/model/lecture/chalk/kit-shelf.js'
 import { pipeRun } from '../../src/model/lecture/chalk/kit-wires.js'
 import { wrongSums } from '../../src/model/sums/check.js'
 import { heapRun, treeRun, walkRun, treeOf } from '../../src/model/lecture/chalk/kit-trees.js'
@@ -60,6 +61,9 @@ describe('十进制和它的二进制', () => {
     expect(wrongSums('6.75 = 110.11')).toEqual([])
     expect(wrongSums('129 = 10000000')).toHaveLength(1)
     expect(wrongSums('[1000] = 40')).toEqual([])
+    expect(wrongSums('.127 + 1 = .128')).toEqual([])
+    expect(wrongSums('.127 + 1 = .129')).toHaveLength(1)
+    expect(wrongSums('.5 + .5 = .10')).toHaveLength(1)
   })
 })
 
@@ -80,6 +84,11 @@ describe('条件变了，图也要变', () => {
     expect(undrawnMaterial({ ...part, steps })?.message).toMatch(/pipe stays behind/)
     expect(undrawnMaterial({ ...part, steps: [...steps.slice(0, 2), { say: '你来填。', do: { type: 'ask', question: '填完它' } }] as unknown as Step[] })).toBeUndefined()
   })
+  it('库里有照着这道题画的，几个方框不顶数', () => {
+    const boxes = { type: 'diagram', id: 'g', nodes: [{ id: 'a', label: '1000 人', row: 0, col: 0 }, { id: 'b', label: '患病 8 人', row: 1, col: 0 }], edges: [{ from: 'a', to: 'b' }] }
+    const steps = [{ say: '1000 人里 8 人患病。', do: boxes }, { say: '没病的有 992 人。' }, { say: '检测出阳性的，有多少真患病？' }] as unknown as Step[]
+    expect(undrawnMaterial({ kind: 'lesson', title: '谁会拿到阳性报告', steps, onBoard: new Map(), topic: '贝叶斯公式与阳性预测值' })?.material.name).toBe('flagged-share')
+  })
   it('头一段就没图，又有现成的：先说素材，照着他的题填', () => {
     const nudge = drawingNudge(), steps = [{ say: '五件物品按编号放进 7 个格子，编号除以 7 余几就先看几号格。' }, { say: '15 余 1。' }, { say: '放进 1 号格。' }] as Step[]
     expect(nudge('a', { kind: 'lesson', title: '余数决定第一站', steps, onBoard: new Map() }, '线性探测', ['线性探测']).undrawn).toMatch(/hash-probe[\s\S]*"model":"probing"/)
@@ -95,5 +104,13 @@ describe('一步步走的几样，顺序和位置', () => {
     const refs = [2, 3, 2, 1, 5, 2, 4, 5, 3, 2, 5, 2], order = (how: string, j: number) => leaving(refs, pageRun(refs, 3, how), j - 1, how)
     expect([order('lru', 3), order('lru', 5), order('lru', 8), order('lru', 12)]).toEqual([[3, 2], [2, 1, 5], [2, 4, 5], [3, 5, 2]])
     expect([order('fifo', 6), order('fifo', 8), order('fifo', 12)]).toEqual([[1, 5, 2], [5, 2, 4], [3, 5, 2]])
+  })
+  const partsOf = (of: string, more = {}) => materialOf(of)!.parts({ ...Object.fromEntries(Object.entries(materialOf(of)!.inputs).map(([name, { value }]) => [name, value])), ...more } as never, (zh: string) => zh) as unknown as { id: string; text?: string; show?: number }[]
+  it('嘴上说 7.6 人，图上不能写 8 人', () => {
+    expect(partsOf('flagged-share').filter(({ text }) => text?.includes('{round(n'))).toEqual([])
+  })
+  it('浮点数的三段一段一段填', () => {
+    const shows = Object.fromEntries(partsOf('float-bits').map(({ id, show }) => [id, show]))
+    expect([shows['sign'], shows['expo'], shows['frac'], shows['hex0']]).toEqual([2, 3, 4, 5])
   })
 })
