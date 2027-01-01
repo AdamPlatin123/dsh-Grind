@@ -111,12 +111,14 @@ export async function listSapiVoices(locale: Locale): Promise<SapiVoiceName[]> {
 export interface ChosenVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly warmed?: boolean | undefined
+  /** 接的服务是在自己电脑上现算的，可以多备几句。 */
+  readonly here?: boolean | undefined
   /** 只要它自己念，念不成就报没念成。试听用这个：换个人来念，就听不出选的声音好不好了。 */
   readonly alone?: boolean | undefined
 }
 
 /** 学习者选的声音。选的是另一种语言的、或者已经不在了，就自动挑一个。 */
-export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem, detail?: string) => void, { onStatus, warmed, alone = false }: ChosenVoiceOptions = {}): Promise<Voice | undefined> {
+export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem, detail?: string) => void, { onStatus, warmed, here, alone = false }: ChosenVoiceOptions = {}): Promise<Voice | undefined> {
   const parsed = parseVoiceChoice(choice)
   const own = alone && parsed.provider !== 'system' ? undefined : await systemVoice(locale, parsed.provider === 'system' ? parsed.name : undefined)
   if (parsed.provider === 'deepseek') {
@@ -125,7 +127,7 @@ export async function chosenVoice(locale: Locale, choice: string, onTrouble: (pr
     return alone ? found : steady(found, () => { onTrouble('lost') })
   }
   const found = parsed.provider === 'system' ? own
-    : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed })
+    : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed, here })
   const voice = found && (alone && parsed.provider !== 'system' ? found : steady(found, () => { onTrouble('lost') }))
   return voice && locale === 'zh' ? wellRead(voice) : voice
 }

@@ -35,6 +35,42 @@ function setup(segments: Segment[], cursor?: Cursor) {
   return { player, voice, cursors, anchors, run, talk, finishStep, phase: () => player.getView().phase }
 }
 
+describe('还没点播放，先把开头几句备上', () => {
+  const ready = (segments: Segment[], { cursor, offline = false, count }: { cursor?: Cursor; offline?: boolean; count?: number } = {}) => {
+    const asked: string[][] = []
+    const player = new LecturePlayer({ offline })
+    const voice: Voice = { silent: false, speak: () => () => {}, prepare: (texts) => { asked.push([...texts]) }, ...(count ? { prefetchCount: count } : {}) }
+    player.load(segments, cursor)
+    player.setVoice(voice)
+    return { player, asked }
+  }
+  const first = seg(1, [step('一。'), step('二。'), step('三。')])
+  const second = seg(2, [step('四。')], { last: true })
+  it('第一段一到就备，花钱的两句，别的照它自己说的数；每隔几秒重读一次课，不重复备', () => {
+    const { player, asked } = ready([])
+    expect(asked).toEqual([])
+    player.load([first]); player.load([first]); player.load([first, second])
+    expect(asked).toEqual([['一。', '二。']])
+    expect(ready([first, second], { count: 12 }).asked).toEqual([['一。', '二。', '三。', '四。']])
+  })
+  it('接着上的课，从上次停的地方备；听完的、回头翻以前讲过的，都不备', () => {
+    expect(ready([first, second], { cursor: { segmentId: 's1', step: 1 } }).asked).toEqual([['三。', '四。']])
+    expect(ready([first, second], { cursor: { segmentId: 's2', step: 0 } }).asked).toEqual([])
+    expect(ready([first], { offline: true }).asked).toEqual([])
+  })
+  it('开讲以后，停在一段末尾等他点的不备；下一段来晚了、来了就自己往下讲的，先备上', () => {
+    for (const pace of ['flow', 'step'] as const) {
+      const only = seg(1, [step('一。')])
+      const { player, asked } = ready([only])
+      player.setPace(pace); player.play(); player.skip()
+      expect(player.getView().phase).toBe('part-end')
+      asked.length = 0
+      player.load([only, second])
+      expect(asked).toEqual(pace === 'flow' ? [['四。']] : [])
+    }
+  })
+})
+
 describe('播放器', () => {
   it('末步暂停时还没听完，放完或跳过才补报完成', () => {
     const lesson = seg(1, [step('开头。'), step('结尾。')], { last: true })

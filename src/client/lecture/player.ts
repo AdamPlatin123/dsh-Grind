@@ -58,7 +58,7 @@ export class LecturePlayer {
   /** 这一句从第几个字开的口，开口了没有。 */
   #from = 0; #spoke = false
   #speechDone = true; #finished = true
-  #live = false; #drawing = false; #waited = 0; #rest = 0
+  #live = false; #drawing = false; #waited = 0; #rest = 0; #primed = ''
   #elapsed = Infinity; #duration = 0
   #stopVoice: () => void = () => {}
 
@@ -124,14 +124,14 @@ export class LecturePlayer {
     if (/^(interrupted|paused|answered)$/.test(this.#phase) && repliedTo(this.#segments, this.#sent, this.#order[this.#shown])) this.#begin(this.#shown)
     // 上次停在一段中间的，自己读就把这一段摆完
     if (first && this.#reading && this.#phase === 'paused' && !this.#yours()) this.#next()
-    this.#emit()
+    this.#prime(); this.#emit()
   }
 
   setVoice(voice: Voice): void {
     if (this.#voice === voice) return
-    this.#voice = voice
+    this.#voice = voice; this.#primed = ''
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, this.#at())
-    this.#emit()
+    this.#prime(); this.#emit()
   }
   /** 系统设置了「减少动态效果」时，动作直接显示结果。 */
   setInstant(instant: boolean): void { this.#instant = instant }
@@ -210,12 +210,7 @@ export class LecturePlayer {
   }
 
   /** 讲完以后从头再听一遍：板书一步步重新写出来。 */
-  restart(): void {
-    if (this.#order.length === 0) return
-    this.#breaks = []
-    this.#begin(0)
-    this.#emit()
-  }
+  restart(): void { if (this.#order.length > 0) { this.#breaks = []; this.#begin(0); this.#emit() } }
 
   /** 从这一段的开头重新讲。后面讲过的先收起来，跟着重新写出来。 */
   replayFrom(segmentId: string): void {
@@ -331,10 +326,15 @@ export class LecturePlayer {
     this.#voice.prepare?.(this.#coming(index))
   }
 
-  #coming(index: number): string[] {
-    const beat = this.#order[this.#active]
-    const flows = this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered())
-const limit = this.#voice.prefetchCount ?? 2
+  /** 还没开讲，或者停一下就自己往下讲：一开口要说的那几句先备上。同样的几句只备一次，没备成的等开口时再说。 */
+  #prime(): void {
+    if (this.#hooks.offline || !/^(ready|paused|part-end)$/.test(this.#phase) || (this.#since !== undefined && !this.#onward())) return
+    const soon = this.#coming(Infinity, this.#order[this.#shown]), key = soon.join('\n')
+    if (key !== this.#primed) { this.#primed = key; this.#voice.prepare?.(soon) }
+  }
+  /** 第 `index` 句后面紧跟着要说的几句。`beat` 是正在说的那一步。 */
+  #coming(index: number, beat = this.#order[this.#active]): string[] {
+    const flows = this.#pace === 'flow' && this.#only === undefined && this.#breaks.length === 0 && (beat?.step.do?.type !== 'ask' || this.#answered()), limit = this.#voice.prefetchCount ?? 2
     const ahead = this.#order.slice(this.#shown, this.#shown + limit).map((then, at) => ({ beat: then, invite: this.#inviteAt(this.#shown + at) }))
     return comingUp(this.#sentences.slice(index + 1), { waiting: this.#phase === 'guessing' ? beat : undefined, beat, ahead, limit, flows })
   }

@@ -279,6 +279,9 @@ describe('GptSovitsRuntime 托管进程、串行优先队列与权重切换', ()
       gptWeights: '/models/a.ckpt',
       sovitsWeights: '/models/a.pth',
     }
+    // 进课堂时在后台启动，没起好就点了播放：接着等同一次，不另起一个
+    await Promise.all([runtime.prepare(cfg, installDir, voice), runtime.prepare(cfg, installDir, voice)])
+    expect(spawnMock).toHaveBeenCalledTimes(1)
     const audio1 = await runtime.synthesize(cfg, installDir, voice, '/tmp/ref-a.wav', '第一句', 'zh', 'play')
     expect(audio1.length).toBeGreaterThan(44)
     expect(spawnMock).toHaveBeenCalledTimes(1)
@@ -516,6 +519,31 @@ describe('前端 GPT-SoVITS 阻塞冷启动与预取策略', () => {
     expect([said, asked, trouble.mock.calls.map(([problem]) => problem)]).toEqual([['一', '二'], ['一'], ['busy']])
     remoteVoice('openai:a:b', { locale: 'zh', backup, onTrouble: trouble }).prepare!(['甲', '乙', '丙'])
     expect(asked).toEqual(['一', '甲', '乙'])
+  })
+
+  it('接的服务是在自己电脑上现算的：也排着队一句一句备，多备几句；没点播放就能备，正在念的先来', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    const pending = new Map<string, () => void>()
+    vi.stubGlobal('fetch', (_: string, init: RequestInit) => {
+      const { text, priority } = JSON.parse(String(init.body)) as { text: string; priority: string }
+      asked.push(`${priority} ${text}`)
+      return new Promise((resolve) => { pending.set(text, () => resolve({ ok: true, blob: async () => ({}) })) })
+    })
+    const voice = remoteVoice('openai:home:one', { locale: 'zh', warmed: false, here: true, onTrouble: () => {} })
+    expect(voice.prefetchCount).toBe(12)
+    voice.prepare!(['一', '二', '三'])
+    vi.advanceTimersByTime(300)
+    expect(asked).toEqual(['prefetch 一'])
+    voice.speak('插进来的', { rate: 1, onStart: () => {}, onProgress: () => {}, onEnd: () => {}, onFail: () => {} })
+    pending.get('一')!()
+    await settle()
+    vi.advanceTimersByTime(300)
+    expect(asked).toEqual(['prefetch 一', 'play 插进来的'])
+    pending.get('插进来的')!()
+    await settle()
+    vi.advanceTimersByTime(300)
+    expect(asked).toEqual(['prefetch 一', 'play 插进来的', 'prefetch 二'])
   })
 
   it('当前句正在合成时暂不抢发预取，且跳段时新预取列表直接替换旧队列', async () => {
