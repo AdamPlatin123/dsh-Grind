@@ -41,7 +41,7 @@ pnpm build
 ### 端到端测试
 
 两个脚本默认从本机安装的 macOS 版 DSH 提取宿主（`/Applications/DeepSeek Harness.app`）。
-在 Linux / WSL2 上运行，可将 `DTUTOR_E2E_SOURCE` 指向已编译好的 DSH 源码目录（需包含 `apps/cli/lib/bin.js`），浏览器会自动探测系统 Chrome / Chromium 或 Playwright 缓存的 Chromium，也可通过 `CHROME_PATH` 指定（容器内如需关闭沙箱可加 `DTUTOR_E2E_NO_SANDBOX=1`）。
+在 Linux / WSL2 上运行，可将 `DTUTOR_E2E_SOURCE` 指向已编译好的 DSH 源码目录（需包含 `apps/cli/lib/bin.js`），浏览器会自动探测系统 Chrome / Chromium 或 Playwright 缓存的 Chromium，也可通过 `CHROME_PATH` 指定（容器内如需关闭沙箱可加 `DTUTOR_E2E_NO_SANDBOX=1`）。pnpm 用系统里装的那个，想换一个就用 `DTUTOR_E2E_PNPM` 指定。
 浏览器检查需要 Google Chrome 或 Chromium。以下命令都在仓库根目录运行。
 
 #### M0 宿主接口

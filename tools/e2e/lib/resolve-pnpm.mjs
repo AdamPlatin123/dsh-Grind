@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, extname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 function defaultVoltaWhich() {
   try {
@@ -97,14 +98,16 @@ function shQuote(value) {
  * @returns {string}
  */
 export function formatPnpmWrapper(nodePath, resolved) {
-  const envPrefix = resolved.corepackHome ? `COREPACK_HOME=${shQuote(resolved.corepackHome)} ` : ''
+  // `exec 变量=值 命令` 在 sh 里会把「变量=值」当成命令名，所以单独一行 export
+  const env = resolved.corepackHome ? `export COREPACK_HOME=${shQuote(resolved.corepackHome)}\n` : ''
   const cmd = resolved.useNode
     ? `${shQuote(nodePath)} ${shQuote(resolved.path)}`
     : shQuote(resolved.path)
-  return `#!/bin/sh\nexec ${envPrefix}${cmd} "$@"\n`
+  return `#!/bin/sh\n${env}exec ${cmd} "$@"\n`
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// 路径里有空格、中文或软链接时，直接拼 file:// 会对不上，脚本就什么也不写、也不报错
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [nodePath, candidate] = process.argv.slice(2)
   if (!nodePath || !candidate) {
     process.stderr.write('Usage: resolve-pnpm.mjs <nodePath> <pnpmPath>\n')

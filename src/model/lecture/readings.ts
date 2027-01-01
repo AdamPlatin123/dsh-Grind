@@ -19,16 +19,15 @@ const HEAVY = '体比权加轻超失称自净毛严沉载起承稳着注看尊�
 /** 算式里单独一个 2 念「二」，有的声音念成「两」。「2 个」「2 米」本来就念两，不动。 */
 const TWO = /(?<![\d.:/\-第])2(?![\d.:/\-])(?=\s*(?:分之|次方|的|加|减|乘|除以|等于|不等于|约等于|大于|小于|比(?!如|较|赛)|派|范数|正弦|余弦|正切|余切|根号|[a-zA-Z](?![a-zA-Z])\s*(?:[加减乘等]|的|[，。]|$)|[，。；、？！,;)]|$))/g
 
-const NUMBER_READS: readonly (readonly [RegExp, string])[] = [
+/** 差 chā。DeepSeek 不用这条：「方差」写成「方插」，它反而会念错。 */
+const DIFFERENCE: readonly [RegExp, string] = [/(?<=[方残公位压])差(?![点一不劲])|差(?=商|集)/g, '插']
+
+const READINGS: readonly (readonly [RegExp, string])[] = [
   [TWO, '二'],
   // DeepSeek 的声音把「第 2 个」念成「第两个」
   [/(?<=第\s?)2(?!\d|[.:/\-]\d)/g, '二'],
   // 「5 选 2 种选法」会念成「五选两种」
   [/(?<=\d 选 )2(?!\d|\.\d)/g, '二'],
-]
-
-const READINGS: readonly (readonly [RegExp, string])[] = [
-  ...NUMBER_READS,
   // 奇 jī
   [new RegExp('(?<![好新惊神离传出稀猎珍])奇(?=[、和或与]?偶|数(?![学据字目])|函数|次|项|阶|度|部|圈|环|倍|排列|置换|宇称|质数|素数|整数|自然数|约数|因[子数]|延拓|校验|对称|多项式|谐|变偶|顶点|节点|映射|波函数|完全数)', 'g'), '基'],
   [/(?<=非|一|偶|(?<!不足)[为是])奇(?=非|一|时|的|且|则|[，。；、,;]|$)/g, '基'],
@@ -44,8 +43,6 @@ const READINGS: readonly (readonly [RegExp, string])[] = [
   [/倒(?=格|易|代换|推|序)/g, '到'],
   // 缝 fèng
   [/(?<=[单双多三狭窄])缝|缝(?=宽|距|间距|数)/g, '奉'],
-  // 差 chā
-  [/(?<=[方残公位压])差(?![点一不劲])|差(?=商|集)/g, '插'],
   [/薄(?=膜|层)/g, '博'],
   // 「多组分」「组分的浓度」换，「按组分两行」不换
   [/(?<=[单双多二三]组)分(?![成析别为给开配布类离解])|(?<=组)分(?=[的、]|浓度|含量|体系|之间)/g, '份'],
@@ -55,8 +52,10 @@ const READINGS: readonly (readonly [RegExp, string])[] = [
   [/(?<!绸)缪/g, '谬'],
 ]
 
+const swap = (text: string, list: readonly (readonly [RegExp, string])[]): string => list.reduce((out, [word, sound]) => out.replace(word, sound), text)
+
 /** 交给语音去念的字。长短和原来一样。 */
-export const asRead = (text: string): string => READINGS.reduce((out, [word, sound]) => out.replace(word, sound), text)
+export const asRead = (text: string): string => swap(text, [...READINGS, DIFFERENCE])
 
 /** 单独一个 a、e。前后是英文单词的（this is a cat）不算。 */
 const LONE = /(?<![a-zA-Z])(?<![a-zA-Z]{2} )[aeAE](?![a-zA-Z])(?! [a-zA-Z]{2})/g
@@ -68,7 +67,7 @@ const LONE = /(?<![a-zA-Z])(?<![a-zA-Z]{2} )[aeAE](?![a-zA-Z])(?! [a-zA-Z]{2})/g
  */
 export const asTingtingReads = (text: string): string => text.replace(/(?<![试答考问案画])卷(?=积(?![极累攒]))/g, '锩').replace(LONE, (letter) => (/a/i.test(letter) ? '诶' : '伊'))
 
-/** 前缀树节点：按最长匹配单遍 O(L) 扫描，避免每次朗读遍历整张词表。 */
+/** 前缀树：从左往右扫一遍，同一个地方挑最长的词。 */
 interface TrieNode {
   readonly next: Map<string, TrieNode>
   value?: string
@@ -94,14 +93,14 @@ const buildTrie = (entries: readonly (readonly [string, string])[]): { readonly 
   return { root, first }
 }
 
-const replaceWithTrie = (text: string, trie: { readonly root: TrieNode; readonly first: ReadonlySet<string> }): string => {
+/** `rest` 和 `text` 一样长：词表没换到的字，从这里拿。 */
+const replaceWithTrie = (text: string, rest: string, trie: { readonly root: TrieNode; readonly first: ReadonlySet<string> }): string => {
   const n = text.length
   let out = ''
   let i = 0
   while (i < n) {
-    const ch = text[i]!
-    if (!trie.first.has(ch)) {
-      out += ch
+    if (!trie.first.has(text[i]!)) {
+      out += rest[i]!
       i += 1
       continue
     }
@@ -119,10 +118,10 @@ const replaceWithTrie = (text: string, trie: { readonly root: TrieNode; readonly
       }
     }
     if (bestVal !== undefined) {
-      out += bestVal
+      out += bestVal === text.slice(i, bestEnd) ? rest.slice(i, bestEnd) : bestVal
       i = bestEnd
     } else {
-      out += ch
+      out += rest[i]!
       i += 1
     }
   }
@@ -134,6 +133,7 @@ const replaceWithTrie = (text: string, trie: { readonly root: TrieNode; readonly
  *
  * - DeepSeek 原生认得带声调的 Unicode 拼音，只换出错的单个字不断句，也不会像同音字替换那样把「方差」改成「方插」反而念错。
  * - 不用于系统自带声音（如婷婷）或开源小模型，避免被当成英文字母拼读，也不影响系统语音的逐字位置。
+ * - 这张表不看前后的字。加新词先想想它会不会夹在别的词里，会的话把那个词写进下面的 `DEEPSEEK_LEAVES`。
  */
 const DEEPSEEK_PINYIN_READS: readonly (readonly [string, string])[] = [
   // 数学与统计
@@ -142,8 +142,9 @@ const DEEPSEEK_PINYIN_READS: readonly (readonly [string, string])[] = [
   ['等差数列', '等chā数列'], ['协方差', '协方chā'], ['标准差', '标准chā'],
   ['方差', '方chā'], ['残差', '残chā'], ['公差', '公chā'], ['差集', 'chā集'], ['差商', 'chā商'],
   // 物理、电路与光学
-  ['过载', '过zài'], ['载荷', '载hè'], ['转矩', 'zhuàn矩'], ['转速', 'zhuàn速'], ['自转', '自zhuàn'],
-  ['相速度', 'xiàng速度'], ['三相点', '三xiàng点'], ['两相', '两xiàng'], ['位差', '位chā'], ['压差', '压chā'],
+  ['过载', '过zài'], ['载荷', '载hè'], ['过载荷', '过载hè'], ['转矩', 'zhuàn矩'], ['转速', 'zhuàn速'], ['自转', '自zhuàn'],
+  ['相速度', 'xiàng速度'], ['三相点', '三xiàng点'], ['位差', '位chā'], ['压差', '压chā'],
+  ['两相', '两xiàng'], ['两相交流', '两xiàng交流'], ['两相接地', '两xiàng接地'], ['两相通电', '两xiàng通电'], ['两相信号', '两xiàng信号'], ['两相间', '两xiàng间'],
   ['缝距', 'fèng距'], ['光栅', '光shān'],
   // 化学与生物
   ['乙二胺', '乙二àn'], ['脂肪胺', '脂肪àn'], ['伯胺', '伯àn'], ['仲胺', '仲àn'], ['叔胺', '叔àn'],
@@ -155,8 +156,22 @@ const DEEPSEEK_PINYIN_READS: readonly (readonly [string, string])[] = [
   ['赋比兴', '赋比xìng'],
 ]
 
-const DEEPSEEK_TRIE = buildTrie(DEEPSEEK_PINYIN_READS)
+/** 看着像上面的词，其实不是：「旋转矩阵」里没有「转矩」，「两两相连」说的是互相。碰到就原样放过去。 */
+const DEEPSEEK_LEAVES: readonly string[] = [
+  // 转 zhuǎn。「反转」「流转」不列：「相反转速」「电流转速」要换
+  '转矩阵', '旋转', '翻转', '偏转', '扭转', '运转', '回转', '倒转', '逆转', '各自转', '独自转', '自转换', '自转化', '自转移',
+  // 相 xiāng
+  '两两相', ...[...EACH_OTHER, ...'垂抵结情'].map((next) => `两相${next}`),
+  // 行 xíng
+  ...[...GOING].flatMap((before) => [`${before}行空间`, `${before}行阶梯`]),
+  // 差 chà。「对方」不列：「对方差求导」要换
+  '地方', '方差不多', '位差不多', '压差不多', '公差不多', '标准差不多', '位差一点', '压差一点',
+  // 曲 qǔ
+  '歌曲', '乐曲', '戏曲',
+]
 
-/** 交给 DeepSeek 云端语音去念的字：数字规则 + 单字 Unicode 拼音前缀树单遍替换。 */
-export const asDeepSeekReads = (text: string): string =>
-  replaceWithTrie(NUMBER_READS.reduce((out, [word, sound]) => out.replace(word, sound), text), DEEPSEEK_TRIE)
+// 先放不换的，再放要换的：更长的词优先，「两相通」不换，「两相通电」换
+const DEEPSEEK_TRIE = buildTrie([...DEEPSEEK_LEAVES.map((word) => [word, word] as const), ...DEEPSEEK_PINYIN_READS])
+
+/** 交给 DeepSeek 去念的字：量过的词换成拼音，别的照 `asRead` 那张单子换。会变长，只能交出去念，不能拿来数念到第几个字。 */
+export const asDeepSeekReads = (text: string): string => replaceWithTrie(text, swap(text, READINGS), DEEPSEEK_TRIE)

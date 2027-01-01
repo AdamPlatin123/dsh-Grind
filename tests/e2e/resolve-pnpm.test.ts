@@ -1,3 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error -- tools/e2e/lib/resolve-pnpm.mjs is a plain ESM helper without a .d.ts file
@@ -49,7 +54,7 @@ describe('resolvePnpm', () => {
       corepackHome: '/home/u/.cache/node/corepack',
     })
     expect(formatPnpmWrapper('/usr/local/bin/node', res)).toBe(
-      "#!/bin/sh\nexec COREPACK_HOME='/home/u/.cache/node/corepack' '/usr/local/bin/node' '/usr/local/lib/node_modules/corepack/dist/pnpm.js' \"$@\"\n",
+      "#!/bin/sh\nexport COREPACK_HOME='/home/u/.cache/node/corepack'\nexec '/usr/local/bin/node' '/usr/local/lib/node_modules/corepack/dist/pnpm.js' \"$@\"\n",
     )
   })
 
@@ -68,5 +73,20 @@ describe('resolvePnpm', () => {
       useNode: true,
     })
     expect(script).toBe("#!/bin/sh\nexec '/opt/user'\\''s node/bin/node' '/opt/my tools/pnpm.cjs' \"$@\"\n")
+  })
+
+  it.skipIf(process.platform === 'win32')('really runs: corepack shim, in a folder with a space and Chinese characters', () => {
+    const root = mkdtempSync(join(tmpdir(), 'dtutor pnpm 试-'))
+    try {
+      const shim = join(root, 'corepack', 'dist')
+      mkdirSync(shim, { recursive: true })
+      writeFileSync(join(shim, 'pnpm.js'), '#!/usr/bin/env node\nconsole.log(process.env.COREPACK_HOME, process.argv.slice(2).join(" "))\n')
+      const script = join(root, 'resolve-pnpm.mjs')
+      copyFileSync(join(import.meta.dirname, '../../tools/e2e/lib/resolve-pnpm.mjs'), script)
+      const wrapper = join(root, 'pnpm')
+      writeFileSync(wrapper, execFileSync(process.execPath, [script, process.execPath, join(shim, 'pnpm.js')], { env: { HOME: '/home/u' } }))
+      const said = execFileSync('/bin/sh', [wrapper, 'install', '--offline'], { encoding: 'utf8', env: { HOME: join(root, 'home') } })
+      expect(said.trim()).toBe('/home/u/.cache/node/corepack install --offline')
+    } finally { rmSync(root, { recursive: true, force: true }) }
   })
 })
