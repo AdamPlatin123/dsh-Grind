@@ -12,6 +12,8 @@ export declare function hashRun(size: number, mod: number, keys: readonly number
     look: Drop | undefined;
     stuck: number | undefined;
 };
+/** 走到第 j 次时，框里的页照「谁先被换走」排：先进先出看谁来得早，最久没用看谁上次用得早。 */
+export declare function leaving(refs: readonly number[], all: readonly Visit[], j: number, how: string): number[];
 interface Visit {
     readonly page: number;
     readonly slots: readonly (number | undefined)[];

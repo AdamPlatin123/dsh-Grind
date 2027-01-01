@@ -16,6 +16,11 @@ export declare function sideless({ title, steps, onBoard }: {
     readonly steps: readonly Step[];
     readonly onBoard: ReadonlyMap<string, Element>;
 }): string | undefined;
+/** 图画得出来的东西又拿表格抄一遍，图却还停在老样子：他两边看，对不上。 */
+export declare function retold({ steps, onBoard }: {
+    readonly steps: readonly Step[];
+    readonly onBoard: ReadonlyMap<string, Element>;
+}): string | undefined;
 export interface Undrawn {
     readonly step: number;
     readonly material: Material;

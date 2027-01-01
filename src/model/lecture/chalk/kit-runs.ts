@@ -23,6 +23,12 @@ export function hashRun(size: number, mod: number, keys: readonly number[], how:
   return { drops, held, look, stuck }
 }
 
+/** 走到第 j 次时，框里的页照「谁先被换走」排：先进先出看谁来得早，最久没用看谁上次用得早。 */
+export function leaving(refs: readonly number[], all: readonly Visit[], j: number, how: string): number[] {
+  const since = (page: number): number => { for (let t = j; t >= 0; t -= 1) if (refs[t] === page && (how !== 'fifo' || all[t]!.miss)) return t; return -1 }
+  return all[j]!.slots.filter((one): one is number => one !== undefined).sort((a, b) => since(a) - since(b))
+}
+
 interface Visit { readonly page: number; readonly slots: readonly (number | undefined)[]; readonly at: number; readonly out: number | undefined; readonly miss: boolean }
 /** 每访问一页，页框里变成什么样。 */
 export function pageRun(refs: readonly number[], frames: number, how: string): Visit[] {
@@ -101,7 +107,7 @@ export const RUNS: readonly Material[] = [
         ...drops.flatMap(({ key, path }, k) => [p('box', `new${k}`, { x: path.at(-1)!, y: 0, w: 1, h: 1, square: true, text: String(key), tone: 'hot', fill: true, show: k + 1, hide: k + 2 }), p('box', `key${k}`, { x: path.at(-1)!, y: 0, w: 1, h: 1, square: true, text: String(key), tone: 'blue', fill: true, show: k + 2 })]),
         ...all.flatMap(({ key, home, path, found }, k) => { const s = k + 1, on = { show: s, hide: s + 1 }, asked = look !== undefined && k === all.length - 1, hit = asked && found && drops.some((one) => one.key === key), to = path.at(-1)!; return [
           p('arrow', `aim${k}`, { x: home, y: 1.75, x2: home, y2: 0.62, tone: 'green', ...on }), p('text', `rest${k}`, { x: home, y: 1.8, text: `${key} mod ${mod} = ${home}`, tone: 'green', side: 'above', ...on }),
-          ...path.slice(1).map((slot, i) => p('arrow', `hop${k}_${i}`, { x: path[i]!, y: 0.55, x2: slot, y2: 0.55, bend: slot > path[i]! ? 0.35 : 0.2, tone: 'hot', ...on })),
+          ...path.slice(1).map((slot, i) => p('arrow', `hop${k}_${i}`, { x: path[i]!, y: 0.55, x2: slot, y2: 0.55, bend: slot > path[i]! ? 0.35 : -0.16, tone: 'hot', ...on })),
           ...(asked ? [p('box', 'hit', { x: to, y: 0, w: 1.14, h: 1.14, square: true, fill: true, text: hit ? String(key) : '', tone: hit ? 'green' : 'hot', show: s })] : []),
           line(s, mid, -1.6, asked ? (hit ? z(`找 ${key}：一格格比，第 {${path.length}} 次比上`, `${key}: found at comparison {${path.length}}`) : z(`找 ${key}：碰到空格 ${to}，表里没有`, `${key}: slot ${to} is empty, so it is not there`))
             : path.length === 1 ? z(`${home} 号空着，${key} 直接放进去`, `slot ${home} is free, ${key} goes in`) : z(`${path.slice(0, -1).join('、')} 号有数了，${key} 放进 ${to} 号`, `slots ${path.slice(0, -1).join(', ')} are taken, ${key} goes to ${to}`), s === all.length),
@@ -114,15 +120,16 @@ export const RUNS: readonly Material[] = [
   material<{ refs: number[]; frames: number; how: string }>({
     name: 'page-replace', title: ['页框不够时换哪一页', 'Which page to replace'], course: 'operating systems',
     cue: /页面置换|页面淘汰|缺页(?:率|次数|中断)?|页框|\b(?:FIFO|LRU|OPT)\b.{0,10}(?:置换|缺页|页)|page (?:replacement|fault)|least recently used|belady/i,
-    shows: 'pages asked for from left to right and what every frame holds after each one. A page that had to be loaded is orange, a page already there is green',
+    shows: 'pages asked for from left to right and what every frame holds after each one; loaded pages orange, found ones green. Pages stay in their frames; a line under them lists the order they leave in, first to go on the left',
     inputs: { refs: { value: [2, 3, 2, 1, 5, 2, 4, 5, 3, 2, 5, 2], most: 16, is: 'pages in the order they are asked for' }, frames: num(3, 1, 5, ['页框数', 'frames'], INT), how: { value: 'lru', pick: ['fifo', 'lru', 'opt'] } },
     end: ({ refs }) => refs.length,
     check: ({ refs }) => (refs.length < 2 || !whole(refs) ? 'give at least two pages, whole numbers from 0 on' : undefined),
     parts: ({ refs, frames, how }, z) => {
       const all = pageRun(refs, frames, how), mid = (refs.length - 1) / 2, why = how === 'fifo' ? z('最早进来', 'came in first') : how === 'lru' ? z('最久没用', 'unused for longest') : z('往后最晚才用', 'needed latest')
       let faults = 0
+      const queue = (j: number): number[] => leaving(refs, all, j, how)
       return [
-        p('space', 'sheet', { x: [-1.9, refs.length - 0.3], y: [-frames - 1.9, 1.7] }),
+        p('space', 'sheet', { x: [-1.9, refs.length - 0.3], y: [-frames - (how === 'opt' ? 1.9 : 2.7), 1.7] }),
         p('text', 'asked', { x: -0.7, y: 1.05, text: z('要', 'page'), side: 'left', tone: 'ink' }), ...Array.from({ length: frames }, (_, i) => p('text', `frame${i}`, { x: -0.7, y: -i, text: z(`框 ${i + 1}`, `f${i + 1}`), side: 'left', tone: 'muted' })),
         ...refs.map((v, j) => p('text', `ref${j}`, { x: j, y: 1.05, text: String(v), tone: 'ink' })),
         line(0, mid, -frames - 1.35, z(`${frames} 个页框，都空着`, `${frames} empty frames`)),
@@ -131,6 +138,7 @@ export const RUNS: readonly Material[] = [
           p('text', `mark${j}`, { x: j, y: -frames - 0.1, text: miss ? z('缺', 'F') : '·', tone: miss ? 'hot' : 'green', show: s }),
           p('box', `now${j}`, { x: j, y: 1.05, w: 0.92, h: 0.92, square: true, tone: 'ink', show: s, hide: s + 1 }),
           line(s, mid, -frames - 1.35, !miss ? z(`${page} 已经在里面`, `${page} is already in`) : out === undefined ? z(`${page} 不在，放进空框`, `${page} is missing, a frame is free`) : z(`${page} 不在，换掉${why}的 ${out}`, `${page} is missing, ${out} ${why}`), s === refs.length),
+          ...(how === 'opt' ? [] : [p('text', `order${j}`, { x: mid, y: -frames - 2.2, text: (how === 'fifo' ? z('先来后到：', 'by arrival: ') : z('从久到近：', 'by last use: ')) + queue(j).join(z('、', ', ')) + z('，最左边的先换走', '; the leftmost goes first'), tone: 'muted', show: s, ...(s === refs.length ? {} : { hide: s + 1 }) })]),
         ] }),
         p('read', 'faults', { is: faults, text: z('缺页几次', 'page faults'), show: refs.length, ask: true }), p('read', 'rate', { is: Number((faults / refs.length).toPrecision(6)), text: z('缺页率', 'fault rate'), show: refs.length }),
       ]

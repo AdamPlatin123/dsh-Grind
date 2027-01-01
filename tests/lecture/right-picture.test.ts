@@ -2,7 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { checkGrow } from '../../src/model/lecture/scene-check.js'
 import { cross, outside, placesOf, rectOf, tagsOf, type ScenePart } from '../../src/model/lecture/scene.js'
-import { sideless, undrawnMaterial } from '../../src/model/lecture/undrawn.js'
+import { retold, sideless, undrawnMaterial } from '../../src/model/lecture/undrawn.js'
+import { drawingNudge } from '../../src/host/lecture/nudge.js'
+import { leaving, pageRun } from '../../src/model/lecture/chalk/kit-runs.js'
+import { pipeRun } from '../../src/model/lecture/chalk/kit-wires.js'
 import { wrongSums } from '../../src/model/sums/check.js'
 import { heapRun, treeRun, walkRun, treeOf } from '../../src/model/lecture/chalk/kit-trees.js'
 import type { Element } from '../../src/model/lecture/check.js'
@@ -56,5 +59,41 @@ describe('十进制和它的二进制', () => {
     expect(wrongSums('128 = 10000000')).toEqual([])
     expect(wrongSums('6.75 = 110.11')).toEqual([])
     expect(wrongSums('129 = 10000000')).toHaveLength(1)
+    expect(wrongSums('[1000] = 40')).toEqual([])
+  })
+})
+
+describe('条件变了，图也要变', () => {
+  const pipe = { type: 'chalk', id: 'pipe', domain: 'kit', parts: [{ id: 'm', kind: 'use', of: 'pipeline-steps', count: 2, code: ['lw x1, 0(x2)', 'add x3, x1, x4'] }] } as unknown as Element
+  const stalled = { type: 'table', id: 'fixed', rows: [['指令', '1', '2', '3', '4', '5', '6', '7'], ['lw x1, 0(x2)', 'IF', 'ID', 'EX', 'MEM', 'WB', '—', '—'], ['add x3, x1, x4', '—', 'IF', 'ID', '气泡', 'EX', 'MEM', 'WB']] }
+  const at = (...steps: unknown[]) => ({ steps: steps as Step[], onBoard: new Map([['pipe', pipe]]) })
+  it('拿表格把图抄了一遍，图却没动：说清楚是哪张', () => {
+    expect(retold(at({ say: '图上在第 4 拍空出一个位置。', do: stalled, beside: { type: 'show', target: 'pipe' } }))).toMatch(/step 1 .*pipe .*contradict/)
+  })
+  it('图也跟着改了，或者表格说的是别的，就不管', () => {
+    expect(retold(at({ say: '停一拍。', do: { type: 'revise', target: 'pipe', set: [{ id: 'm', stalls: [0, 1] }] } }, { say: '列一下。', do: stalled }))).toBeUndefined()
+    expect(retold(at({ say: '比一比。', do: { type: 'table', id: 't', rows: [['办法', '几拍'], ['停一拍', '7'], ['不停', '6']] } }))).toBeUndefined()
+  })
+  it('前面画过这一样，又拿表格列新情形：请它把图带过来；轮到学习者自己做的不催', () => {
+    const steps = [{ say: '换一组数，流水线里 lw 取 60。' }, { say: '照样有数据冒险。', do: { type: 'table', id: 't', rows: [['哪一拍', '做什么'], ['4', '取数']] } }, { say: '第 5 拍才用得上。' }] as unknown as Step[]
+    const part = { kind: 'lesson' as const, title: '新的一组数', onBoard: new Map([['pipe', pipe]]) }
+    expect(undrawnMaterial({ ...part, steps })?.message).toMatch(/pipe stays behind/)
+    expect(undrawnMaterial({ ...part, steps: [...steps.slice(0, 2), { say: '你来填。', do: { type: 'ask', question: '填完它' } }] as unknown as Step[] })).toBeUndefined()
+  })
+  it('头一段就没图，又有现成的：先说素材，照着他的题填', () => {
+    const nudge = drawingNudge(), steps = [{ say: '五件物品按编号放进 7 个格子，编号除以 7 余几就先看几号格。' }, { say: '15 余 1。' }, { say: '放进 1 号格。' }] as Step[]
+    expect(nudge('a', { kind: 'lesson', title: '余数决定第一站', steps, onBoard: new Map() }, '线性探测', ['线性探测']).undrawn).toMatch(/hash-probe[\s\S]*"model":"probing"/)
+  })
+})
+
+describe('一步步走的几样，顺序和位置', () => {
+  it('取数之后马上要用：停在执行前面，后一条跟着等', () => {
+    expect(pipeRun(5, 3, [0, 1, 0], () => 2)).toEqual([[1, 2, 3, 4, 5], [2, 3, 5, 6, 7], [3, 5, 6, 7, 8]])
+    expect(pipeRun(5, 2, [0, 1])).toEqual([[1, 2, 3, 4, 5], [2, 4, 5, 6, 7]])
+  })
+  it('先换走谁：先进先出命中不挪位，最久没用命中就排到最后', () => {
+    const refs = [2, 3, 2, 1, 5, 2, 4, 5, 3, 2, 5, 2], order = (how: string, j: number) => leaving(refs, pageRun(refs, 3, how), j - 1, how)
+    expect([order('lru', 3), order('lru', 5), order('lru', 8), order('lru', 12)]).toEqual([[3, 2], [2, 1, 5], [2, 4, 5], [3, 5, 2]])
+    expect([order('fifo', 6), order('fifo', 8), order('fifo', 12)]).toEqual([[1, 5, 2], [5, 2, 4], [3, 5, 2]])
   })
 })

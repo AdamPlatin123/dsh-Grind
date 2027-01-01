@@ -98,6 +98,8 @@ function wrongPair(left: Side, right: Side, about: boolean, linked: boolean, exa
   if (!left.expr || !right.expr) return undefined
   const said = JSON.stringify(`${left.text} ${about ? '≈' : '='} ${right.text}`)
   if (left.expr.letters.size === 0 && right.expr.letters.size === 0) {
+    // 「[1000] = 40」说的是 1000 号地址里放着 40
+    if (/^\\?\[[^[\]]*\\?\]$/.test(left.text)) return undefined
     if (inBits(left, right) || inBits(right, left)) return undefined
     return sameNumber(left.expr, right.expr, about, exact) ? undefined : `${said} is wrong: the left side is ${numberText(valueOf(left.expr))}, the right side is ${numberText(valueOf(right.expr))}`
   }

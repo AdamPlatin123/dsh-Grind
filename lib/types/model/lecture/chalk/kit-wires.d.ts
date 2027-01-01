@@ -22,7 +22,7 @@ export declare function splitRun(base: number, prefix: number, hosts: readonly n
     over: boolean;
 };
 /** 每条指令的每一段在第几拍。前一条没离开一段，后一条就进不来。 */
-export declare function pipeRun(stages: number, count: number, stalls: readonly number[]): number[][];
+export declare function pipeRun(stages: number, count: number, stalls: readonly number[], waits?: (i: number) => number): number[][];
 /** 单精度的三段。 */
 export declare function floatOf(x: number): {
     sign: number;

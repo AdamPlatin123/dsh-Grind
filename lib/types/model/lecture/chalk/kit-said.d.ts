@@ -13,6 +13,8 @@ export declare const spokenIn: (step: Step, answered?: boolean) => string;
 export declare function numbersSaid(text: string): number[];
 /** 哪几个读数还没人说过。`before`：图摆上以前说的；`since`：从摆上那一步起说的。 */
 export declare function unsaidReads(reads: readonly Read[], scene: Chalk, before: string, since: string): string[];
+/** 图上这会儿写着的字，一处一条。 */
+export declare function drawnWords(scene: Chalk): string[];
 /** 这几步里没人说到、图上又看得见的数叫什么名字。给导师看。 */
 export declare function standing(scene: Chalk, zh: boolean, said: string): string[];
 /** 放到 `active` 这一步时，这张图上还有哪几个读数不该露。点名看某个数、先猜过的、整节讲完了，都不盖。 */

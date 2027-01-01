@@ -51,6 +51,10 @@ export function unsaidReads(reads: readonly Read[], scene: Chalk, before: string
   }).map(({ id }) => id)
 }
 
+/** 图上这会儿写着的字，一处一条。 */
+export function drawnWords(scene: Chalk): string[] {
+  try { return new Kit(scene, true, false).board().marks.flatMap((mark) => ('text' in mark && mark.text ? [mark.text.trim()] : [])) } catch { return [] }
+}
 const wordsOn = (scene: Chalk, zh: boolean, cover: readonly string[]): string => new Kit(scene, zh, false, cover).board().marks.map((mark) => ('text' in mark ? mark.text : '')).join('|')
 /** 这几步里没人说到、图上又看得见的数叫什么名字。给导师看。 */
 export function standing(scene: Chalk, zh: boolean, said: string): string[] {
