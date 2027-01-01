@@ -11,7 +11,7 @@ import { ReturnButton } from '../src/client/layout/return-button.js'
 import { Home } from '../src/client/study/home.js'
 import { ApiError } from '../src/client/request.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
-import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, prefillStudyIntake, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf, Today } from '../src/client/study/today.js'
@@ -409,6 +409,17 @@ describe('home page', () => {
 })
 
 describe('starting a topic', () => {
+  it('shows prefilled requirements and sends the brief only after the learner presses Start', async () => {
+    host()
+    prefillStudyIntake('植物学', '植物学，我零基础，想这周每天学半小时')
+    const home = await render(<Home />)
+    expect(($(home, 'textarea[name="topic"]') as HTMLTextAreaElement).value).toBe('植物学')
+    expect(($(home, 'textarea[name="brief"]') as HTMLTextAreaElement).value).toBe('植物学，我零基础，想这周每天学半小时')
+    expect(posts).toEqual([])
+    await press($(home, '[data-dt2-action="start-topic"]'))
+    expect(posts).toEqual([{ path: 'course/start', body: { sessionId: 'fresh', textbooks: true, kind: 'short', topic: '植物学', brief: '植物学，我零基础，想这周每天学半小时', locale: 'zh' } }])
+  })
+
   it('never takes the blank conversation that is open: it belongs to the learner', async () => {
     const it = host({ isBlank: vi.fn(() => true) })
     editDraft({ topic: ' CPU 取数 ' })

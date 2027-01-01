@@ -43,9 +43,9 @@ export class NoWorkspaceError extends Error {}
 /** 别人发来的文件放不进来：不是课；新版存的；坏了。 */
 export type TakeTrouble = 'not-course' | 'newer' | 'broken'
 
-/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来。 */
+/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来；`brief` 是 `/grind` 带来的原话与要求。 */
 /** `chosen`：学法是他自己挑的，不是先替他选的。 */
-export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly source?: Source | undefined }
+export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly brief?: string | undefined; readonly source?: Source | undefined }
 export interface StudyState {
   /** `sample` 是试听课，看完回到来的地方；`recall` 是今日回顾。 */
   readonly place: 'home' | 'study' | 'sample' | 'recall'
@@ -76,7 +76,7 @@ export interface StudyState {
   readonly startWhy: string | null
 }
 
-const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
+const EMPTY_DRAFT: Draft = { kind: 'short', topic: '', brief: '' }
 const INITIAL: StudyState = {
   place: 'home', sampleFrom: 'home', sampled: false, topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
@@ -286,7 +286,7 @@ export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...s
 
 /** 从别的对话或文件过来：材料和题目填好，停在主页上，怎么学还是学习者自己定。 */
 export function learnFrom(source: Source, topic: string): void {
-  editDraft({ source, topic: topic.slice(0, 300) })
+  editDraft({ source, topic: topic.slice(0, 300), brief: '' })
   goHome()
   host?.showPanel()
 }
@@ -300,8 +300,15 @@ export function learnBook(path: string, name: string): void {
 
 /** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
 export function startIdea(topic: string): Promise<void> {
-  editDraft({ topic, source: undefined })
+  editDraft({ topic, source: undefined, brief: '' })
   return startTopic()
+}
+
+/** `/grind 科目，要求`：只在学习主页把新主题填好，怎么学、点不点开始仍由学习者决定。 */
+export function prefillStudyIntake(topic: string, brief: string): void {
+  editDraft({ kind: 'short', chosen: false, topic: topic.slice(0, 300), brief: brief.slice(0, 300), source: undefined })
+  goHome()
+  host?.showPanel()
 }
 
 /** 每门课都用自己新建的对话。等的时候学习者已经离开主页，就安静停下。 */
@@ -338,6 +345,7 @@ export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
   const topic = draft.topic.trim() || (brought ? titleOf(brought).slice(0, 300) : '')
+  const brief = draft.brief?.trim() ?? ''
   // 还在读的、还没勾章节的，先等一等
   if (!host || starting || !topic || (draft.kind === 'paper' && !brought?.articles.length) || (!brought && trayState(traysNow()) !== 'none')) return
   patch({ starting: true, startError: null })
@@ -345,7 +353,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
+    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(brief ? { brief } : {}), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
     spare = undefined
     clearTray()
     await topicStarted(sessionId)

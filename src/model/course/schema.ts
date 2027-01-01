@@ -134,6 +134,7 @@ export type Source = z.infer<typeof SourceSchema>
 
 export const CourseSchema: z.ZodType<Course> = z.object({
   v: z.literal(1), sessionId: Key, kind: CourseKindSchema, topic: z.string().min(1).max(300), locale: LocaleSchema, createdAt: z.string(),
+  brief: z.string().trim().min(1).max(300).optional(),
   source: z.object({ kind: z.enum(['file', 'chat']), name: z.string(), path: z.string().optional() }).optional(),
   books: z.array(CourseBookSchema).max(MAX_BOOKS).optional(), exam: ExamSchema.optional(),
   textbooks: Selection.optional(), fromOther: FromOtherSchema.optional(), gauge: GaugeSchema.optional(),

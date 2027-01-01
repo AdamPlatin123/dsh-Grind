@@ -108,6 +108,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting} title={lacks}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
         {told && lacks && <p className="dt2-composer-lacks" role="status">{lacks}</p>}
+        <textarea className="dt2-composer-brief" name="brief" rows={2} aria-label={copy.requirements} value={draft.brief ?? ''} placeholder={copy.requirementsPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ brief: event.target.value })} />
         <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (

@@ -8,6 +8,7 @@ import { ChoiceSchema } from '../model/own-model.js'
 import { SAFE_KEY } from '../model/schema.js'
 import { ArrangeSchema, StudyModeSchema } from '../model/study.js'
 import type { WebServerLike } from './http.js'
+import { takeGrindIntake } from './grind-command.js'
 import { ModelGoneError } from './own-model.js'
 import type { OwnModels } from './own-model.js'
 import type { Recall } from './recall.js'
@@ -55,6 +56,11 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
       await moved?.()
       await study.sweep()
       return send(res, 200, { ok: true, topics: study.topics() })
+    }
+    if (route === 'POST /intake') {
+      const parsed = Session.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId}')
+      return send(res, 200, { ok: true, intake: takeGrindIntake(parsed.data.sessionId) ?? null })
     }
     if (updates && route === 'GET /update') return send(res, 200, { ok: true, ...await updates.view() })
     if (updates && route === 'POST /update') return send(res, 200, { ok: true, ...await updates.start() })
