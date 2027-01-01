@@ -133,6 +133,7 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-composer-text { flex: 1; min-width: 0; field-sizing: content; min-height: 56px; max-height: 140px; padding: 14px 10px 10px 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.6; resize: none; }
 .dt2-composer .dt2-composer-text:focus-visible { outline: none; }
 .dt2-composer-text::placeholder, .dt2-input::placeholder { color: var(--dt2-faint); opacity: 1; }
+.dt2-composer-lacks { margin: 0 14px 6px; color: var(--dt2-accent-ink); font-size: 14px; line-height: 1.5; animation: dt2-unfold 200ms var(--dt2-out); }
 .dt2-composer-go { min-height: 42px; margin: 0 4px 7px 0; padding: 0 24px; border-radius: 14px; font-size: 14px; }
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
 .dt2-papers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; min-width: 0; margin-bottom: 4px; } .dt2-papers > * { flex: 1 0 100%; min-width: 0; max-width: 100%; }
@@ -191,7 +192,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 @keyframes dt2-unfold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 /* 试听课：左边的小白板真的在讲 */
-.dt2-sample { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 36px; border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
+.dt2-sample { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 24px; border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
 .dt2-peek { position: relative; height: 302px; display: flex; flex-direction: column; background: var(--dt2-board); cursor: pointer; }
 .dt2-peek > * { pointer-events: none; }
 .dt2-peek .dt2-wb-root { flex: 1 1 0; }
@@ -273,6 +274,6 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
   .dt2-binder { grid-template-columns: 72px minmax(0, 1fr); gap: 0 6px; } .dt2-binder > .dt2-art { width: 72px; border-radius: 12px; }
   .dt2-search { flex: 1 1 100%; margin-left: 0; }
 }
-@container dt2-home (max-width: 600px) { .dt2-web-item, .dt2-web-paid { flex-direction: column; align-items: stretch; } .dt2-web-item > span { justify-content: space-between; } .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-toc-spans, .dt2-scan { grid-column: 1 / -1; } .dt2-paper-head > .dt2-seg > .dt2-seg-item { min-width: 0; padding: 0 4px; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
+@container dt2-home (max-width: 600px) { .dt2-web-item, .dt2-web-paid { flex-direction: column; align-items: stretch; } .dt2-web-item > span { justify-content: space-between; } .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-toc-spans, .dt2-scan { grid-column: 1 / -1; } .dt2-paper-head > .dt2-seg > .dt2-seg-item { min-width: 0; padding: 0 4px; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { order: -1; padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
 @container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: minmax(0, 1fr); padding: 4px 4px 10px; } .dt2-resume-open { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume-actions { margin: 0 6px; justify-content: flex-end; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }
 `

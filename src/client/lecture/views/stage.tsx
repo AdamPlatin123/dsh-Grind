@@ -93,8 +93,8 @@ export interface StageProps {
   /** 这个问题是请导师补讲第几个知识点。 */
   readonly askPoint?: number | null
   readonly onAsked?: () => void
-  /** 这就是试听课：打开就讲，讲到 `handStep` 时提示举手，讲完只有一个去处。 */
-  readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
+  /** 这就是试听课：打开就讲，讲到 `hints` 那两步时亮一下说到的按钮，讲完只有一个去处。 */
+  readonly sample?: { readonly hints: { readonly circle: string; readonly hand: string }; readonly from: 'home' | 'study' }
   /** 讲完能存成文件发给别人。这是后台认的编号。 */
   readonly shareKey?: string | undefined
   /** 设置面板里多加的一块。 */
@@ -340,7 +340,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
         pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, written: written ?? undefined, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
+        onChat={onChat} hints={sample?.hints} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
       />}
       {!still && !talking && !pen && !(jots.on && jots.tool !== 'hand') && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
       {!shared && <VoiceSettingsDialog />}

@@ -293,9 +293,12 @@ describe('主页上', () => {
     expect(rows[3]!.textContent).toBe('第二章 冷却第 5–8 页')
     await press($(home, '[data-dt2-action="tick-all"]'))
     const go = $<HTMLButtonElement>(home, '[data-dt2-action="start-topic"]')
-    expect(go.disabled).toBe(true)
+    // 一章都没勾：点了开不了课，说一声先勾章节
+    await press(go)
+    await settled()
+    expect([$(home, '.dt2-composer-lacks').textContent, posts.some(({ path }) => path === 'course/start')]).toEqual(['先勾上要学的章节', false])
     await press(rows[3]!)
-    expect(go.disabled).toBe(false)
+    expect([home.querySelector('.dt2-composer-lacks'), $(home, '[data-dt2-form="new-topic"]').dataset.ready]).toEqual([null, 'true'])
     expect($(home, '.dt2-paper-head').textContent).toContain('选了 4 页')
     // 勾了的这几页里有一页没有字；封面也没有，但没勾，不说
     expect($(home, '.dt2-paper-head').textContent).toContain('有 1 页没有能读的字')
