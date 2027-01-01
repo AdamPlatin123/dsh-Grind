@@ -53,6 +53,25 @@ describe('讲课记录的存储', () => {
     expect(scans() - before).toBeLessThanOrEqual(1)
   })
 
+  it('最后一问他用自己的话答了，导师在回答里收尾：这节课算讲完，课后笔记留得下', async () => {
+    const { store, teach } = await open()
+    const open_: Step = { say: '你来说', do: { type: 'ask', question: '为什么？' } }
+    const sheet = { words: [], learned: ['合力为零'] } as never
+    const answer = (id: string, more = false) => store.addSegment(id, { kind: 'answer', title: '你说得对', steps: [{ say: '对。' }], last: true, more, sheet, replan: undefined })
+    const ended = (id: string) => store.view(id)!.segments.filter(({ last }) => last).map(({ id: one, kind, sheet: kept }) => [one, kind, kept !== undefined])
+    for (const id of ['a--l1', 'b--l1', 'c--l1']) { await store.start({ sessionId: id, topic: '力', locale: 'zh' }); await teach(id, '问', [open_]) }
+    await store.setReply('a--l1', 's1', '因为匀速')
+    await answer('a--l1')
+    expect(ended('a--l1')).toEqual([['s1', 'lesson', true]])
+    // 后面还备着一段没讲，或者这份回答还没写完：都不算讲完
+    await teach('b--l1', '后面还有')
+    await store.setReply('b--l1', 's1', '因为匀速')
+    await answer('b--l1')
+    await store.setReply('c--l1', 's1', '因为匀速')
+    await answer('c--l1', true)
+    expect([ended('b--l1'), ended('c--l1')]).toEqual([[], []])
+  })
+
   it('加一段、答一题、听完、换对话、删掉：每改一次马上读得到，和重启以后从文件里读出来的一样', async () => {
     const first = await open()
     const { store, teach } = first
@@ -72,5 +91,32 @@ describe('讲课记录的存储', () => {
     await first.stop()
     const again = await open(first.root)
     expect(JSON.parse(JSON.stringify(now))).toEqual(['b--l1', 'c--l1'].map((id) => again.store.view(id)))
+  })
+
+  it('追问的打开和作答落在原题上，重开存储仍在；写坏答案不改变状态', async () => {
+    const first = await open()
+    const { store } = first
+    const ask = {
+      type: 'ask' as const, question: '绿色叶状体长出的孢蒴是哪一代？', options: ['配子体', '孢子体'], answer: '孢子体',
+      replies: ['配子体才是叶状体。', '对，是孢子体。', '是孢子体。'],
+      fixes: [{ for: '配子体', say: '能独立生活的是配子体，长出孢蒴的是孢子体。', follow: { question: '能独立光合的是哪代？', options: ['孢子体', '配子体'], answer: '配子体', replies: ['反了。', '对，是配子体。', '是配子体。'] } }],
+    }
+    await store.start({ sessionId: 'x--l1', topic: '生物', locale: 'zh' })
+    await store.addSegment('x--l1', { kind: 'lesson', title: '世代', steps: [{ say: '选一选。', do: ask }], last: false, replan: undefined })
+    const replied = await store.setReply('x--l1', 's1', '配子体')
+    expect(replied.owed).toBe(false)
+    expect(replied.view.segments.find(({ id }) => id === 's2')!.steps[0]!.say).toContain('能独立生活的是配子体')
+    expect(replied.view.segments.find(({ id }) => id === 's2')!.steps[0]!.say).not.toContain('配子体才是叶状体')
+    const opened = await store.setFollowup('x--l1', 's1', { act: 'open' })
+    expect(opened.segments.find(({ id }) => id === 's1')!.followup).toMatchObject({ for: '配子体' })
+    await expect(store.setFollowup('x--l1', 's1', { act: 'answer', reply: '不存在' })).rejects.toThrow()
+    expect(store.view('x--l1')!.segments.find(({ id }) => id === 's1')!.followup?.repliedAt).toBeUndefined()
+    const answered = await store.setFollowup('x--l1', 's1', { act: 'answer', reply: '配子体' })
+    expect(answered.segments.find(({ id }) => id === 's1')!.followup).toMatchObject({ for: '配子体', reply: '配子体' })
+    expect((await store.setFollowup('x--l1', 's1', { act: 'answer', reply: '配子体' })).segments.find(({ id }) => id === 's1')!.followup?.reply).toBe('配子体')
+    const saved = JSON.parse(JSON.stringify(store.view('x--l1')))
+    await first.stop()
+    const again = await open(first.root)
+    expect(JSON.parse(JSON.stringify(again.store.view('x--l1')))).toEqual(saved)
   })
 })

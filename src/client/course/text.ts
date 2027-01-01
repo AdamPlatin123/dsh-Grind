@@ -75,7 +75,7 @@ const zh = {
   planPiles: (count: number) => `照这 ${count} 摞排课`, replanPiles: '照新挑的改路线', pickOne: '至少挑一摞', chosenPiles: (piles: number, count: number) => `挑了 ${piles} 摞，${count} 道题`,
   askedBefore: (count: number, papers: number) => (papers === 1 ? `这张卷子里考过 ${count} 次` : `这 ${papers} 张卷子里考过 ${count} 次`), likeThis: (name: string) => `照着${name}出的`, seeOriginal: '看原题', hideOriginal: '收起原题',
   skipIntake: '跳过剩余摸底题',
-  planning: '导师正在给你排课…', planningHint: { short: { hint: '一般要一到两分钟。可以先去做别的，回来还在。', over: 150 }, long: { hint: '一门课要排得全，一般要三到六分钟，内容多的久一点。可以先去做别的，回来还在。', over: 400 }, review: { hint: '要对着考点排，一般要两到四分钟。可以先去做别的，回来还在。', over: 260 }, paper: { hint: '要想清楚哪些讲、哪些不讲，一般要两到四分钟。可以先去做别的，回来还在。', over: 300 } } satisfies Record<CourseKind, Usual>, longer: '这次比平时久，还在做，不用重来。', waited: (seconds: number) => `已经等了 ${seconds} 秒`,
+  planning: '导师正在给你排课…', planningHint: { short: { hint: '一般要一到两分钟。可以先去做别的，回来还在。', over: 150 }, long: { hint: '一门课要排得全，一般要三到六分钟，内容多的久一点。可以先去做别的，回来还在。', over: 400 }, review: { hint: '要对着考点排，一般要两到四分钟。可以先去做别的，回来还在。', over: 260 }, paper: { hint: '要想清楚哪些讲、哪些不讲，一般要两到四分钟。可以先去做别的，回来还在。', over: 300 } } satisfies Record<CourseKind, Usual>, longer: '这次比平时久，还在做，不用重来。',
   told: '你刚才说的', leftToTutor: '交给导师决定',
   stalled: '导师停下了，还没做完。原因一般写在对话里。', noAgent: '没能叫到导师。在对话里随便发一句话，再回来点「再叫一次」。', callAgain: '再叫一次导师', openChat: '看对话',
 
@@ -137,7 +137,8 @@ const zh = {
 
   quizWriting: '导师正在出题…', quizWritingHint: { hint: '按这一节讲过的内容出，不会考没讲的。一般一分钟以内。', over: 80 }, quizEarlyWritingHint: { hint: '按整节课的内容出，你还没听到的也可能考到。一般一分钟以内。', over: 80 }, testWritingHint: { hint: '按你学过的和要考的来出。一般一两分钟。', over: 140 },
   quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
-  right: '对了', wrong: '不对', answerIs: '正确答案', youChose: '你选的', seeOptions: '看选项', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
+  pickSeveral: '可以选多个，全选对才算对', pickSure: '确定', partly: '没选全', leftOut: '漏选了',
+  right: '对了', wrong: '不对', answerIs: '正确答案', youChose: '你选的', seeOptions: '看选项', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果', lastQuestion: '上一题', putOff: '先跳过', putOffHint: '这题排到最后再做',
   astray: '解析里的 A、B、C 是出题时的选项顺序，和现在看到的可能不一样。',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '挑一道没答对的，看看自己从哪一步开始和解析不同。', resultUnsure: '拿不准的题已标出，可以先试着说出第一步。',
   oneStep: (topic: string) => `可以先练「${topic}」。请导师带你走第一步，再换一道题自己试。也可以直接继续。`,
@@ -147,7 +148,7 @@ const zh = {
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
   cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
-  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…' } as Record<string, string>, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
+  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…', course_work: '正在看你写的课后题…' } as Record<string, string>, cardWork: (title: string) => `「${title}」的课后题看完了`, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
   failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
   separator: '、',
 
@@ -178,7 +179,7 @@ const en: CourseCopy = {
   planPiles: (count) => `Plan with ${count === 1 ? 'this stack' : `these ${count} stacks`}`, replanPiles: 'Change the route to match', pickOne: 'Choose at least one', chosenPiles: (piles, count) => `${piles} ${piles === 1 ? 'stack' : 'stacks'} chosen, ${count} questions`,
   askedBefore: (count, papers) => `asked ${count === 1 ? 'once' : `${count} times`} in ${papers === 1 ? 'this paper' : `these ${papers} papers`}`, likeThis: (name) => `Modelled on ${name}`, seeOriginal: 'See the original', hideOriginal: 'Hide the original',
   skipIntake: 'Skip remaining questions',
-  planning: 'Your tutor is planning the lessons…', planningHint: { short: { hint: 'Usually one to two minutes. You can do something else and come back.', over: 150 }, long: { hint: 'A full course usually takes three to six minutes, a big one a little longer. You can do something else and come back.', over: 400 }, review: { hint: 'Planning around the exam usually takes two to four minutes. You can do something else and come back.', over: 260 }, paper: { hint: 'Deciding what to teach and what to leave out usually takes two to four minutes. You can do something else and come back.', over: 300 } }, longer: 'Longer than usual this time. It is still working; no need to start over.', waited: (seconds) => `${seconds} s so far`,
+  planning: 'Your tutor is planning the lessons…', planningHint: { short: { hint: 'Usually one to two minutes. You can do something else and come back.', over: 150 }, long: { hint: 'A full course usually takes three to six minutes, a big one a little longer. You can do something else and come back.', over: 400 }, review: { hint: 'Planning around the exam usually takes two to four minutes. You can do something else and come back.', over: 260 }, paper: { hint: 'Deciding what to teach and what to leave out usually takes two to four minutes. You can do something else and come back.', over: 300 } }, longer: 'Longer than usual this time. It is still working; no need to start over.',
   told: 'What you said', leftToTutor: 'Left to the tutor',
   stalled: 'The tutor stopped before finishing. The chat usually says why.', noAgent: 'The tutor could not be reached. Send any message in the chat, then press “Call again”.', callAgain: 'Call again', openChat: 'Show chat',
 
@@ -240,7 +241,8 @@ const en: CourseCopy = {
 
   quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: { hint: 'Only about what this lesson covered. Usually under a minute.', over: 80 }, quizEarlyWritingHint: { hint: 'It covers the whole lesson, including parts you have not heard yet. Usually under a minute.', over: 80 }, testWritingHint: { hint: 'Based on what you have learned and what the exam asks. Usually a minute or two.', over: 140 },
   quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
-  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', youChose: 'You chose', seeOptions: 'Options', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
+  pickSeveral: 'Choose every answer that is right', pickSure: 'Confirm', partly: 'Not all of them', leftOut: 'You left this out',
+  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', youChose: 'You chose', seeOptions: 'Options', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result', lastQuestion: 'Previous', putOff: 'Skip for now', putOffHint: 'It comes back at the end',
   astray: 'A, B, C in the explanation follow the order the question was written in. That can differ from what you see here.',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'Pick one you missed and compare your steps with the explanation.', resultUnsure: 'The questions you were unsure about are marked. Try naming the first step.',
   oneStep: topic => `Try “${topic}”. Work through the first step with the tutor, then try a new question yourself. You can also continue now.`,
@@ -250,7 +252,7 @@ const en: CourseCopy = {
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
   cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,
-  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…' }, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
+  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…', course_work: 'Reading your homework…' }, cardWork: (title) => `The homework of “${title}” has been read`, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
   failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   separator: ', ',
 

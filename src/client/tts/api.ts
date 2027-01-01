@@ -11,8 +11,10 @@ import type {
   SetupCheckView,
   TtsStateView,
 } from '../../model/tts-types.js'
+import type { VoiceRow } from '../../model/voices/kind.js'
+import { API_BASE } from '../api-base.js'
 
-const BASE = '/diagnostic-tutor/voice'
+const BASE = `${API_BASE}/voice`
 
 export class TtsApiError extends Error {
   constructor(readonly code: string, message?: string) {
@@ -212,6 +214,8 @@ export const fetchCommunityJob = (): Promise<{ readonly job: CommunityJobView }>
 
 export interface OpenAiEndpointDraft {
   readonly id?: string | undefined
+  readonly kind?: string | undefined
+  readonly extra?: Readonly<Record<string, string>> | undefined
   readonly name: string
   readonly baseUrl: string
   readonly apiKey?: string | undefined
@@ -231,6 +235,14 @@ export const saveOpenAiEndpoint = (endpoint: OpenAiEndpointDraft): Promise<RawVo
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(endpoint),
   })
+
+/** 用表单里正填着的 Key，把这家全部的声音取回来。 */
+export const fetchServiceVoices = async (draft: Omit<OpenAiEndpointDraft, 'name' | 'voices'>, locale: 'zh' | 'en'): Promise<readonly VoiceRow[]> =>
+  (await callJson<{ readonly voices: readonly VoiceRow[] }>('/openai/voices', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...draft, locale }),
+  })).voices
 
 export const deleteOpenAiEndpoint = (id: string): Promise<RawVoiceState> =>
   callJson<RawVoiceState>('/openai/endpoint/delete', {

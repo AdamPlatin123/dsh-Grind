@@ -42,9 +42,14 @@ const joined = (all: string): string => all.replace(/\D+/g, '')
 export const joinTex = (tex: string): string => tex
   .replace(/(?<![\d.,])\d{1,3}(?:(?:\{,\}|\\,)\d{3})+(?!\d)/g, joined)
   .replace(/(?<![\d.,([{])\d{1,3}(?:(?:,|~|\s|\\[;: ])\d{3})*(?:,|~|\s|\\[;: ])000(?![\d,)\]}])/g, joined)
-/** 话里隔开的千位：`3,000`、`3 000`。括号里正好两个数的是坐标。 */
+
+/**
+ * 话里隔开的千位：`3,000`、`3 000`。
+ * 括号里逗号隔开的是区间、坐标、数组，几个数分开念；`[1,000]` 这种后面一段 0 开头的，才是一个数。0 开头的也不会是千位。
+ */
 const joinPlain = (text: string): string => text
-  .replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, (all, at: number) => (text[at - 1] === '(' && text[at + all.length] === ')' ? all : joined(all)))
+  .replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g, (all: string, at: number) =>
+    (/[[(]\s*[-−+负]?\s*$/.test(text.slice(0, at)) && /^(?:\.\d+)?\s*[\])]/.test(text.slice(at + all.length)) && !/,0/.test(all) ? all : joined(all)))
   .replace(/(?<![\d.,])\d{1,3}(?:[\u00a0\u2009\u202f]\d{3})+(?!\d)|(?<![\d.,]|\d )\d{1,3}(?: \d{3})* 000(?!\d| \d)/g, joined)
 
 /** 一千到两千零几年。「1500 年前」「1000 年来」说的是多久，不是哪一年。 */
@@ -82,7 +87,7 @@ const some = (value: string): string => (/^\d{3}/.test(value) ? numberWords(valu
 
 const RATIO = /(?<![\d.:：∶[a-zA-Z])\d+(?:\.\d+)?(?:\s*[:：∶]\s*\d+(?:\.\d+)?)+(?![\d\]:：∶a-zA-Z]|\.\d)/g
 /** 「步骤 1：2 加 3」「图 2：3 条线」，冒号后面是要说的话。 */
-const LABELLED = /(?:步骤|第|(?<!比)例|图|表|公式|选项|情况|方法|方案|条件|性质|定理|引理|step|case|figure|table|example)\s*$/i
+const LABELLED = /(?:步骤|第|(?<!比)例|图|表|公式|选项|情况|方法|方案|条件|性质|定理|引理|step|case|row|figure|table|example)\s*$/i
 const CLOCKED = /上午|下午|早上|早晨|晚上|傍晚|凌晨|中午|几点|点钟|时刻|上课|下课|开会|出发|发车|到达|开始|结束|视频|录像|\b[ap]\.?m\b|o'clock|\bnoon\b|\bmorning\b|\bevening\b/i
 const COMPARED = /比(?!如|较|方|赛)|稀释|兑|配|缩|放大|混合|分离|∶|ratio|dilut|mix|scale|proportion|odds/i
 /** 「1:1」「9:3:3:1」：有的声音不念中间的冒号，念成「一一」。「8:30」是几点，照原样交出去。 */

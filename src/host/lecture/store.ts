@@ -4,21 +4,25 @@
  */
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
-
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { withJots } from '../../model/lecture/jots-limits.js'
 import { JotBookSchema, MOST_JOTS } from '../../model/lecture/jots.js'
 import type { Jot, JotBook, JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
+import { untouchedBoard } from './opening.js'
+import { discardable, fitsBoard } from './standing.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
+import { fixFor } from '../../model/lecture/ask.js'
+import { advanceFollowup } from './followup.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
+import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
-import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
+import { bestOf, halfwayOf, keepAhead, resumeLesson, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
-import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
-
+import { heardEnd } from '../../model/lecture/types.js'
+import type { AskFollowMove, Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 export const DOMAIN_NAME = 'wblecture'
 const domainDef = defineDomain({
   name: DOMAIN_NAME,
@@ -32,24 +36,16 @@ const domainDef = defineDomain({
   },
 })
 type LectureDomain = Domain<typeof domainDef>
-
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
-
 export class LectureError extends Error {
   constructor(readonly code: 'not-found' | 'conflict' | 'invalid-input', message: string) { super(message) }
 }
 const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
-
-/** 回头重听不会使听完的段落变回待备课。旧课可能只记了结课时间。 */
-export const discardable = (view: LectureView): readonly Segment[] =>
-  view.lecture.finishedAt !== undefined ? [] : progressOf(view).ahead.filter(({ seq }) => seq > (view.lecture.heardTo ?? 0))
-
 function projectHands(hands: RaisedHand[], repair?: string): Partial<Lecture> {
   const last = hands.at(-1)
   return { hands: last ? hands : undefined, raised: last ? true : undefined, asked: last?.asked, question: last?.question, point: last?.point, mends: last?.mends ?? repair }
 }
-
 /** 在同一个写队列里校验目标。旧回答即使来迟了，也不能顶替刚问的另一题。 */
 function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'replyTo' | 'missed'>) {
   const { hands, written, ids } = pending(before)
@@ -58,6 +54,8 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
   if (!replyTo || (answer && ids.length && !replyTo.length) || replyTo.some(id => !ids.includes(id)) || new Set(replyTo).size !== replyTo.length) {
     throw new LectureError('conflict', `rejected: set replyTo to the pending IDs this answer actually addresses. Pending: ${JSON.stringify(ids)}. Nothing was cleared.`)
   }
+  const conflict = handFrameIssue(before, replyTo)
+  if (conflict) throw new LectureError('conflict', conflict)
   const targets = new Set(replyTo)
   const answered = hands.filter(h => targets.has(h.id))
   const replies = written.filter(s => targets.has(s.id))
@@ -69,26 +67,20 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
   const otherRepair = written.find(s => !targets.has(s.id) && s.repairFor)?.repairFor
   return { replyTo, answered, remaining, otherRepair, owed: replies[0], mends: [...fixes][0] }
 }
-
 export class LectureStore {
   #queue: Promise<unknown> = Promise.resolve()
   /** 每堂课自己的段，按段号排好。主页一次要看几百堂课，不能每堂都把所有课的段翻一遍。段有改动就作废，下次读时重理。 */
   #sorted: Map<string, Segment[]> | undefined
   constructor(private readonly domain: LectureDomain) {}
-
   close(): Promise<void> { return this.domain.close() }
-
   #write<T>(task: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(task, task)
     this.#queue = run.catch(() => undefined)
     return run
   }
-
   has(sessionId: string): boolean { return this.domain.table('lectures').get(sessionId) !== undefined }
-
   /** 单独的一堂课，不含一门课里的各节。 */
   sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id).filter((id) => splitKey(id).lessonId === undefined) }
-
   /** 这个对话里的白板课都真的删掉，一门课里的每一节也算。 */
   erase(sessionId: string): Promise<void> {
     const own = (key: string): boolean => splitKey(key).sessionId === sessionId
@@ -99,12 +91,10 @@ export class LectureStore {
       await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
     })
   }
-
   /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
   carry(from: string, to: string): Promise<Carried> {
     return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.#segments, from, to), jots: await carryRows(this.domain.table('jots'), from, to) }))
   }
-
   /** 学习者自己写在白板上的。只给界面看，不进导师读的那份课。 */
   jots(sessionId: string): readonly Jot[] { return this.domain.table('jots').get(sessionId)?.jots ?? [] }
   jot(sessionId: string, change: JotChange): Promise<void> {
@@ -115,7 +105,6 @@ export class LectureStore {
       await this.domain.table('jots').put(sessionId, { sessionId, jots })
     })
   }
-
   #all(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
     if (!lecture) return undefined
@@ -139,20 +128,17 @@ export class LectureStore {
   async #changed<T>(work: Promise<T>): Promise<T> { try { return await work } finally { this.#sorted = undefined } }
   /** 已经用到的最后一个段号。以前几遍的、换掉不用的都算，新的一段不会盖住旧的。 */
   #last(sessionId: string): number { return this.#all(sessionId)?.segments.at(-1)?.seq ?? 0 }
-
   /** 讲过的每一遍，最后一个是现在这一遍。 */
   tellings(sessionId: string): LectureView[] { const all = this.#all(sessionId); return all ? tellingsOf(all) : [] }
   /** 现在这一遍；写了 `no` 就是第几遍。 */
   view(sessionId: string, no?: number): LectureView | undefined { return this.tellings(sessionId).at(no === undefined ? -1 : no - 1) }
   /** 听完了的最近一遍。 */
   best(sessionId: string): LectureView | undefined { return bestOf(this.tellings(sessionId)) }
-
   need(sessionId: string): LectureView {
     const view = this.view(sessionId)
     if (!view) throw new LectureError('not-found', 'this conversation has no lecture')
     return view
   }
-
   /** `early`：学习者还没打开这一节，先请导师备第一段。 */
   start(input: { sessionId: string; topic: string; background?: string | undefined; locale: Locale; early?: boolean }): Promise<LectureView> {
     return this.#write(async () => {
@@ -165,7 +151,6 @@ export class LectureStore {
       return this.need(input.sessionId)
     })
   }
-
   /** 学习者打开了提前备的那一节：从现在起算开课。 */
   opened(sessionId: string, topic: string): Promise<LectureView> { return this.#patchLecture(sessionId, { early: undefined, topic, requestedAt: undefined, createdAt: new Date().toISOString() }) }
 
@@ -205,10 +190,10 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; emptyOnly?: boolean; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
-      if (input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) {
+      if ((input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) || (input.emptyOnly && !untouchedBoard(before))) {
         throw new LectureError('conflict', 'rejected: the lecture changed before the segment was saved. Check the active lecture and pending requests.')
       }
       const table = this.#segments
@@ -223,15 +208,21 @@ export class LectureStore {
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = this.#last(sessionId) + 1
       const { asked, question } = answered[0] ?? {}
-      if (owed && input.missed?.length) await table.put(segmentKey(sessionId, owed.id), { ...owed, missed: [...new Set(input.missed)] })
+      const continuation=replyTo.length===1?before.segments.find(s=>s.id===replyTo[0]&&s.more&&!s.dropped):undefined
+      const frame=answered[0]?.cursor??(continuation?.id===before.lecture.cursor?.segmentId&&continuation?before.lecture.cursor:continuation?.frame)
+      // 最后一问他用自己的话答了，导师就在回答里收尾：「讲完了」和课后笔记记在出题的那一段上，不然这节课永远停在「请导师接着准备」
+      const closes = input.last && input.kind === 'answer' && !input.more && owed?.kind === 'lesson' && !before.segments.some((s) => s.kind === 'lesson' && !s.dropped && s.seq > owed.seq && !discarded.some(({ id }) => id === s.id))
+      if (owed && (closes || input.missed?.length)) await table.put(segmentKey(sessionId, owed.id), { ...owed, ...(input.missed?.length ? { missed: [...new Set(input.missed)] } : {}), ...(closes ? { last: true, ...(input.sheet ? { sheet: input.sheet } : {}) } : {}) })
       const covers = [...new Set([...(input.covers ?? []), ...answered.flatMap(h => h.point ? [h.point] : [])])]
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
         ...(covers.length ? { covers } : {}), ...(input.lost?.length ? { lost: input.lost } : {}),
+        ...(input.redraw?.length ? { redraw:input.redraw } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}), ...(input.more && input.kind === 'answer' ? { more: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
         ...(input.last && input.kind === 'lesson' && input.sheet ? { sheet: input.sheet } : {}),
+        ...(frame ? { frame } : {}),
         ...(input.kind === 'answer' ? { replyTo } : {}), ...(answered.length > 1 ? { answeredHands: answered } : {}),
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}), ...(mends ? { mends } : {}),
       }
@@ -260,19 +251,24 @@ export class LectureStore {
     })
   }
 
+  async resume(sessionId: string): Promise<LectureView> {
+    await this.#replace(sessionId, () => resumeLesson(this.need(sessionId)))
+    return this.need(sessionId)
+  }
   setCursor(sessionId: string, cursor: Cursor, rate = 1): Promise<LectureView> {
     return this.#write(async () => {
       const { lecture, segments } = this.need(sessionId)
       const segment = segments.find((s) => s.id === cursor.segmentId)
       if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
       if (segment.dropped) throw new LectureError('conflict', 'this part has been replaced')
-      const end = cursor.step === segment.steps.length - 1
+      const end = heardEnd(segment, cursor)
       const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : end ? segment.seq : segment.seq - 1)
       // 续答可以只带前一段的编号。每段各记自己的播放末步，不能靠当前游标推测以前听到哪儿。
       if (segment.kind === 'answer' && !segment.instant && !segment.heard && end) {
         await this.#segments.put(segmentKey(sessionId, segment.id), { ...segment, heard: true })
       }
-      const next = { ...lecture, cursor, heardTo, rate: rate === 1 ? undefined : rate }
+      const furthest = keepAhead({ lecture, segments }, segment, cursor)
+      const next = { ...lecture, cursor, furthest, heardTo, rate: rate === 1 ? undefined : rate }
       if (next.finishedAt === undefined && atEnd({ lecture: next, segments })) next.finishedAt = new Date().toISOString()
       await this.domain.table('lectures').put(sessionId, next)
       return this.need(sessionId)
@@ -282,12 +278,15 @@ export class LectureStore {
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
 
   /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */
-  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string): Promise<LectureView> {
+  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string, edit?: RaisedHand['edit']): Promise<LectureView> {
     return this.#write(async () => {
-      const { lecture } = this.need(sessionId)
+      const before = this.need(sessionId)
+      const { lecture } = before
+      if (edit && !fitsBoard(before, edit, question)) throw new LectureError('conflict', 'The edited diagram no longer matches the visible board.')
       const hands = handsOf(lecture)
       const handCount = (lecture.handCount ?? hands.length) + 1
-      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends }]
+      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends,
+        ...(lecture.cursor ? { cursor: { ...lecture.cursor } } : {}), ...(edit ? { edit } : {}) }]
       await this.domain.table('lectures').put(sessionId, { ...lecture, handCount, ...projectHands(next) })
       return this.need(sessionId)
     })
@@ -354,10 +353,28 @@ export class LectureStore {
       const instant = mends === undefined ? instantAnswer(segment, reply, repliedAfter + 1, lecture.locale) : undefined
       const owed = reply !== null && !instant
       const table = this.#segments
-      await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAt: new Date().toISOString(), repliedAfter, ...(owed ? { owed, repairFor: mends } : {}) })
+      const ask = segment.steps.at(-1)?.do
+      const hasFix = ask?.type === 'ask' && fixFor(ask, reply) !== undefined
+      await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAt: new Date().toISOString(), repliedAfter, ...(owed ? { owed, repairFor: mends } : {}), ...(hasFix && !instant ? { fixBypassed: true } : {}) })
       if (instant) await table.put(segmentKey(sessionId, instant.id), instant)
       if (mends !== undefined && !lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends })
       return { view: this.need(sessionId), owed }
+    })
+  }
+
+  /**
+   * 追问题只挂在原题上，不新建一节课或一次小考。开放、作答、跳过都排进同一个写队列；
+   * 相同请求重试是幂等的，答案和正确性不信任客户端传来的判断。
+   */
+  setFollowup(sessionId: string, id: string, move: AskFollowMove): Promise<LectureView> {
+    return this.#write(async () => {
+      const { segments } = this.need(sessionId)
+      const segment = segments.find((one) => one.id === id)
+      if (!segment) throw new LectureError('not-found', `no part "${id}"`)
+      const result = advanceFollowup(segment, move, new Date().toISOString())
+      if (!result.ok) throw new LectureError(result.code, result.message)
+      if (result.changed) await this.#segments.put(segmentKey(sessionId, id), { ...segment, followup: result.followup })
+      return this.need(sessionId)
     })
   }
 
@@ -368,7 +385,8 @@ export class LectureStore {
       const segment = segments.find((one) => one.id === id)
       const instant = segment?.reply === undefined ? undefined : instantAnswer(segment, segment.reply, this.#last(sessionId) + 1, lecture.locale)
       if (!segment || !instant) return this.need(sessionId)
-      await this.#segments.put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined })
+      // 导师叫不到时退回了预写反馈；这时它就成了唯一即时反馈，恢复对应的追问题。
+      await this.#segments.put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined, fixBypassed: undefined })
       await this.#segments.put(segmentKey(sessionId, instant.id), instant)
       if (!lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends: pending(this.need(sessionId)).written.find(s => s.repairFor)?.repairFor })
       return this.need(sessionId)

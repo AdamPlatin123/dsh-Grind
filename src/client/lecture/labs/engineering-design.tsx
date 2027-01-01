@@ -40,7 +40,7 @@ function TimedTarget({zh,x,y,target,width,w,h,enabled}:{
     {trial?.miss&&Math.abs(trial.miss.y-y)<42&&trial.miss.x>6&&trial.miss.x<w-6&&
       <path d={'M'+(trial.miss.x-5)+' '+(trial.miss.y-5)+'l10 10m-10 0l10 -10'} fill="none" stroke={warm} strokeWidth={2.4}/>}
     {hand&&<g>
-      {enabled&&active&&<rect x={0} y={y-72} width={w} height={144} fill="transparent" onPointerDown={hit('miss')}/>}
+      {enabled&&active&&<rect data-lab-miss="" x={0} y={y-72} width={w} height={144} fill="transparent" onPointerDown={hit('miss')}/>}
       {['start','finish'].map((where,i)=>{
         const size=i?width:38
         return <rect key={where} role="button" tabIndex={0} data-point={where} className="dt2-lab-drag" style={{cursor:'pointer'}}

@@ -7,7 +7,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { leaveBooks, provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, readScan, resetTrayForTests, setRange, stopScan, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { circleZh } from '../../src/client/lecture/circle-text.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { regionOf } from '../../src/client/lecture/circle/shape.js'
@@ -28,6 +28,7 @@ import { MARKS, PAGES } from './shelf.js'
 
 const BOOK: Book = { v: 1, id: 'b0123456789', name: '热学小课本.pdf', kind: 'pdf', pages: 14, shift: 2, chapters: chaptersOf(PAGES, MARKS, 'pdf', 2), blank: [1, 9], tall: 1.4, addedAt: '2026-12-25T00:00:00.000Z' }
 const THICK: Book = { ...BOOK, id: 'b9999999999', name: '厚书.pdf', pages: 400 }
+const EXAM: Book = { ...BOOK, id: 'b2222222222', name: '期末卷.pdf', exam: { likely: true, papers: [] } }
 const BARE: Book = { ...BOOK, id: 'b1111111111', name: '没有目录.pdf', chapters: [], blank: [] }
 
 let posts: { path: string; body: unknown }[]
@@ -109,6 +110,47 @@ describe('桌上的资料', () => {
     borrowTray('b')()
   })
 
+  it('主页上还在读的几份，去别的课里选书时读好了、没读成，回来都看得到，不会一直停在「在读」', async () => {
+    let done!: () => void
+    const wait = new Promise<void>((resolve) => { done = resolve })
+    replies['book/add'] = () => (posts.filter(({ path }) => path === 'book/add').length === 1 ? { status: 200, body: { ok: true, book: EXAM } } : { status: 422, body: { ok: false, error: { code: 'broken' } } })
+    vi.stubGlobal('fetch', ((before) => async (url: string, init?: RequestInit) => { if (url.includes('/add')) await wait; return before(url, init) })(globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>))
+    addFiles([file('期末卷.pdf'), file('坏的.pdf')], String)
+    const leave = borrowTray('d')
+    expect(traysNow().papers).toHaveLength(0)
+    done()
+    await settled(); await settled()
+    // 读好了也不跑到别的课的桌上
+    expect(traysNow().papers).toHaveLength(0)
+    leave()
+    expect(traysNow().papers.map(({ book, trouble }) => [book?.id, trouble])).toEqual([[EXAM.id, undefined], [undefined, 'broken']])
+    // 是什么资料照主页的认法，不当成那门课的教材
+    expect(traysNow().papers[0]!.role).toBe('exam')
+    expect(trayState(traysNow())).toBe('ready')
+  })
+
+  it('主页上正认着字，去别的课里选书再回来，认到哪了接着走，认完就能用', async () => {
+    const scan = (todo: number[]): Book => ({ ...BARE, pages: 3, blank: todo, scan: { all: [1, 2, 3], todo } })
+    const now = (done: number) => ({ done, of: 3, by: '看图的模型' })
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: scan([1, 2, 3]) } })
+    takeKept(scan([1, 2, 3]))
+    await settled()
+    const { key } = traysNow().papers[0]!
+    replies['book/scan'] = () => ({ status: 200, body: { ok: true, book: scan([2, 3]), now: now(1) } })
+    let asked = 0
+    replies['book/one'] = () => { asked += 1; return { status: 200, body: { ok: true, book: scan([]) } } }
+    readScan(key, { provider: 'p', model: 'm', name: '看图的模型' }, 1, 3)
+    await settled()
+    expect(trayState(traysNow())).toBe('wait')
+    const leave = borrowTray('e')
+    // 隔一会儿才问一次认到哪了
+    await vi.waitFor(() => { expect(asked).toBeGreaterThan(0) }, { timeout: 3000 })
+    await settled()
+    leave()
+    expect(trayState(traysNow())).toBe('ready')
+    expect(traysNow().papers[0]).toMatchObject({ key, now: undefined, book: { scan: { todo: [] } } })
+  })
+
   it('放文件夹的那句话，进到课里就收起来', async () => {
     const file = new File(['x'], '1.pdf')
     addFolder([{ file, path: '教材/1.pdf' }])
@@ -176,6 +218,47 @@ describe('桌上的资料', () => {
     expect(trayState(traysNow())).toBe('ready')
     const home = await render(<Home />)
     expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('加了密码')
+  })
+})
+
+describe('认扫描的书', () => {
+  const SCAN: Book = { ...BOOK, id: 'b2222222222', name: '扫描的书.pdf', chapters: [], blank: [1, 2, 3], pages: 3, scan: { all: [1, 2, 3], todo: [2, 3] } }
+  const ok = (body: object) => () => ({ status: 200, body: { ok: true, ...body } })
+  const wait = (): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(700) })
+  const lost = (): never => { throw new TypeError('Failed to fetch') }
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('问认到哪了，断了一两下不算没认成，接上了接着看；点了先停没送到的，下一次接着送', async () => {
+    replies['book/one'] = ok({ book: SCAN, now: { done: 1, of: 3, by: 'Mac' } })
+    takeKept(SCAN)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    const now = () => traysNow().papers[0]!.now
+    expect(now()).toMatchObject({ done: 1 })
+    replies['book/one'] = lost
+    await wait(); await wait()
+    expect(now()).toMatchObject({ done: 1 })
+    expect(now()!.trouble).toBeUndefined()
+    replies['book/one'] = ok({ book: SCAN, now: { done: 2, of: 3, by: 'Mac' } })
+    await wait()
+    expect(now()).toMatchObject({ done: 2 })
+    replies['book/halt'] = lost
+    stopScan(traysNow().papers[0]!.key)
+    await wait()
+    replies['book/halt'] = ok({ book: { ...SCAN, scan: { all: [1, 2, 3], todo: [3] } } })
+    await wait()
+    expect(posts.filter(({ path }) => path === 'book/halt').length).toBeGreaterThan(1)
+    expect(now()).toBeUndefined()
+    expect(traysNow().papers[0]!.book!.scan!.todo).toEqual([3])
+  })
+
+  it('一直问不到，才说没认成', async () => {
+    replies['book/one'] = ok({ book: SCAN, now: { done: 1, of: 3, by: 'Mac' } })
+    takeKept(SCAN)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    replies['book/one'] = lost
+    for (let i = 0; i < 6; i++) await wait()
+    expect(traysNow().papers[0]!.now!.trouble).toBe('failed')
   })
 })
 

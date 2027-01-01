@@ -57,6 +57,8 @@ export interface StudyState {
   readonly activity: { readonly days: readonly ActivityDay[]; readonly firstAt: string | null } | null
   /** 刚删掉的那个主题，底下留一条能撤销。 */
   readonly removed: string | null
+  /** 改名、置顶、放回来没存上，界面已经退回原样，要说一声。 */
+  readonly unsaved: boolean
   /** 点了还没开过的那种模式：先看它的开始表单，导师不受影响。 */
   readonly peek: { readonly sessionId: string; readonly mode: StudyMode } | null
   readonly draft: Draft
@@ -65,12 +67,14 @@ export interface StudyState {
   /** 窗口窄、一次只看一边时，现在看的是哪边。 */
   readonly side: 'board' | 'chat'
   readonly starting: boolean
-  readonly startError: 'failed' | 'no-workspace' | 'model-gone' | TakeTrouble | null
+  readonly startError: StartTrouble | TakeTrouble | null
+  /** `failed` 的时候，程序说的原因。照原样写出来，学习者发给我们就能查。 */
+  readonly startWhy: string | null
 }
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
-  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null,
+  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
 
 let state = INITIAL
@@ -178,23 +182,24 @@ export async function arrangeTopic(sessionId: string, change: Arrange): Promise<
   const topic = state.topics[sessionId]
   if (!topic) return
   writes += 1
+  if (state.unsaved) patch({ unsaved: false })
   const { original = topic.title, ...rest } = topic
   const title = change.title === undefined ? topic.title : change.title ?? original
   putTopic(sessionId, { ...rest, ...(title === original ? {} : { original }), title, pinned: change.pinned ?? topic.pinned ?? false, away: change.away ?? topic.away ?? false })
-  try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics() }
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics(); patch({ unsaved: true }) }
 }
 
 /** 删掉、放回来、彻底删掉。这几样要等真的存好了才算数，没存成返回 false。 */
 async function settle(sessionId: string, how: 'remove' | 'restore' | 'erase'): Promise<boolean> {
   writes += 1
-  try { putTopic(sessionId, (await post<{ topic: StudyTopic | null }>(`/${how}`, { sessionId }, 'study')).topic) } catch { await loadTopics(); return false }
-  patch({ removed: how === 'remove' ? sessionId : state.removed === sessionId ? null : state.removed })
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic | null }>(`/${how}`, { sessionId }, 'study')).topic) } catch { await loadTopics(); if (how === 'restore') patch({ unsaved: true }); return false }
+  patch({ unsaved: false, removed: how === 'remove' ? sessionId : state.removed === sessionId ? null : state.removed })
   return true
 }
 export const removeTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'remove')
 export const restoreTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'restore')
 export const eraseTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'erase')
-export const forgetRemoved = (): void => patch({ removed: null })
+export const forgetRemoved = (): void => patch({ removed: null, unsaved: false })
 
 /** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
 export function openTopic(sessionId: string, to: Stop = 'route'): void {
@@ -245,8 +250,8 @@ export async function continueAs(sessionId: string, mode: StudyMode): Promise<vo
     if (mode === 'teach') await httpApi(sessionId).start({ topic: title, locale, ...known })
     else await startGoal({ sessionId, goal: title, locale, intake: known })
     await topicStarted(sessionId)
-  } catch {
-    patch({ startError: 'failed' })
+  } catch (error) {
+    patch(troubleOf(error))
   } finally {
     patch({ starting: false })
   }
@@ -298,7 +303,14 @@ function titleOf({ names, chapter, papers, exams, books, articles }: NonNullable
   const copy = bookText(getLocale())
   return articles.length > 0 ? copy.article.title(articles) : exams.length > 0 ? copy.examTitle(names, papers, books.length > 0) : copy.title(names, chapter)
 }
-const troubleOf = (error: unknown): 'no-workspace' | 'model-gone' | 'failed' => (error instanceof NoWorkspaceError ? 'no-workspace' : error instanceof ApiError && error.code === 'model-gone' ? 'model-gone' : 'failed')
+type StartTrouble = 'no-workspace' | 'model-gone' | 'material-gone' | 'slow' | 'failed'
+function troubleOf(error: unknown): { startError: StartTrouble; startWhy: string | null } {
+  const code = error instanceof ApiError ? error.code : undefined
+  const known = error instanceof NoWorkspaceError ? 'no-workspace' : code === 'model-gone' ? code : code === 'not-found' && /on this computer$/.test((error as Error).message) ? 'material-gone' : (error as Error | undefined)?.name === 'AbortError' ? 'slow' : undefined
+  return known ? { startError: known, startWhy: null } : { startError: 'failed', startWhy: (error instanceof Error ? error.message : String(error)).slice(0, 200) || null }
+}
+/** 资料多、电脑忙的时候，存课要好一会儿。 */
+const START_MS = 30_000
 export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
@@ -310,7 +322,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course')
+    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
     spare = undefined
     clearTray()
     await topicStarted(sessionId)
@@ -322,7 +334,7 @@ export async function startTopic(): Promise<void> {
       await topicStarted(sessionId)
       patch({ place: 'study', side: 'board' })
     } else {
-      patch({ startError: troubleOf(error) })
+      patch(troubleOf(error))
     }
   } finally {
     patch({ starting: false })
@@ -352,7 +364,7 @@ export async function takeCourse(file: File): Promise<void> {
     spare = undefined
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board' })
-  } catch (error) { patch({ startError: error instanceof ApiError && error.code === 'invalid-input' ? 'broken' : troubleOf(error) }) } finally { patch({ starting: false }) }
+  } catch (error) { patch(error instanceof ApiError && error.code === 'invalid-input' ? { startError: 'broken' } : troubleOf(error)) } finally { patch({ starting: false }) }
 }
 
 /** 测试用：回到刚打开的样子。 */

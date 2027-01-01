@@ -4,25 +4,27 @@
  * 课上选错的、小测答错的、以后的课里考到它又答错的、自己写的回答里讲错的，原来散在四处，谁也看不出是同一个地方在反复错。
  * 这里把它们按「哪一节的第几个知识点」归到一起。只摆事实，不打分。
  */
-import { netlist, labLine } from '../circuit/plan.js'
-import type { Circuit, LabFigure } from '../circuit/plan.js'
-import { explicitVerdict, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
+import { hasPicture, pictureLine, pictureOf } from './figure.js'
+import type { Pictured } from './figure.js'
+import { explicitVerdict, fixFor, followResult, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
+import { heardEnd } from '../lecture/types.js'
 import type { AskAction, LectureView, Segment } from '../lecture/types.js'
+import { isRight, textOf } from './picks.js'
 import type { PlanLesson, Quiz } from './types.js'
 
-export interface Slip {
+export interface Slip extends Pictured {
   /** 是在哪一节里错的。 */
   readonly in: string
   readonly on: 'board' | 'quiz' | 'words'
   readonly question: string
-  readonly circuit?: Circuit | undefined
-  readonly lab?: LabFigure | undefined
   /** 选了什么，或者自己写了什么；null 是「说不准」。 */
   readonly chose: string | null
   /** 正确的是哪一项。自己写的回答没有。 */
   readonly right?: string | undefined
   /** 小测里的题：第几份的第几题。每天回顾靠它对上。 */
   readonly quiz?: { readonly no: number; readonly index: number } | undefined
+  /** 是答错后的订正追问，不是原来的课堂题。 */
+  readonly followup?: boolean | undefined
 }
 interface Try extends Slip { readonly of: string; readonly point: number; readonly ok: boolean | undefined; readonly at: string }
 
@@ -61,11 +63,11 @@ function affirmations(parts: readonly Linked[]): Set<string> {
 
 function triesOf(quizzes: readonly Quiz[], boards: Boards): Try[] {
   const inQuiz = quizzes.flatMap(({ lessonId, no, questions, answers, times = [], answeredAt, createdAt }) => answers.flatMap((choice, index): Try[] => {
-    const { question, circuit, lab, options, right, point, older } = questions[index]!
+    const { question, options, right, point, older, ...rest } = questions[index]!
     const [of, at] = older ? [older.lesson, older.point] : [lessonId, point]
     if (at === undefined) return []
-    const chose = choice === null ? null : options[choice] ?? null
-    return [{ of, point: at, ok: chose === null ? undefined : choice === right, at: times[index] ?? answeredAt ?? createdAt, in: lessonId, on: 'quiz', question, ...(lab && {lab}), ...(circuit&&{circuit}), chose, right: options[right], quiz: { no, index } }]
+    const chose = choice === null ? null : textOf(options, choice) || null
+    return [{ of, point: at, ok: chose === null ? undefined : isRight(choice, right), at: times[index] ?? answeredAt ?? createdAt, in: lessonId, on: 'quiz', question, ...pictureOf(rest), chose, right: textOf(options, right), quiz: { no, index } }]
   }))
   const onBoard = [...boards].flatMap(([lesson, tellings]) => tellings.flatMap(({ segments }) => {
     const approved = affirmations(segments)
@@ -74,12 +76,20 @@ function triesOf(quizzes: readonly Quiz[], boards: Boards): Try[] {
       if (!ask || segment.dropped || typeof segment.reply !== 'string') return []
       const at = segment.repliedAt ?? segment.createdAt
       const said = { in: lesson, question: ask.question, chose: segment.reply, at }
-      if (segment.missed?.length) return [...new Set(segment.missed)].map((point): Try => ({ ...said, of: ask.of ?? lesson, point, ok: false, on: 'words' }))
+      const tries: Try[] = []
+      if (segment.missed?.length) tries.push(...[...new Set(segment.missed)].map((point): Try => ({ ...said, of: ask.of ?? lesson, point, ok: false, on: 'words' })))
       const [ok, aim] = [judged(ask, segment.reply), aimOf(ask, segment, lesson)]
-      if (!aim) return []
-      if (ok !== undefined) return [{ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) }]
-      if (!approved.has(segment.id) || ask.answer === NO_RIGHT || ask.options?.includes(segment.reply)) return []
-      return [{ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' }]
+      if (!aim) return tries
+      if (ok !== undefined) tries.push({ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) })
+      else if (approved.has(segment.id) && ask.answer !== NO_RIGHT && !ask.options?.includes(segment.reply)) tries.push({ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' })
+      // 订正追问是同一知识点上的新证据：记成一次独立作答，原错仍保留。
+      const fix = fixFor(ask, segment.reply)
+      const attempt = fix && segment.followup?.for === fix.for ? segment.followup : undefined
+      if (fix && attempt?.repliedAt && attempt.reply != null) {
+        const right = followResult(fix.follow, attempt.reply)
+        if (right !== undefined) tries.push({ in: lesson, question: fix.follow.question, chose: attempt.reply, right: fix.follow.answer, at: attempt.repliedAt, of: aim.lesson, point: aim.point, ok: right, on: 'board', followup: true })
+      }
+      return tries
     })
   }))
   return [...onBoard, ...inQuiz].sort((a, b) => a.at.localeCompare(b.at))
@@ -112,7 +122,7 @@ function mendsOf(boards: Boards): Map<string, { at: string; mend: Mend; heard: b
   const last = new Map<string, { at: string; mend: Mend; heard: boolean }>()
   for (const [lesson, tellings] of boards) for (const [i, { lecture, segments }] of tellings.entries()) {
     const live: Linked[] = segments.filter(s => !s.dropped && s.kind === 'answer' && !s.instant)
-    const heard = (s: Segment) => !!s.heard || (lecture.cursor?.segmentId === s.id && lecture.cursor.step === s.steps.length - 1)
+    const heard = (s: Segment) => !!s.heard || heardEnd(s, lecture.cursor)
     for (const part of live) {
       if (!part.mends || (last.get(part.mends)?.at ?? '') > part.createdAt) continue
       const rest = part.more ? live.find(s => s.seq > part.seq && (s.replyTo?.includes(part.id) ?? (!s.question && !s.circled))) : undefined
@@ -141,7 +151,7 @@ export function pointTries(lessons: readonly PlanLesson[], quizzes: readonly Qui
     const seen = new Set<string>()
     let since = 0, recent = 0, missed = false, last = ''
     for (const { ok, of: _of, point: _point, at, ...slip } of mine) {
-      const question = slip.question.trim().replace(/\s+/g, ' ') + (slip.circuit ? netlist(slip.circuit) : slip.lab ? labLine(slip.lab) : '')
+      const question = slip.question.trim().replace(/\s+/g, ' ') + pictureLine(slip)
       if (ok === undefined) uncertain.push(slip)
       else if (!ok) {
         slips.push(slip)
@@ -168,5 +178,5 @@ export function pointTries(lessons: readonly PlanLesson[], quizzes: readonly Qui
 
 const quoted = (text: string, most = 160): string => JSON.stringify(text.length > most ? `${text.slice(0, most)}…` : text)
 /** 一次错，写给导师看。 */
-export const slipLine = ({ in: lesson, on, question, circuit, lab, chose, right }: Slip): string =>
-  `${lesson} ${on === 'quiz' ? 'quiz' : on === 'board' ? 'on the board' : 'in their own words'}: ${quoted(question)}${circuit?' ['+netlist(circuit)+']':lab?' ['+labLine(lab)+']':''} (${on === 'words' ? 'wrote' : 'chose'} ${chose === null ? '"not sure"' : quoted(chose)}${right === undefined ? '' : `; right: ${quoted(right)}`})`
+export const slipLine = ({ in: lesson, on, question, chose, right, followup, ...rest }: Slip): string =>
+  `${lesson} ${on === 'quiz' ? 'quiz' : on === 'board' ? (followup ? 'on a follow-up' : 'on the board') : 'in their own words'}: ${quoted(question)}${hasPicture(rest) ? ` [${pictureLine(rest)}]` : ''} (${on === 'words' ? 'wrote' : 'chose'} ${chose === null ? '"not sure"' : quoted(chose)}${right === undefined ? '' : `; right: ${quoted(right)}`})`

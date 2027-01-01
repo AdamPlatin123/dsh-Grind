@@ -5,12 +5,14 @@ import { useEffect, useRef, useState } from 'react'
 
 import { isWalk, placed } from '../../model/course/gauge.js'
 import { isSprint } from '../../model/course/sprint.js'
+import { isRight } from '../../model/course/picks.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
@@ -24,7 +26,8 @@ import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
-import { Ways } from './ways.js'
+import { PictureNow, Ways } from './ways.js'
+import { WorkSwitch } from './work.js'
 import { Answers, Astray } from './question-card.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
 
@@ -32,7 +35,7 @@ import { AXES, wayName, waysCopy } from './ways-text.js'
 function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
   const copy = useCourseText()
   const missed = lessons.flatMap((lesson, at) => (lesson.quiz?.items ?? []).flatMap((item, i) =>
-    (item.right === undefined || item.chosen === item.right ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
+    (item.right === undefined || isRight(item.chosen, item.right) ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
   if (missed.length === 0) return null
   return (
     <details className="dt2-missed" data-dt2-missed={missed.length}>
@@ -42,7 +45,7 @@ function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): React
         {missed.map(({ lesson, no, item, key }) => (
           <li key={key}>
             <p className="dt2-missed-q"><Line text={item.question} /></p>
-            <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+            <QuestionFigure circuit={item.circuit} lab={item.lab} figure={item.figure} compact />
             <Answers of={item} />
             <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
             <Astray of={item} />
@@ -88,6 +91,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const stale = reply?.stale !== undefined && reply.tutorRunning !== true && !isOldRoute(view)
   const tried = useRef(false)
   useEffect(() => { if (stale && !tried.current) { tried.current = true; void freshen() } }, [stale])
+  const day = useToday()
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
@@ -108,7 +112,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const upNext = draft ? undefined : lessons.find(({ id }) => id === next)
   const heard = lessons.some(({ at, taught, quiz }) => at || taught || quiz?.answered)
   const tested = lessons.flatMap(({ quiz }) => (quiz?.done ? [quiz] : []))
-  const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, localDay())
+  const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, day)
+  const trouble = error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>
   if (editing) return <RouteEditor plan={plan} lessons={lessons} dayName={dayName} onClose={() => setEditing(false)} />
   return (
     <div ref={root} className="dt2-route" data-dt2-course={phase}>
@@ -141,8 +146,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <OldRoute view={view} />
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
-          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<em>{waysCopy(locale).change}</em></summary>
-          <Ways course={course} />
+          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<PictureNow /><em>{waysCopy(locale).change}</em></summary>
+          <Ways course={course} /><WorkSwitch course={course} />
         </details>
       )}
       </aside>
@@ -159,7 +164,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       {foot}
       </main>
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
-        {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}
+        {draft && trouble}
         {draft && <p className="dt2-muted">{copy.draftHint}</p>}
         <AnswerRow key={plan.rev} placeholder={copy.askChange} send={copy.askChangeSend} maxLength={500} disabled={busy || changing} onSend={async (text) => { await askPlan(text) }} />
         <div className="dt2-row">
@@ -169,6 +174,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         </div>
       </footer>
       </div>
+      {/* 路线很长，按钮可能在半中间：提示浮在窗口底边，不用往下翻才看得到 */}
+      {!draft && trouble && <div className="dt2-route-trouble">{trouble}</div>}
     </div>
   )
 }

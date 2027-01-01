@@ -93,7 +93,7 @@ export function ModelButton(): ReactNode {
     <>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-model-open" data-dt2-action="model" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Icon name="spark" size={16} />
-        <span>{own ? model.using(own.name) : model.follow}</span>
+        <span title={own?.name}>{own ? model.using(own.name) : model.follow}</span>
       </button>
       {open && (
         <dialog ref={box} className="dt2-set-dialog" aria-labelledby="dt2-model-title" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === box.current) box.current.close() }}>
@@ -139,7 +139,7 @@ export function ModelButton(): ReactNode {
               {now === 'unread' && <button type="button" className="dt2-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { void look() }}>{copy.retry}</button>}
 
               <section className="dt2-set-sec">
-                <p className="dt2-set-note">{own && efforts.length > 0 ? model.noteApart : model.note}</p>
+                <p className="dt2-set-note">{own ? model.note : model.noteFollow}</p>
               </section>
             </div>
           </div>
