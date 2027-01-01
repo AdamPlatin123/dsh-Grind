@@ -40,8 +40,8 @@ export const paired = (options: readonly string[]): boolean => options.length > 
   return !option.includes('\n') && [...seen].reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 2 : 1), 0) <= 38
 })
 
-/** `shared`：存成文件的课，答完提醒一句，后面回应的是当时那位同学。 */
-export function AskCard({ item, shared = false, onReply }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly shared?: boolean; readonly onReply: (segmentId: string, text: string | null) => Promise<void> }): ReactNode {
+/** `shared`：存成文件的课，答完提醒一句，后面回应的是当时那位同学。`peek`：随堂题先盖住白板时的开合。 */
+export function AskCard({ item, shared = false, onReply, peek }: { readonly item: Extract<Item, { kind: 'ask' }>; readonly shared?: boolean; readonly onReply: (segmentId: string, text: string | null) => Promise<void>; readonly peek?: { readonly covered: boolean; readonly onToggle: () => void } | undefined }): ReactNode {
   const copy = useText()
   const zh = useLocale() === 'zh'
   const [busy, setBusy] = useState(false)
@@ -59,6 +59,7 @@ export function AskCard({ item, shared = false, onReply }: { readonly item: Extr
   return (
     <Roomy><div className="dt2-wb-ask" data-dt2-wb-ask={open ? 'open' : 'closed'}>
       <span className="dt2-wb-tag"><TutorFace size={24} />{copy.askTag}</span>
+      {peek && <button type="button" className="dt2-btn dt2-btn-quiet dt2-wb-peek" data-dt2-wb-act="peek-board" aria-label={peek.covered ? copy.peekBoard : copy.coverBoardAgain} aria-expanded={!peek.covered} onClick={peek.onToggle}>{peek.covered ? copy.peekBoard : copy.coverBoardAgain}</button>}
       <div className="dt2-wb-question" {...spot('q', copy.spots.quote(question))}><Words text={shownOf(question)} /></div>
       {options.length > 0 && <div className="dt2-wb-options" data-pair={paired(options) ? '' : undefined}>{options.map((option, i) => <Choice key={i} index={i} chosen={item.reply === option} disabled={!open || busy} onPick={() => { void reply(option) }} data-mark={markOf(option)}><span {...spot(`o${i}`, copy.spots.quote(option))}><Line text={shownOf(option)} /></span></Choice>)}</div>}
       {open && (

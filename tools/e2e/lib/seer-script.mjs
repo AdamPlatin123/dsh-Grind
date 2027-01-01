@@ -28,8 +28,15 @@ function inkIn(png) {
   return changes > 50
 }
 const HAND = 'You copy out what a learner wrote by hand'
-/** 是不是在请它认字；是的话答什么。 */
+const FIND = 'You choose from web search results'
+/** 是不是在请它认字，或者从搜到的里面挑考纲和往年卷；是的话答什么。 */
 export function decideSeer(messages) {
+  if (messages.some(({ role, content }) => role !== 'user' && JSON.stringify(content ?? '').includes(FIND))) {
+    const { content } = messages.at(-1)
+    const asked = typeof content === 'string' ? content : content.map(({ text = '' }) => text).join('\n')
+    const picks = [...asked.matchAll(/^\[(\d+)\] \(searched for: (\w+)\) (.*)$/gm)].filter(([, , , title]) => !title.includes('经验')).map(([, n, kind, title]) => ({ n: Number(n), kind, why: kind === 'exam' ? '往年的期末题' : `${title.slice(0, 12)}，写明了考哪几部分` }))
+    return { kind: 'text', text: JSON.stringify({ picks }), read: 'find' }
+  }
   if (messages.some(({ role, content }) => role !== 'user' && JSON.stringify(content ?? '').includes(HAND))) {
     const png = Buffer.from((messages.at(-1).content.find(({ type }) => type === 'image_url')?.image_url.url ?? ',').split(',')[1], 'base64')
     // 几笔很少，不照整页那样数：图是黑白两色都有就算看见了

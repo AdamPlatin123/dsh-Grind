@@ -141,6 +141,15 @@ describe('导师用错了就退回', () => {
     expect(after({ type: 'adjust', target: 'ray', to: 'air' })).toContain('must be different')
     expect(problems([step('讲。', { ...pair, guess: undefined, out: [3] })])[0]).toContain('from 1 to 2')
   })
+  it.each(['series', 'parallel'] as const)('同一个灯号写了两遍，另一个灯还在，仍能猜它亮不亮：%s', (wiring) => {
+    expect(problems([intro, step('讲。', { ...pair, wiring, out: [1, 1] })])).toEqual([])
+  })
+  it('两个灯都拧下了，多写一次灯号也没什么可猜的', () => {
+    expect(problems([intro, step('讲。', { ...pair, out: [1, 2, 1] })])[0]).toContain('nothing to guess')
+  })
+  it('写了不存在的灯号，只报越界，不误报所有灯都拧下了', () => {
+    expect(problems([intro, step('讲。', { ...pair, out: [1, 3] })])).toEqual(['out counts bulbs from 1 to 2'])
+  })
   it('名字里漏了答案、没什么可猜的，就不让猜；改不对时图照画', () => {
     expect(problems([intro, step('讲。', { ...water, label: '弯弯的水分子' })])[0]).toContain('gives the shape away')
     expect(problems([intro, step('讲。', { ...water, label: '水 104.5°' })])[0]).toContain('gives the shape away')

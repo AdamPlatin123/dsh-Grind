@@ -35,8 +35,8 @@ export interface Paper {
   readonly photos?: readonly File[] | undefined
   /** 勾了目录里的哪几条。 */
   readonly chosen: readonly number[]
-  /** 当教材、当往年卷子，还是当论文。程序先猜，学习者说了算。 */
-  readonly role: PaperRole
+  /** 当教材、当往年卷子，还是当论文。程序先猜，学习者说了算。`sure`：找来的时候就知道是往年卷，认完字也不重新猜。 */
+  readonly role: PaperRole; readonly sure?: PaperRole | undefined
   /** 手填了页码时，后台刚找到的目录不能盖掉学生的选择。 */
   readonly byPage?: boolean | undefined
   readonly range: Readonly<Span>
@@ -60,7 +60,7 @@ export interface PendingFolder {
   readonly beside?: readonly File[] | undefined
 }
 interface Tray { readonly folder?: FolderNote | undefined; readonly pending?: PendingFolder | undefined; readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null; /** 能请谁照着图认字。null 是还没问到。 */ readonly ways: ReadWays | null }
-interface Found { readonly book: Book; readonly now?: Reading | undefined }
+interface Found { readonly book: Book; readonly now?: Reading | undefined; readonly role?: PaperRole | undefined }
 
 const PATIENCE = 30 * 60_000
 /** 隔多久问一次认到哪了。 */
@@ -140,25 +140,25 @@ export async function loadWays(): Promise<ReadWays> {
 }
 
 /** 刚读好的一份，先替他勾上什么。只认了一部分的，就从认好的那几页里挑。 */
-function fresh(key: number, book: Book): Partial<Paper> {
+function fresh(key: number, book: Book, sure = paperOf(key)?.sure): Partial<Paper> {
   const todo = new Set(book.scan?.todo)
   let start = 1
   let end = book.pages
   while (start <= book.pages && todo.has(start)) start++
   while (end >= 1 && todo.has(end)) end--
   const from = Math.max(1 + (book.shift ?? 0), start <= book.pages ? start : 1)
-  return { book, name: book.name, role: borrowed.desk && tableOf(key) !== borrowed.away ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
+  return { book, name: book.name, sure, role: borrowed.desk && tableOf(key) !== borrowed.away ? 'book' : sure ?? (book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book'), chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft): Promise<boolean> {
   try {
-    const { book, now } = await ask()
+    const { book, now, role } = await ask()
     if (!paperOf(key)) {
       if (!tray.papers.some((p) => p.book?.id === book.id)) stopIndex(book)
       return false
     }
     if (tableOf(key).some((paper) => paper.key !== key && paper.book?.id === book.id)) { dropPaper(key); return true }
-    const initial = fresh(key, book)
+    const initial = fresh(key, book, role)
     if (draft) {
       const selected = new Set(draft.chosen)
       const chosen = allLeaves(book.chapters).filter((i) => selected.has(i))
@@ -230,7 +230,7 @@ async function read(name: string, ask: () => Promise<Found>, photos?: readonly F
   return fetchInto(key, ask)
 }
 const askWeb = (body: object) => (): Promise<Found> => request('/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 75_000 }, 'web')
-/** 网上的一门课。`body` 说从哪来：网址、搜到的那条，或者指南里的那门。 */
+/** 网上的一门课，或者搜到的考纲、往年卷。`body` 说从哪来：网址、搜到的那条，或者指南里的那门。 */
 export function addWeb(name: string, link: string, body: object): void { put({ folder: undefined }); void read(name, askWeb(body), undefined, link) }
 const askObsidian = (body: object) => (): Promise<Found> => request('/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), patience: 120_000 }, 'obsidian')
 /** 从 Obsidian 的库里读几篇笔记合成的一份：路径、去掉开头几行、勾的哪几篇都在 `body` 里。 */

@@ -9,6 +9,7 @@ import { beatLines } from '../src/client/lecture/playing.js'
 import { orderBeats } from '../src/client/lecture/order.js'
 import { retellEn, retellZh } from '../src/client/lecture/retell-text.js'
 import { resetRetellForTests, saysAbout } from '../src/client/lecture/views/retell-state.js'
+import * as voices from '../src/client/lecture/voice.js'
 import { Stage } from '../src/client/lecture/views/stage.js'
 import { setLocale } from '../src/client/text.js'
 import { hardIn, piecesOf } from '../src/model/lecture/retell.js'
@@ -232,6 +233,34 @@ describe('导师听完', () => {
     await press('retell'); await tell('最后变成 0 度', '这叫指数衰减'); await mark(ROUND_1)
     await press('gap-hear')
     expect($('.dt2-wb-tell .dt2-wb-caption').textContent).toBe(`${retellZh.heardHearing}掉得最猛。`)
+  })
+  it('回听开口才备下一句，关掉后不继续念，点评也不预取', async () => {
+    const prepare = vi.fn()
+    const stop = vi.fn()
+    const speak = vi.fn((_text: string, _options: voices.SpeakOptions) => stop)
+    const chosen = vi.spyOn(voices, 'chosenVoice').mockResolvedValue({ silent: false, speak, prepare })
+    cleanup.push(() => chosen.mockRestore())
+    await open()
+    await press('retell'); await tell('最后变成 0 度', '这叫指数衰减'); await mark(ROUND_1)
+    expect(prepare).not.toHaveBeenCalled()
+    await press('gap-hear')
+    const [text, first] = speak.mock.calls.at(-1)!
+    expect(text).toBe('掉得最猛。')
+    expect(prepare).not.toHaveBeenCalled()
+    first.onStart()
+    expect(prepare.mock.calls).toEqual([[['看右边这一段，越来越平。']]])
+    await act(async () => first.onEnd())
+    const [lastText, last] = speak.mock.calls.at(-1)!
+    expect(lastText).toBe('看右边这一段，越来越平。')
+    last.onStart()
+    expect(prepare).toHaveBeenCalledTimes(1)
+    await press('gap-hear')
+    const replay = speak.mock.calls.at(-1)![1]
+    stop.mockClear()
+    await press('retell-close')
+    expect(stop).toHaveBeenCalled()
+    replay.onStart()
+    expect(prepare).toHaveBeenCalledTimes(1)
   })
   it('导师停下了却没标：说一声，能请它再听一遍，讲的话不用重打', async () => {
     await open()

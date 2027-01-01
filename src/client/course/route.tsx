@@ -8,6 +8,7 @@ import { isSprint } from '../../model/course/sprint.js'
 import { isRight } from '../../model/course/picks.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
+import { useTitle } from '../study/title.js'
 import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
 import { Cover } from '../ui/cover.js'
@@ -93,6 +94,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   useEffect(() => { if (stale && !tried.current) { tried.current = true; void freshen() } }, [stale])
   const day = useToday()
   const dayName = useDayName(course.startOn)
+  const title = useTitle(course)
   const plan = course.plan!
   const draft = phase === 'draft'
   const gauge = useGaugeText()
@@ -121,7 +123,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         <Cover title={course.topic} draw />
         <div>
           <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{isSprint(course) ? gauge.sprint : copy.routeName[course.kind]}</p>
-          <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : <Line text={course.topic} />}</h1>
+          <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : <Line text={title} />}</h1>
           <p className="dt2-muted">{phase === 'finished' && walks
             ? gauge.finishedFacts(blocks.length - later, lessons.length, tested.reduce((sum, { items }) => sum + items.length, 0), tested.reduce((sum, { correct }) => sum + correct, 0)) + (later > 0 ? ` ${gauge.leftOut(later)}` : '')
             : phase === 'finished'

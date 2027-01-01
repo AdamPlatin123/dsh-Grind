@@ -131,6 +131,9 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-material { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 4px 4px 14px; border-radius: 16px; background: var(--dt2-tint); color: var(--dt2-accent-ink); font-size: 13px; } .dt2-material > :is(svg, span, button) { flex: none; } .dt2-material > b { flex: 1; min-width: 0; overflow: hidden; color: var(--dt2-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .dt2-composer-ask { display: flex; align-items: flex-end; gap: 8px; }
 .dt2-composer-text { flex: 1; min-width: 0; field-sizing: content; min-height: 56px; max-height: 140px; padding: 14px 10px 10px 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.6; resize: none; }
+.dt2-composer-brief { align-self: stretch; field-sizing: content; min-height: 40px; max-height: 110px; margin: 0 4px; padding: 8px 10px 8px 12px; border: 0; border-radius: 12px; background: var(--dt2-hover); color: inherit; font: inherit; font-size: 13px; line-height: 1.55; resize: none; }
+.dt2-composer-brief::placeholder { color: var(--dt2-faint); opacity: 1; }
+.dt2-composer-brief:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--dt2-accent); }
 .dt2-composer .dt2-composer-text:focus-visible { outline: none; }
 .dt2-composer-text::placeholder, .dt2-input::placeholder { color: var(--dt2-faint); opacity: 1; }
 .dt2-composer-lacks { margin: 0 14px 6px; color: var(--dt2-accent-ink); font-size: 14px; line-height: 1.5; animation: dt2-unfold 200ms var(--dt2-out); }
@@ -142,8 +145,8 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-papers-put { display: flex; align-items: center; gap: 4px 10px; min-width: 0; } .dt2-papers-put > .dt2-btn { flex: none; border-radius: 14px; } .dt2-papers-put > .dt2-btn-quiet { color: var(--dt2-accent-ink); } .dt2-papers-put > small { min-width: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; }
 .dt2-paper-head a, .dt2-lesson-book a { color: var(--dt2-accent-ink); } .dt2-web { display: grid; gap: 8px; min-width: 0; } 
 .dt2-web-panel { display: grid; gap: 14px; min-width: 0; padding: 14px 16px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: inset 0 0 0 1px var(--dt2-line); text-align: left; } .dt2-web-panel small { color: var(--dt2-muted); font-size: 12px; line-height: 1.6; } .dt2-web-panel a { color: var(--dt2-accent-ink); }
-.dt2-web-ask { display: flex; gap: 8px; } .dt2-web-ask > .dt2-btn { flex: none; } .dt2-web-panel h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 4px; font-size: 13px; font-weight: 600; } .dt2-web-panel h4 > a { font-size: 12px; font-weight: 400; }
-.dt2-web-panel ul { display: grid; margin: 0; padding: 0; list-style: none; } .dt2-web-item { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--dt2-line); } .dt2-web-item > div { display: grid; gap: 2px; min-width: 0; } .dt2-web-item b { font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-web-item p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-web-item > span { display: flex; flex: none; align-items: center; gap: 12px; font-size: 12px; }
+.dt2-web-ask { display: flex; gap: 8px; } .dt2-web-ask > .dt2-btn { flex: none; } .dt2-web-panel h4 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0 0 4px; font-size: 13px; font-weight: 600; } .dt2-web-panel h4 > :is(a, small) { font-size: 12px; font-weight: 400; }
+.dt2-web-panel ul { display: grid; margin: 0; padding: 0; list-style: none; } .dt2-web-item { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--dt2-line); } .dt2-web-item > div, .dt2-web-item > label > div { display: grid; gap: 2px; min-width: 0; } .dt2-web-item > label { flex: 1; align-items: flex-start; min-width: 0; margin: -4px -8px; padding: 4px 8px; } .dt2-web-item b { font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; } .dt2-web-item p { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-web-item > span { display: flex; flex: none; align-items: center; gap: 12px; font-size: 12px; }
 .dt2-web-paid { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: var(--dt2-amber-tint); } .dt2-web-paid > .dt2-btn { flex: none; } .dt2-web-paid > p { min-width: 0; margin: 0; color: var(--dt2-amber-ink); font-size: 12px; line-height: 1.65; } .dt2-web-paid bdi { overflow-wrap: anywhere; }
 .dt2-papers-note { margin: 0; padding: 10px 16px; border-radius: 16px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-size: 13px; }
 .dt2-papers-kept { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px 6px 14px; } .dt2-papers-kept > small { margin-right: 4px; color: var(--dt2-muted); font-size: 12px; }
@@ -256,6 +259,14 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-row-ask { position: relative; } .dt2-shelf-note { margin: -4px 0 14px; font-size: 13px; line-height: 1.6; }
 .dt2-removed { position: sticky; z-index: 6; bottom: 20px; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 40px); box-sizing: border-box; margin: 0 auto 20px; padding: 10px 18px; border-radius: 99px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); font-size: 13px; animation: dt2-unfold 200ms var(--dt2-out); } .dt2-removed > svg { flex: none; color: var(--dt2-muted); } .dt2-removed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-removed > .dt2-btn-link { flex: none; }
 .dt2-gone-board { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; padding: 32px; text-align: center; } .dt2-gone-board > p { margin: 0; line-height: 1.7; }
+
+/* 从工作区选教材：只列文件和名字，收起时整块拿掉 */
+.dt2-workspace { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--dt2-line); border-radius: 14px; background: var(--dt2-raised); max-height: 300px; overflow: auto; }
+.dt2-workspace > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.dt2-workspace > p { margin: 6px 0; color: var(--dt2-muted); line-height: 1.55; }
+.dt2-workspace ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dt2-workspace li button { width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dt2-text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.dt2-workspace li button:hover, .dt2-workspace li button:focus-visible { background: var(--dt2-hover); outline: none; }
 
 /* 排不下四列就分两行：名字一行，进度和时间在下面，放不下自己折，不切字 */
 @container dt2-home (max-width: 900px) {

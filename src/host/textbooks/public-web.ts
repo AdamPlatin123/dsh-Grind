@@ -88,6 +88,8 @@ interface Options {
   signal?: AbortSignal
   resolve?: (name: string) => Promise<string[]>
   read?: Load
+  /** 最多等几毫秒。读一页网页 9 秒够了，下载一份几兆的文件不够。 */
+  patience?: number
 }
 export async function probe(link: string, options: Options = {}): Promise<{ url: string; text: string; bytes: number | null }> {
   const { pdf = false } = options
@@ -103,7 +105,7 @@ export async function bytesAt(link: string, options: Omit<Options, 'pdf'> & { re
 
 async function reach(link: string, options: Options & { readonly most?: number }): Promise<{ readonly url: URL; readonly data: Buffer; readonly size: number | undefined; readonly type: string | undefined }> {
   const { pdf = false, most = LIMIT, read = load, resolve = async (host) => (await lookup(host, { all: true })).map(({ address }) => address) } = options
-  const timeout = AbortSignal.timeout(9000)
+  const timeout = AbortSignal.timeout(options.patience ?? 9000)
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout
   let url = new URL(link)
   for (let redirects = 0; redirects <= 4; redirects++) {

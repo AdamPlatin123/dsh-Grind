@@ -71,10 +71,17 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
   })
   const hostSession = (): string | undefined =>
     (ctx.get('uiSession') as HostUiSessionService | undefined)?.adapter?.current.getSnapshot().key || undefined
+  /** 主页新建课时选的也是这个：先找主区当前对话所在工作区，否则用第一个。 */
+  const workspaceNow = () => {
+    const items = workspaceList(ctx)?.getSnapshot().items ?? []
+    const current = hostSession()
+    return items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
+  }
   return {
     window,
     close: () => { held?.release(); held = undefined; own = { key: undefined } },
     currentSession: () => own.key,
+    workspaceId: () => workspaceNow()?.workspaceId,
     showPanel,
     isBlank: (sessionId) => sessionList(ctx)?.getSnapshot().byId[sessionId]?.blank === true,
     canOpen: openableSessions(ctx).has,
@@ -90,9 +97,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       look()
     }),
     newSession: async () => {
-      const items = workspaceList(ctx)?.getSnapshot().items ?? []
-      const current = hostSession()
-      const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
+      const workspace = workspaceNow()
       if (!workspace) throw new NoWorkspaceError('open a workspace first')
       // 课有自己的对话，左栏里不出现。这一版宿主给不了，才退回到新建一个普通对话。选的模型用不了时不退，那样会悄悄换成 DSH 的
       const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study', ROOM_MS).catch((error: unknown) => {
@@ -108,9 +113,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       return service.create({ workspaceId, agentPreset: 'standard' }).catch(() => service.create!({ workspaceId }))
     },
     openPlainSession: async () => {
-      const items = workspaceList(ctx)?.getSnapshot().items ?? []
-      const current = hostSession()
-      const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
+      const workspace = workspaceNow()
       if (!workspace) return undefined
       const service = sessions()
       if (!service?.create) return undefined

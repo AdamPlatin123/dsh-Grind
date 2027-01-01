@@ -7,6 +7,7 @@ import { waysOf } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
 import { AnswerRow, Choice } from '../ui/answer.js'
 import { Icon } from '../ui/icons.js'
+import { useTitle } from '../study/title.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { useChoiceKeys, Waiting } from './parts.js'
 import { placed } from '../../model/course/gauge.js'
@@ -114,12 +115,13 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
   const copy = useCourseText()
   const state = useCourse()
   const { topic, kind } = view.course
+  const title = useTitle(view.course)
   const batch = batchOf(view)
   const reading = kind === 'paper'
   if (view.phase === 'textbooks' && view.course.textbooks) return <FindBooks key={view.course.sessionId} course={view.course} selection={view.course.textbooks} />
   if (!batch || view.phase === 'planning') {
     const planning = view.phase === 'planning'
-    return <Waiting key={view.phase} topic={topic} say={planning ? copy.planning : view.course.exam ? copy.sorting : reading ? copy.opened : copy.writing} {...(planning ? copy.planningHint[kind] : view.course.exam ? copy.sortingHint : reading ? copy.openedHint : copy.writingHint)} onChat={onChat}>
+    return <Waiting key={view.phase} topic={topic} title={title} say={planning ? copy.planning : view.course.exam ? copy.sorting : reading ? copy.opened : copy.writing} {...(planning ? copy.planningHint[kind] : view.course.exam ? copy.sortingHint : reading ? copy.openedHint : copy.writingHint)} onChat={onChat}>
       <Told view={view} />
     </Waiting>
   }
@@ -130,7 +132,7 @@ export function Setup({ view, onChat }: { readonly view: CourseView; readonly on
       <div className="dt2-grill-main">
         <div className="dt2-grill-say">
           <TutorFace size={34} />
-          <div><p>{batch.own ? copy.tutorAsks : copy.setupTitle[kind]}</p><p className="dt2-muted">{batch.own ? <Line text={copy.setupTopic(topic)} /> : copy.setupAhead[kind]}</p></div>
+          <div><p>{batch.own ? copy.tutorAsks : copy.setupTitle[kind]}</p><p className="dt2-muted">{batch.own ? <Line text={copy.setupTopic(title)} /> : copy.setupAhead[kind]}</p></div>
         </div>
         <Question key={`${batch.id}:${at}:${givenFor(state, batch).length}`} batch={batch} at={at} />
       </div>

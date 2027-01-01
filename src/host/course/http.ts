@@ -62,7 +62,7 @@ export interface CourseHttpDeps {
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Lesson = Session.extend({ lessonId: LessonId })
 const Again = Lesson.extend({ want: z.string().trim().min(1).max(WANT_MAX).optional() })
-const Start = Session.extend({ textbooks: z.boolean().optional(), kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
+const Start = Session.extend({ textbooks: z.boolean().optional(), kind: CourseKindSchema, topic: z.string().trim().min(1).max(300), brief: z.string().trim().min(1).max(300).optional(), locale: LocaleSchema, source: SourceSchema.optional(), books: PicksSchema.optional(), exams: ExamsSchema.optional() })
 const Basics = Session.extend({ answers: BasicsSchema, way: WaySchema.optional(), learn: WaySchema.optional() })
 /** null 是交给导师定，没写就是不动它。 */
 const Way = Session.extend({ way: WaySchema.nullable().optional(), learn: WaySchema.nullable().optional() })

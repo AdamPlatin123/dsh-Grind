@@ -23,6 +23,8 @@ import { getLocale } from '../text.js'
 export interface StudyHost {
   /** 「学习」里开着的那段对话，不是宿主主区里的那个。 */
   currentSession(): string | undefined
+  /** 主区当前对话所在的工作区；没有当前对话就用第一个。 */
+  workspaceId?(): string | undefined
   /** 还没说过话的空白对话。 */
   isBlank(sessionId: string): boolean
   /** 还在列表里，没归档也没删。 */
@@ -41,9 +43,9 @@ export class NoWorkspaceError extends Error {}
 /** 别人发来的文件放不进来：不是课；新版存的；坏了。 */
 export type TakeTrouble = 'not-course' | 'newer' | 'broken'
 
-/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来。 */
+/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来；`brief` 是 `/grind` 带来的原话与要求，没有就不摆那一栏。 */
 /** `chosen`：学法是他自己挑的，不是先替他选的。 */
-export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly source?: Source | undefined }
+export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly brief?: string | undefined; readonly source?: Source | undefined }
 export interface StudyState {
   /** `sample` 是试听课，看完回到来的地方；`recall` 是今日回顾。 */
   readonly place: 'home' | 'study' | 'sample' | 'recall'
@@ -113,6 +115,12 @@ export function homeShown(): () => void {
 export function bindStudyHost(next: StudyHost): () => void {
   host = next
   return () => { if (host === next) host = undefined }
+}
+/** 等宿主读完工作区列表再选；只读，不新建对话，也不改动学习自己的会话。 */
+export async function currentWorkspaceId(): Promise<string | undefined> {
+  if (!host?.workspaceId) return undefined
+  await host.ready()
+  return host?.workspaceId?.()
 }
 
 /** 打开一个新的普通 DSH 对话（给 GPT-SoVITS 安装/排错用）。 */
@@ -275,24 +283,23 @@ export async function continueAs(sessionId: string, mode: StudyMode): Promise<vo
 /* ------------------------------------------------------------- 开始新的主题 */
 
 export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...state.draft, ...change }, startError: null })
+export const openHome = (): void => { goHome(); host?.showPanel() } // 从别处过来，把「学习」打开，停在主页上
 
 /** 从别的对话或文件过来：材料和题目填好，停在主页上，怎么学还是学习者自己定。 */
 export function learnFrom(source: Source, topic: string): void {
-  editDraft({ source, topic: topic.slice(0, 300) })
-  goHome()
-  host?.showPanel()
+  editDraft({ source, topic: topic.slice(0, 300), brief: undefined })
+  openHome()
 }
 
 /** 正在 DSH 里看的 PDF、Word、PPT：收进来，停在主页上勾章节。 */
 export function learnBook(path: string, name: string): void {
   void addPath(path, name)
-  goHome()
-  host?.showPanel()
+  openHome()
 }
 
 /** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
 export function startIdea(topic: string): Promise<void> {
-  editDraft({ topic, source: undefined })
+  editDraft({ topic, source: undefined, brief: undefined })
   return startTopic()
 }
 
@@ -330,6 +337,7 @@ export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
   const topic = draft.topic.trim() || (brought ? titleOf(brought).slice(0, 300) : '')
+  const brief = draft.brief?.trim() ?? ''
   // 还在读的、还没勾章节的，先等一等
   if (!host || starting || !topic || (draft.kind === 'paper' && !brought?.articles.length) || (!brought && trayState(traysNow()) !== 'none')) return
   patch({ starting: true, startError: null })
@@ -337,7 +345,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
+    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(brief ? { brief } : {}), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
     spare = undefined
     clearTray()
     await topicStarted(sessionId)

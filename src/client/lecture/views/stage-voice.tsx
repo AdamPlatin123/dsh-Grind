@@ -29,7 +29,7 @@ export interface StageVoice {
   /** 重新打开声音时再试一次，说不定刚才只是暂时用不了。 */
   readonly renew: () => void
   /** 不在讲课的时候念一句：导师听完说的话，和它当时是怎么讲的。 */
-  readonly speak: (text: string, rate: number, onEnd: () => void) => () => void
+  readonly speak: (text: string, rate: number, onEnd: () => void, ahead?: string) => () => void
 }
 
 export function useStageVoice({ player, want, choice, sound, shared, failed }: {
@@ -123,10 +123,19 @@ export function useStageVoice({ player, want, choice, sound, shared, failed }: {
   return {
     apply,
     renew,
-    speak: (text, rate, onEnd) => {
+    speak: (text, rate, onEnd, ahead) => {
       let stop = (): void => undefined
       let over = false
-      const say = (by: Voice): void => { stop = by.speak(text, { rate, onStart: () => undefined, onProgress: () => undefined, onEnd, onFail: () => { if (!over) say(silentVoice) } }) }
+      const say = (by: Voice): void => {
+        stop = by.speak(text, {
+          rate,
+          // 回听真的开口后才备下一句，中途退出最多多备一句。
+          onStart: () => { if (!over && ahead) by.prepare?.([ahead]) },
+          onProgress: () => undefined,
+          onEnd,
+          onFail: () => { if (!over) say(silentVoice) },
+        })
+      }
       void apply(sound).then(() => { if (!over) say(sound ? bound.current?.voice ?? silentVoice : silentVoice) })
       return () => { over = true; stop() }
     },

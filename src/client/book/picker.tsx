@@ -11,6 +11,8 @@ import { countParts, showcase } from '../../model/book/article.js'
 import { ACCEPT, PHOTOS } from '../../model/book/formats.js'
 import { onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
+import { request } from '../request.js'
+import { currentWorkspaceId } from '../study/state.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { Clip } from './clip.js'
@@ -22,7 +24,7 @@ import { WebPut, WebRetry } from './web.js'
 import { useWebText } from './web-text.js'
 import { ObsidianPut } from './obsidian.js'
 import { useObsidianText } from './obsidian-text.js'
-import { addFiles, addFolder, addRange, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, dropRange, examsIn, forget, leftOut, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, nextSpan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeBeside, takeKept, tick, tickAll, unpicked, useTray } from './tray.js'
+import { addFiles, addFolder, addPath, addRange, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, dropRange, examsIn, forget, leftOut, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, nextSpan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeBeside, takeKept, tick, tickAll, unpicked, useTray } from './tray.js'
 import type { Paper, PendingFolder } from './tray.js'
 
 /** 目录不长就全摊开，长的先只看每一章。 */
@@ -181,6 +183,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
         )}
         {(trouble === 'web-closed' || trouble === 'web-thin') && paper.link && <WebRetry id={key} link={paper.link} tried={!!paper.triedPaid} />}
         {book?.source && <p data-dt2-source={book.source.by}>{web.pages(book.source.from)}{book.source.by === 'deepseek' && ` · ${web.paid}`} · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
+        {paper.link && !book?.source && (book || trouble === 'web-pdf') && <p><a href={paper.link} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
         {book && !unread && !textbook && book.kind !== 'web' && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-of={rolesOf(book).length} data-at={rolesOf(book).indexOf(role)}>
             {rolesOf(book).map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}
@@ -252,9 +255,59 @@ function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly
 
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
+interface WorkspaceFile { readonly path: string; readonly name: string; readonly relative: string; readonly size: number }
+interface WorkspaceReply { readonly root: string; readonly files: readonly WorkspaceFile[]; readonly truncated?: boolean; readonly limit?: number }
+type WorkspaceState =
+  | { readonly phase: 'loading' }
+  | { readonly phase: 'failed' }
+  | { readonly phase: 'ready'; readonly files: readonly WorkspaceFile[]; readonly truncated: boolean; readonly limit: number }
+
+/** DSH 工作区里能直接收进来的文件。只列名字，点了才走和「学这份」同一条 /import。 */
+export function WorkspacePicker({ onClose }: { readonly onClose: () => void }): ReactNode {
+  const zh = useLocale() === 'zh'
+  const [state, setState] = useState<WorkspaceState>({ phase: 'loading' })
+  const [again, setAgain] = useState(0)
+  useEffect(() => {
+    let live = true
+    setState({ phase: 'loading' })
+    void (async () => {
+      try {
+        const workspaceId = await currentWorkspaceId()
+        if (!live) return
+        if (!workspaceId) { setState({ phase: 'failed' }); return }
+        const found = await request<WorkspaceReply>(`/workspace-files?workspaceId=${encodeURIComponent(workspaceId)}`, { patience: 20_000 }, 'book')
+        if (live) setState({ phase: 'ready', files: found.files, truncated: found.truncated === true, limit: found.limit ?? 500 })
+      } catch {
+        if (live) setState({ phase: 'failed' })
+      }
+    })()
+    return () => { live = false }
+  }, [again])
+  return (
+    <div className="dt2-workspace" role="dialog" aria-label={zh ? 'DSH 工作区里的文件' : 'Files in the DSH workspace'} data-dt2-workspace={state.phase}>
+      <header><b>{zh ? 'DSH 工作区里的文件' : 'Files in the DSH workspace'}</b><button type="button" className="dt2-btn-link" data-dt2-action="close-workspace" onClick={onClose}>{zh ? '收起' : 'Close'}</button></header>
+      {state.phase === 'loading' && <p role="status">{zh ? '正在看工作区里有哪些文件…' : 'Looking through the workspace…'}</p>}
+      {state.phase === 'failed' && <p role="alert">{zh ? '读不到工作区。' : 'Could not read the workspace.'} <button type="button" className="dt2-btn-link" data-dt2-action="retry-workspace" onClick={() => setAgain((n) => n + 1)}>{zh ? '再试一次' : 'Try again'}</button></p>}
+      {state.phase === 'ready' && (
+        <>
+          {state.truncated && <p role="status" data-dt2-workspace-truncated="">{zh ? `只列了前 ${state.limit} 份` : `Only the first ${state.limit} files are listed.`}</p>}
+          {state.files.length === 0 ? <p>{zh ? '工作区里没有能直接导入的文件（PDF、Word、PPT、Markdown、文本）。' : 'No importable files in the workspace (PDF, Word, PowerPoint, Markdown or text).'}</p> : (
+            <>
+              <p>{zh ? '点一份就收进来当教材，原文不改。' : 'Pick one to add it as a textbook. The file itself is not changed.'}</p>
+              <ul>{state.files.map((file) => (
+                <li key={file.path}><button type="button" title={file.relative} data-dt2-workspace-file={file.relative} onClick={() => { void addPath(file.path, file.name); onClose() }}>{file.relative}</button></li>
+              ))}</ul>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
 export function PaperPicker({ want = false, textbook = false, topic = '', web = false, beside }: { /** 「照网上的课学」旁边再放一个来处。 */ readonly beside?: ReactNode;  readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
   const copy = useBookText()
+  const locale = useLocale()
   const { papers, kept, folder, pending } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
   const whole = useRef<HTMLInputElement | null>(null)
@@ -269,6 +322,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
   const waiting = papers.find((paper) => needsScan(paper) && (!paper.now || paper.now.trouble !== undefined))?.key
   const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
   const left = slotsLeft({ papers })
+  const [browsing, setBrowsing] = useState(false)
   // 只放了一份的，卡上已经写着还没选；放了好几份，要说是哪一份拦着
   const missing = lax || papers.length < 2 ? [] : unpicked({ papers })
   return (
@@ -283,8 +337,10 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
         <button type="button" className={papers.length > 0 ? 'dt2-btn dt2-btn-quiet' : want ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-tint'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
         <input ref={whole} type="file" hidden multiple {...{ webkitdirectory: '' }} data-dt2-folder="" onChange={(event) => { const found = chosenFolder([...event.target.files ?? []]); event.target.value = ''; if (found.length > 0) addFolder(found) }} />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-folder" onClick={() => whole.current?.click()}><Icon name="folder" size={18} />{copy.putFolder}</button>
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-workspace" aria-expanded={browsing} onClick={() => setBrowsing((open) => !open)}><Icon name="folder" size={18} />{locale === 'zh' ? '从工作区选' : 'Pick from workspace'}</button>
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
+      {browsing && <WorkspacePicker onClose={() => setBrowsing(false)} />}
       {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}{folder.beside && <> {copy.beside(folder.beside.length)}{left > 0 && <>{' '}<button type="button" className="dt2-btn-link" data-dt2-action="take-beside" onClick={() => takeBeside(copy.photos)}>{copy.takeBeside(folder.beside.length)}</button></>}</>}</p>}
       {!web && <WebPut topic={topic} beside={beside} />}
       {/* 选教材那一页自己有入口，这里不再放一个 */}

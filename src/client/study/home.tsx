@@ -3,6 +3,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
+import { MaterialFinder } from '../book/materials.js'
 import { useBookText } from '../book/text.js'
 import { articlesIn, booksIn, examsIn, readAs, trayState, useTray } from '../book/tray.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
@@ -108,7 +109,9 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting} title={lacks}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
         {told && lacks && <p className="dt2-composer-lacks" role="status">{lacks}</p>}
-        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
+        {/* 只有从 `/grind` 过来才有，平时主页不多这一栏 */}
+        {draft.brief !== undefined && <textarea className="dt2-composer-brief" name="brief" rows={2} aria-label={copy.requirements} value={draft.brief} placeholder={copy.requirementsPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ brief: event.target.value })} />}
+        <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={<><MaterialFinder shown={draft.kind === 'review'} topic={draft.topic} onTake={(words) => { if (draft.topic.trim() === '') editDraft({ topic: words }) }} />{papers === 'none' && <TakeCourse />}</>} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">

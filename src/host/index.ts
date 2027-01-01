@@ -21,8 +21,7 @@ import { ACTIVITY_DOMAIN, openActivity } from './activity.js'
 import { mountBoardSignal } from './board-signal.js'
 import { bookSide } from './book/mount.js'
 import { attachAnswerCapture } from './capture.js'
-import { courseRoute, courseTools, mountCoursePrompt, registerCourseHttp } from './course/mount.js'
-import type { CourseSide } from './course/mount.js'
+import { courseRoute, courseTools, mountCoursePrompt, registerCourseHttp, type CourseSide } from './course/mount.js'
 import { COURSE_DOMAIN, openCourseStore } from './course/store.js'
 import { registerStudyHttp } from './http-study.js'
 import { API_PREFIX, registerHttp, type WebServerLike } from './http.js'
@@ -44,6 +43,7 @@ import { isTutorRunning, promptSession, registerTutorPrompt, type SystemPromptLi
 import { watchStalls, watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
 import { hostUpdates } from './update.js'
+import { registerGrindCommand } from './grind-command.js'
 
 export const name = 'diagnostic-tutor'
 export const inject = ['tools', 'storageDomain']
@@ -99,7 +99,7 @@ export async function apply(ctx: Context): Promise<void> {
     onAnswer: (count) => activity?.add('answers', count), title: (id) => study.topic(id)?.title, settled: (...at) => recall?.settled(...at) ?? false,
   }
 
-  for (const watch of [() => watchTurns(ctx, study, desk), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch)
+  for (const watch of [() => watchTurns(ctx, study, desk), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch); if (side) registerGrindCommand(ctx)
   const moving = new MoveIn(ctx, study, running)
   moving.start()
   withService(ctx, 'webServer', (target, value) => {
