@@ -34,12 +34,12 @@ export function ScanAsk({ paper, book, lead }: { readonly paper: Paper; readonly
   const readers = !ways?.draws ? [] : ways.chosen?.sees ? [ways.chosen] : ways.others
   const stuck = now?.trouble !== undefined
   const input = (label: string, value: number, onSet: (value: number) => void): ReactNode => (
-    <input type="number" className="dt2-input" aria-label={label} min={1} max={book.pages} key={value} defaultValue={value} onBlur={(event) => onSet(Math.min(book.pages, Math.max(1, Math.round(Number(event.target.value)) || 1)))} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
+    <input type="number" className="dt2-input" aria-label={label} min={1} max={book.pages} key={value} defaultValue={value} onBlur={(event) => { const typed = Math.min(book.pages, Math.max(1, Math.round(Number(event.target.value)) || 1)); event.target.value = String(value); onSet(typed) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
   )
   return (
     <div className="dt2-scan" data-dt2-scan-ask={todo.length} data-whole={whole ? '' : undefined}>
       <p role={stuck ? 'alert' : undefined}>{stuck ? copy.trouble[now.trouble!] : whole ? copy.whole(todo.length, photos) : todo.length < book.scan!.all.length ? copy.rest(todo.length, photos) : copy.some(todo.length)}</p>
-      {todo.length > FEW && !photos && <p className="dt2-toc-pages"><span>{copy.which}</span>{input(fromLabel, from, (value) => setSpan([Math.min(value, to), Math.max(value, to)]))}<span>{until}</span>{input(toLabel, to, (value) => setSpan([Math.min(from, value), Math.max(from, value)]))}</p>}
+      {todo.length > FEW && !photos && <p className="dt2-toc-pages"><span>{copy.which}</span>{input(fromLabel, from, (value) => setSpan([value, Math.max(value, to)]))}<span>{until}</span>{input(toLabel, to, (value) => setSpan([Math.min(from, value), value]))}</p>}
       {ways === null ? <small>{copy.checking}</small> : (
         <>
           {!ways.draws ? <p>{copy.old}</p> : readers.length === 0 ? <p>{copy.none(ways.chosen?.name)}</p> : !ways.chosen?.sees && ways.chosen && <p>{copy.blind(ways.chosen.name)}</p>}

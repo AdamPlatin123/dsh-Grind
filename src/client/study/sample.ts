@@ -7,8 +7,8 @@ import type { LectureView, Segment, Step } from '../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../lecture/api.js'
 
 export const SAMPLE_SESSION = 'sample'
-/** 讲到这一步时，底栏的「举手提问」亮一下。 */
-export const HAND_STEP = `${SAMPLE_SESSION}-1:6`
+/** 讲到这两步时，底栏上说到的那个按钮亮一下。一步只说一个，眼睛知道往哪看。 */
+export const HINT_STEPS = { circle: `${SAMPLE_SESSION}-1:6`, hand: `${SAMPLE_SESSION}-1:7` }
 
 interface Script {
   readonly topic: string
@@ -30,7 +30,8 @@ const zh: Script = {
     { say: '要是隔几天就考自己一次，这条线会掉得慢很多。', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: '隔几天考自己一次' } },
     { say: '所以光听还不够，听完还得考一考。', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: '听讲', row: 0, col: 0 }, { id: 'quiz', label: '考一考', row: 0, col: 1 }, { id: 'fix', label: '补上', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: '考一考，才知道哪些是真会，哪些只是眼熟。不会的，再补上。', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: '不会的' } },
-    { say: '哪里不明白，就点下面的「圈一下」，把它圈出来。也可以点「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**圈一下**，圈住哪里就问哪里\n- 想打字问：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
+    { say: '哪里不明白，就点下面的「圈一下」，把它圈出来，我就讲那里。', do: { type: 'write', id: 'how', text: '## 上课的时候\n- 没听懂：点**圈一下**，圈住哪里就问哪里' } },
+    { say: '想打字问，就点「举手提问」，我会停下来回答你。', do: { type: 'write', id: 'hand', text: '- 想打字问：点**举手提问**\n- 想慢一点：点它右边的小按钮，选**一步一停**' } },
     { say: '轮到你了。想记得更久，听完一课以后，先做哪件事最管用？', do: { type: 'ask', question: '想记得更久，听完一课以后，先做哪件事最管用？', options: ['马上再听一遍', '合上书，考考自己', '接着学下一课'], answer: '合上书，考考自己' } },
   ],
   react: {
@@ -39,10 +40,10 @@ const zh: Script = {
     skipped: '跳过也没关系。答案是，考考自己。',
   },
   closing: {
-    title: '一堂课就是这样走的',
+    title: '正式上课是这样走的',
     steps: [
-      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **听**：导师边画边讲\n2. **考**：一次一题，不会就说不会\n3. **补**：不会的，再排成学习路线' } },
-      { say: '自己想起来一遍，比再看一遍记得牢。', do: { type: 'mark', target: 'sum', snippet: '一次一题', style: 'highlight' } },
+      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **开课前**：答几道选择题，导师照着给你排课\n2. **上课**：边画边讲，中间停下来问你\n3. **课后**：做几道小测，过几天再拿出来问你' } },
+      { say: '自己想起来一遍，比再看一遍记得牢。', do: { type: 'mark', target: 'sum', snippet: '过几天再拿出来问你', style: 'highlight' } },
       { say: '好，试听就到这里。换你说一个想弄懂的东西吧。' },
     ],
   },
@@ -67,7 +68,8 @@ const en: Script = {
     { say: 'If you quiz yourself every few days, it drops much more slowly.', do: { type: 'curve', target: 'memory', fn: '55 + 45 * e^(-0.5 * x)', label: 'With a quiz every few days' } },
     { say: 'So listening is not enough. You also need a quick quiz.', do: { type: 'diagram', id: 'loop', nodes: [{ id: 'listen', label: 'Listen', row: 0, col: 0 }, { id: 'quiz', label: 'Quiz', row: 0, col: 1 }, { id: 'fix', label: 'Fix', row: 0, col: 2 }], edges: [{ from: 'listen', to: 'quiz' }, { from: 'quiz', to: 'fix' }] } },
     { say: 'A quiz separates what you know from what only looks familiar. Then you fix the gaps.', do: { type: 'send', target: 'loop', from: 'quiz', to: 'fix', label: 'gaps' } },
-    { say: 'If something is unclear, press Circle it below and draw around it. Or press Raise hand, and I will stop and answer.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Circle it** and circle the part you mean\n- Rather type? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
+    { say: 'If something is unclear, press Circle it below and draw around it. I will explain that part.', do: { type: 'write', id: 'how', text: '## During a lesson\n- Lost? Press **Circle it** and circle the part you mean' } },
+    { say: 'Rather type? Press Raise hand, and I will stop and answer.', do: { type: 'write', id: 'hand', text: '- Rather type? Press **Raise hand**\n- Too fast? Open the small button next to it and pick **Step by step**' } },
     { say: 'Your turn. To remember for longer, what helps most right after a lesson?', do: { type: 'ask', question: 'To remember for longer, what helps most right after a lesson?', options: ['Listen to it again', 'Close the book and quiz yourself', 'Move on to the next lesson'], answer: 'Close the book and quiz yourself' } },
   ],
   react: {
@@ -76,10 +78,10 @@ const en: Script = {
     skipped: 'No problem. The answer is to quiz yourself.',
   },
   closing: {
-    title: 'That is how a lesson goes',
+    title: 'How a real lesson goes',
     steps: [
-      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **Listen**: the tutor draws and explains\n2. **Quiz**: one question at a time\n3. **Fix**: turn the gaps into a route' } },
-      { say: 'Recalling it yourself sticks better than reading it again.', do: { type: 'mark', target: 'sum', snippet: 'one question at a time', style: 'highlight' } },
+      { say: '', do: { type: 'write', id: 'sum', style: 'key', text: '1. **Before**: answer a few questions, and the tutor plans the course around them\n2. **In class**: the tutor draws, explains, and stops to ask you\n3. **After**: take a short quiz, then see it again days later' } },
+      { say: 'Recalling it yourself sticks better than reading it again.', do: { type: 'mark', target: 'sum', snippet: 'see it again days later', style: 'highlight' } },
       { say: 'That is the end of the sample. Now name something you want to understand.' },
     ],
   },

@@ -2,6 +2,7 @@
  * 图上算出来的数，讲到了才露：没人说过、也不是题目给的，先写成「?」。
  *
  * 这样导师一上来就能把图摆好，又不会把后面要算的答案先摆出来。说没说过由程序比对：念的话、板书、推导、表格里出现了这个数就算。
+ * 图下面只有正在求的那一个挂着「?」，这一段讲完还没说到就收起来；别的没说到的干脆不列，免得到下课还剩一排问号。
  */
 import { type Step } from '../types.js';
 import type { Beat } from '../order.js';
@@ -17,6 +18,13 @@ export declare function unsaidReads(reads: readonly Read[], scene: Chalk, before
 export declare function drawnWords(scene: Chalk): string[];
 /** 这几步里没人说到、图上又看得见的数叫什么名字。给导师看。 */
 export declare function standing(scene: Chalk, zh: boolean, said: string): string[];
+/** 摆图的那一段已经讲过去了。 */
+export declare const partOver: (beats: readonly Beat[], beat: number, active: number) => boolean;
+/**
+ * 一步步来的图该走到第几步：下一步要露的得数已经全说过了，图就跟过去，不等导师专门来翻。
+ * `from`：导师上次动这张图是哪一步，只数从那以后说的。20 以内的整数到处都是，只撞上这种的不算。
+ */
+export declare function toldStep(beats: readonly Beat[], from: number, active: number, scene: Chalk, zh: boolean): number | undefined;
 /** 放到 `active` 这一步时，这张图上还有哪几个读数不该露。点名看某个数、先猜过的、整节讲完了，都不盖。 */
 export declare function coveredReads(beats: readonly Beat[], beat: number, active: number, scene: Chalk, zh: boolean): string[];
 //# sourceMappingURL=kit-said.d.ts.map

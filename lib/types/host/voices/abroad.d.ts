@@ -1,4 +1,3 @@
-/** 国外各家怎么发。照各家官方文档写，2026 年 12 月核对。资料表在 `model/voices/kinds-abroad.ts`。 */
 import type { Speaker } from './index.js';
 import type { Ask, Call } from './run.js';
 /** 发一段 JSON。 */

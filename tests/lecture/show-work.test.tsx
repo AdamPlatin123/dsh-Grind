@@ -17,6 +17,20 @@ let host: HTMLElement
 beforeEach(() => { setLocale('zh'); host = document.body.appendChild(document.createElement('div')); root = createRoot(host) })
 afterEach(() => { act(() => root.unmount()); host.remove() })
 
+describe('答完一题，下面说在等什么', () => {
+  const asks = { ...part, wonder: [], steps: [{ say: '想一想。', do: { type: 'ask', question: '什么是逆元？' } }] } as unknown as Segment
+  const said = (reply: string | null, waitingAnswer = false): string | null => {
+    const player = new LecturePlayer()
+    player.load([asks]); player.play(); player.skip(); player.load([{ ...asks, reply }])
+    act(() => root.render(<Controls player={player} view={player.getView()} tutorRunning waitingAnswer={waitingAnswer} listen="mute" locale="zh" question="typing" onPlay={() => undefined} onListen={() => undefined} onMore={() => undefined} onAsk={async () => undefined} />))
+    return host.querySelector('.dt2-wb-caption')!.textContent
+  }
+  it('写了的说在看他写的；跳过的只说在准备下一段；前面还有没回的，说在回答', () => {
+    expect(said('乘起来余 1 的数', true)).toBe('导师正在看你写的…')
+    expect(said(null)).toBe('正在准备下一段…')
+    expect(said(null, true)).toBe('导师正在回答你…')
+  })
+})
 describe('写给导师看', () => {
   it('题目还在，不冒出「哪里没听懂」和现成的问话；举手提问照旧', async () => {
     const player = new LecturePlayer()

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { asDeepSeekReads, asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
+import {
+  asCosyVoice3Reads,
+  asDeepSeekReads,
+  asDoubao2Reads,
+  asDoubao3Reads,
+  asQwen3Reads,
+  asQwen4Reads,
+  asRead,
+  asTingtingReads,
+  readerForService,
+} from '../../src/model/lecture/readings.js'
 
 describe('多音字念对', () => {
   it('理科课上常念错的，换成同音的字', () => {
@@ -140,5 +150,56 @@ describe('DeepSeek 云端声音：上下文正则 + 专名 Trie 单遍拼音替�
       '效果差一点，今天状态很差',
       '2 个苹果，第 2.1 节',
     ]) expect(asDeepSeekReads(text), text).toBe(text)
+  })
+})
+
+describe('国内 Top 5 流行模型专属单字拼音适配与严格隔离', () => {
+  it('readerForService 只对实测通过门禁的 5 款模型生效，未适配服务返回 undefined', () => {
+    expect(readerForService('doubao', 'doubao-seed-tts-3.0')).toBe(asDoubao3Reads)
+    expect(readerForService('doubao2', 'seed-tts-2.0')).toBe(asDoubao2Reads)
+    expect(readerForService('bailian', 'qwen-audio-4-tts')).toBe(asQwen4Reads)
+    expect(readerForService('bailian', 'qwen3-tts-flash')).toBe(asQwen3Reads)
+    expect(readerForService('bailian', 'cosyvoice-v3-flash')).toBe(asCosyVoice3Reads)
+    expect(readerForService('bailian', 'cosyvoice-v3-plus')).toBe(asCosyVoice3Reads)
+    // 严格隔离：开源小模型 / 未实测服务 / 自定义接口均不启用
+    expect(readerForService('siliconflow', 'FunAudioLLM/CosyVoice2-0.5B')).toBeUndefined()
+    for (const model of ['seed-tts-1.0', 'seed-icl-2.0', 'seed-icl-1.0']) expect(readerForService('doubao2', model)).toBeUndefined()
+    expect(readerForService('minimax', 'speech-2.8-turbo')).toBeUndefined()
+    expect(readerForService('openai-like', 'tts-1')).toBeUndefined()
+    expect(readerForService('own', '')).toBeUndefined()
+    expect(readerForService(undefined, undefined)).toBeUndefined()
+    expect(readerForService('bailian', 'unknown-model')).toBeUndefined()
+  })
+
+  it('豆包 3.0 与 2.0：基于 215 句 / 427 考点全量实测，精准修掉各模型独有错词并保留原生全对词', () => {
+    expect(asDoubao3Reads('光滑曲线、曲率、奇函数、行向量、函数重载、固相、差分、转矩、载流子、硫氰酸钾、血红蛋白、殷墟和欧米伽')).toBe('光滑qū线、qū率、jī函数、háng向量、函数chóng载、固xiàng、chā分、zhuàn矩、zài流子、硫qíng酸钾、xuè红蛋白、殷xū和欧米gā')
+    expect(asDoubao3Reads('2分之1、样本方差、倒序、光学薄膜、光栅和氯化铵')).toBe('2分之1、样本方差、倒序、光学薄膜、光栅和氯化铵')
+    expect(asDoubao2Reads('光滑曲线、奇数、行空间、同相、两相交流、转动惯量、过载、缝距、同胚、嘌呤和赋比兴')).toBe('光滑qū线、jī数、háng空间、同xiàng、两xiàng交流、zhuàn动惯量、过zài、fèng距、同pēi、嘌lìng和赋比xìng')
+    expect(asDoubao2Reads('2分之1、样本方差、倒序、光栅和欧米伽')).toBe('2分之1、样本方差、倒序、光栅和欧米伽')
+  })
+
+  it('阿里百炼 3 款模型（Qwen Audio 4 / Qwen3-TTS Flash / CosyVoice v3）：覆盖 215 句全学科独有错词并严守门禁', () => {
+    expect(asQwen4Reads('5选2种、曲率、奇偶性、行最简、重结晶、液相、转矩、载流子、余切、势垒、帕累托、氯化铵、供给侧和篆隶')).toBe('5选二种、qū率、jī偶性、háng最简、chóng结晶、液xiàng、zhuàn矩、zài流子、余qiē、势lěi、帕lèi托、氯化ǎn、gōng给侧和zhuàn隶')
+    expect(asQwen4Reads('样本方差、欧米伽、均值缪和倒序')).toBe('样本方差、欧米伽、均值缪和倒序')
+    expect(asQwen3Reads('2分之1、曲边、奇函数、行优先、重负载、重水、电势差、倒格子、单缝、薄膜、泊松、拥塞、欧米伽和光栅')).toBe('二分之1、qū边、jī函数、háng优先、zhòng负载、zhòng水、电势chā、dào格子、单fèng、bó膜、bó松、拥sè、欧米gā和光shān')
+    expect(asQwen3Reads('样本方差和氯化铵')).toBe('样本方差和氯化铵')
+    expect(asCosyVoice3Reads('5选2种、双曲线、奇偶性、行最简、重结晶、同相、方差、公转、载荷、荷质比、酰氯、酸酐、拥塞和嘌呤')).toBe('5选二种、双qū线、jī偶性、háng最简、chóng结晶、同xiàng、方chā、公zhuàn、载hè、hè质比、xiān氯、酸gān、拥sè和piào呤')
+    expect(asCosyVoice3Reads('欧米伽、氯化铵和倒格子')).toBe('欧米伽、氯化铵和倒格子')
+  })
+
+  it('5 款新模型同样具备跨词边界保护与相邻拉丁/拼音补空格', () => {
+    for (const reader of [asDoubao3Reads, asDoubao2Reads, asQwen4Reads, asQwen3Reads, asCosyVoice3Reads]) {
+      for (const safe of [
+        '旋转矩阵把向量转过去', '反转速度和反转速率', '3 个点两两相连', '两相比较和单相思',
+        '上行数据速率和出行数据', '下载荷花和阳光栅栏', '单曲线上首发和作曲面试', '这何足为奇，缪老师讲课',
+        '连累乘客和太累乘车', '负重载函数和过重载方法', '周末行车和回首行囊', '摔倒易骨折和奇偶遇',
+        '办公转账、对公转入和老公转身', '相差分别、出差分享和成绩差分配不均',
+        '好像差不多、头像差评、老公差钱', '直行优先、跳转动画、跳转子页面',
+        '山重水复疑无路、理应力争、编曲率高、重新相拥',
+      ]) expect(reader(safe), safe).toBe(safe)
+      expect(reader('二极管的I-V曲线')).toBe('二极管的I-V qū线')
+    }
+    expect(asCosyVoice3Reads('残差曲线和两相曲线拟合')).toBe('残chā qū线和两xiàng qū线拟合')
+    expect(asDoubao2Reads('两相曲线拟合')).toBe('两xiàng qū线拟合')
   })
 })

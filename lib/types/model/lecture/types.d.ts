@@ -410,6 +410,7 @@ export interface Step {
     accent?: Accent | undefined;
 }
 export declare function stepActions(step: Step): Action[];
+/** 板上一样东西的编号：`段 id:第几步`。`:v` 是同一步里并排摆的那张图，`/said` 是这一步导师说的话。 */
 export declare const boardKey: RegExp;
 export type Locale = 'zh' | 'en';
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
@@ -559,10 +560,14 @@ export interface Segment {
     repliedAfter?: number | undefined;
     createdAt: string;
 }
+/** playing 为 true 表示末步尚未放完，包括暂停。旧记录没有标记，仍算放完。 */
 export interface Cursor {
     segmentId: string;
     step: number;
+    playing?: boolean | undefined;
 }
+export declare const answersHand: (s: Segment) => boolean;
+export declare const heardEnd: (segment: Segment, cursor?: Cursor) => boolean;
 /** 换学习者来讲：他说的一段话，和说的时候指着板上的哪一处。`spoken`：是开口说的，字由语音识别写下，可能听错。 */
 export interface ToldLine {
     text: string;
@@ -607,6 +612,8 @@ export interface Lecture {
     background?: string | undefined;
     locale: Locale;
     cursor?: Cursor | undefined;
+    /** 回头听或听插话时，另外保留这遍正课听到的最远位置。 */
+    furthest?: Cursor | undefined;
     /** 学习者用几倍速在听。没有就是 1 倍。 */
     rate?: number | undefined;
     /** 已经为第几段之后叫过导师备课，避免重复叫。 */

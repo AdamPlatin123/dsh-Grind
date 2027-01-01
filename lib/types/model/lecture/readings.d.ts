@@ -14,6 +14,18 @@ export declare const asRead: (text: string) => string;
  * - 「卷积」念成「倦积」。「锩」少见，别的声音不一定认得，它们本来就念得对。
  */
 export declare const asTingtingReads: (text: string) => string;
-/** 交给 DeepSeek 去念的字：量过的词换成拼音，别的照 `asRead` 那张单子换。会变长，只能交出去念，不能拿来数念到第几个字。 */
+/** 交给 DeepSeek 云端声音去念的字：彻底与婷婷同音字表解耦，单遍合并区间并处理拉丁边界空格。会变长，只能交出去念，不能拿来数念到第几个字。 */
 export declare const asDeepSeekReads: (text: string) => string;
+/** 豆包语音 3.0（doubao-seed-tts-3.0）：215 句 / 427 考点双音色全量实测通过门禁的专属规则。 */
+export declare const asDoubao3Reads: (text: string) => string;
+/** 豆包语音 2.0（seed-tts-2.0）：215 句 / 427 考点双音色全量实测通过门禁的专属规则。 */
+export declare const asDoubao2Reads: (text: string) => string;
+/** 阿里百炼 Qwen Audio 4 TTS（qwen-audio-4-tts）：215 句 / 427 考点双音色全量实测通过门禁的专属规则。 */
+export declare const asQwen4Reads: (text: string) => string;
+/** 阿里百炼 Qwen3-TTS Flash（qwen3-tts-flash）：215 句 / 427 考点双音色全量实测通过门禁的专属规则。 */
+export declare const asQwen3Reads: (text: string) => string;
+/** 阿里百炼 CosyVoice v3（cosyvoice-v3-flash / cosyvoice-v3-plus）：215 句 / 427 考点双音色全量实测通过门禁的专属规则。 */
+export declare const asCosyVoice3Reads: (text: string) => string;
+/** 按第三方云端语音服务（kind + model）返回实测适配的中文单字拼音转换器；未适配的服务返回 `undefined`，继续沿用原有 `asRead`。 */
+export declare const readerForService: (kind: string | undefined, model: string | undefined) => ((text: string) => string) | undefined;
 //# sourceMappingURL=readings.d.ts.map

@@ -9,6 +9,7 @@
  */
 import { hasPicture, pictureOf, pictureWords } from './figure.js'
 import type { Pictured } from './figure.js'
+import { codeLines } from '../lecture/code-line.js'
 import { dollared } from '../lecture/loose.js'
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
 import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
@@ -51,7 +52,10 @@ function slipsOf({ id, steps }: Segment, crossed: ReadonlySet<string>): Slip[] {
   const all = steps.flatMap(({ do: action }): Slip[] => {
     if (action && 'id' in action && crossed.has(action.id)) return []
     if (action?.type === 'write') return [{ kind: action.style ?? 'plain', text: action.text, part: id }]
-    if (action?.type === 'derive') return [{ kind: 'derive', text: action.lines.map(({ tex, why }) => `$${tex}$${why ? `  ${why}` : ''}`).join('\n'), part: id }]
+    if (action?.type === 'derive') {
+      const program = codeLines(action.lines.map(({ tex }) => tex))
+      return [{ kind: 'derive', text: action.lines.map(({ tex, why }, i) => `${program[i] === undefined ? `$${tex}$` : `\`${program[i]}\``}${why ? `  ${why}` : ''}`).join('\n'), part: id }]
+    }
     if (action?.type === 'table' && (action.style ?? 'table') === 'table') return [{ kind: 'table', text: action.label ?? '', rows: action.rows, part: id }]
     if (action?.type === 'brace') return [{ kind: 'table', text: '', rows: [[action.title, ''], ...action.items.map(({ label, note }) => [label, note ?? ''])], part: id }]
     if (action?.type === 'versus') return [{ kind: 'table', text: '', rows: [[action.left.title, action.right.title], ...Array.from({ length: Math.max(action.left.points.length, action.right.points.length) }, (_, i) => [action.left.points[i] ?? '', action.right.points[i] ?? ''])], part: id }]

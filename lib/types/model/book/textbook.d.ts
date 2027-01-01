@@ -54,6 +54,8 @@ export declare const DraftBooks: z.ZodArray<z.ZodObject<{
     chosen: z.ZodArray<z.ZodNumber>;
     byPage: z.ZodOptional<z.ZodBoolean>;
     range: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
+    more: z.ZodOptional<z.ZodArray<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>>>;
+    out: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>>;
 export type DraftBook = z.infer<typeof DraftBooks>[number];
 export declare const Selection: z.ZodObject<{
@@ -62,6 +64,8 @@ export declare const Selection: z.ZodObject<{
         chosen: z.ZodArray<z.ZodNumber>;
         byPage: z.ZodOptional<z.ZodBoolean>;
         range: z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>;
+        more: z.ZodOptional<z.ZodArray<z.ZodTuple<[z.ZodNumber, z.ZodNumber], null>>>;
+        out: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>>;
     step: z.ZodEnum<{
         find: "find";

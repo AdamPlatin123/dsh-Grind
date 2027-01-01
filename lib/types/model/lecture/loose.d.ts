@@ -11,5 +11,5 @@ export declare const dollared: (source: string) => string;
 /** `around`：这句话周围写着什么。表格单独一格的「RE」，要看整张表才知道在讲电路。 */
 export declare function dollaredIn(source: string, around: string): string;
 /** 只包一整条的，单个的 `x^2` 留着。字幕和念的都要先做这一步，不然「(1+1/x)^x 等于 e」「v_t=v_0+at」会从中间拆开。 */
-export declare const wholeRuns: (text: string) => string;
+export declare const wholeRuns: (source: string) => string;
 //# sourceMappingURL=loose.d.ts.map

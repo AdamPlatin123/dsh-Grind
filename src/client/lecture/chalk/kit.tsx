@@ -42,7 +42,7 @@ function Shape({ item, clip }: { readonly item: Sheet; readonly clip: (frame: st
       {item.heads.map((one) => <path key={one} d={one} fill={color} />)}
     </g>
     case 'rect': return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={item.rx} fill={item.fill ? wash : 'var(--chalk-paper)'} stroke={color} strokeWidth={1.8} strokeDasharray={item.dash ? '6 5' : undefined} />
-    case 'oval': return <ellipse cx={item.x} cy={item.y} rx={item.rx} ry={item.ry} fill={item.fill ? wash : 'none'} stroke={color} strokeWidth={2} strokeDasharray={item.dash ? '6 5' : undefined} />
+    case 'oval': return <ellipse cx={item.x} cy={item.y} rx={item.rx} ry={item.ry} fill={item.fill ? color : 'none'} fillOpacity={item.fill ? 0.16 : undefined} stroke={color} strokeWidth={2} strokeDasharray={item.dash ? '6 5' : undefined} />
     case 'dot': return <circle cx={item.x} cy={item.y} r={item.r} fill={item.hollow ? 'var(--chalk-paper)' : color} stroke={item.hollow ? color : 'var(--chalk-paper)'} strokeWidth={2} />
     case 'cross': return <path d={'M' + (item.x - 6) + ' ' + (item.y - 6) + 'l12 12m0-12l-12 12'} stroke={color} strokeWidth={3} strokeLinecap="round" fill="none" />
     case 'thing': return THINGS.includes(item.what as Thing) ? <g transform={'translate(' + item.x + ' ' + item.y + ') scale(' + item.size / 76 + ')'}><ThingArt thing={item.what as Thing} x={0} y={-26} /></g>
@@ -74,7 +74,7 @@ function other(peer: Chalk | undefined, zh: boolean, mine: readonly Frame[]): Re
 
 const keyOf = ({ of, name }: Dial): string => (of ? of + '.' + name : name)
 
-export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: ChalkViewProps): ReactNode {
+export function View({ scene, peer, zh, narrow, hidden, cover, over, edit, pick }: ChalkViewProps): ReactNode {
   const { host, width } = useWidth(narrow)
   const root = useId().replace(/[^\w-]/g, '')
   const w = Math.max(280, Math.min(680, Math.round(width || (narrow ? 350 : 640))))
@@ -91,6 +91,9 @@ export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: Cha
   // 点名猜哪个读数，不是要点亮图上哪一件
   const focus = (scene.focus ?? []).filter((name) => !board.reads.some(({ id }) => id === name.replace('.', '/')))
 
+  // 没说到的里头，只有正在求的那个挂着「?」
+  const drawn = new Set(board.marks.flatMap((mark) => (!mark.off && 'text' in mark ? [mark.text] : [])))
+  const listed = board.reads.filter(({ id, first, text, value, unit, options }) => (hidden || !cover?.includes(id) || (first && !over)) && !drawn.has(`${text} = ${hidden ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}`))
   const turn = (values: ReadonlyMap<Dial, number>): void => {
     const vars = scene.vars?.map((knob) => ({ ...knob, value: [...values].find(([dial]) => !dial.of && dial.name === knob.name)?.[1] ?? knob.value }))
     const sets = new Map<string, Record<string, number>>()
@@ -159,7 +162,7 @@ export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: Cha
           onPointerUp={() => { held.current = undefined }} onPointerCancel={() => { held.current = undefined }} onKeyDown={(event) => nudge(event, mark, panel)} />
       })}
     </svg>
-    {board.reads.length > 0 && <div className="dt2-kit-reads">{board.reads.map(({ id, text, value, unit, options }) =>
+    {listed.length > 0 && <div className="dt2-kit-reads">{listed.map(({ id, text, value, unit, options }) =>
       <span key={id}><Term text={text} />{' = '}<b>{hidden || cover?.includes(id) ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}</b></span>)}</div>}
     {edit && own.length > 0 && <div className="dt2-kit-dials">
       {own.slice(0, 3).map(slider)}

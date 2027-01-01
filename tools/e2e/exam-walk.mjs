@@ -43,7 +43,7 @@ try {
   await page.eval(() => [...document.querySelectorAll('[data-dt2-role="exam"]')][0].click())
   await page.eval(() => document.querySelector('[data-dt2-paper]:last-child [data-dt2-action="tick-all"]').click())
   await sleep(300)
-  check('带了卷子，课本一章不勾也能开始', !(await page.eval(() => document.querySelector('[data-dt2-action="start-topic"]').disabled)) && (await $('[data-dt2-paper]:last-child')).includes('整本都带上'))
+  check('带了卷子，课本一章不勾也能开始', (await page.eval(() => document.querySelector('[data-dt2-form="new-topic"]').dataset.ready)) === 'true' && (await $('[data-dt2-paper]:last-child')).includes('整本都带上'))
   await size(560); await sleep(500); await shot('70-home-narrow'); check('窄屏：主页不横着溢出', (await overflow()).length === 0, JSON.stringify(await overflow())); await size(1360); await sleep(300)
   await page.eval(() => document.querySelector('[data-dt2-paper]:last-child').scrollIntoView({ block: 'end' }))
   await shot('70-home-book')

@@ -9,14 +9,17 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { circleEn, circleZh } from '../../src/client/lecture/circle-text.js'
-import { pickedTex, texOf } from '../../src/client/lecture/circle/maths.js'
+import { glyphsOf, pickedTex, sourceOf, texOf } from '../../src/client/lecture/circle/maths.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
+import { readLoose } from '../../src/client/lecture/circle/words.js'
 import { boundsOf, inBox, loopAround, loopsAround, matched, middle, regionOf, takenOf } from '../../src/client/lecture/circle/shape.js'
 import type { Box, Dot } from '../../src/client/lecture/circle/shape.js'
 import { ringsOf } from '../../src/client/lecture/views/pen.js'
 import { Stage } from '../../src/client/lecture/views/stage.js'
 import { setLocale } from '../../src/client/text.js'
 import { tex as renderTex } from '../../src/client/ui/tex.js'
+import { instantAnswer } from '../../src/model/lecture/instant.js'
+import { JotSchema } from '../../src/model/lecture/jots.js'
 import { stateSummary, stepAt } from '../../src/model/lecture/guide.js'
 import { CircledSchema } from '../../src/model/lecture/schema.js'
 import type { LectureApi, StateReply } from '../../src/client/lecture/api.js'
@@ -124,6 +127,15 @@ describe('认出圈住了什么', () => {
     expect(read(el, around({ x: 600, y: 300, w: 30, h: 30 }))).toBeNull()
   })
 
+  it('整段圈：四角漏掉的一两个字补上；分开的两截不连起来', () => {
+    // 一行话折成两行，每行 8 个字；圈的右上角切掉第一行最后一个字，左下角切掉第二行第一个字
+    const text = '折叠成核酶催化所以它仍是假说了'
+    const wrapped = `<div data-at="s1:0" data-box="0 0 400 60"><div class="dt2-wb-line" data-box="0 0 128 48"><span class="dt2-wb-line-body">${[...text].map((ch, i) => `<span data-u="${i}" class="dt2-wb-on" data-box="${(i % 8) * 16} ${Math.floor(i / 8) * 24} 16 20">${ch}</span>`).join('')}</span></div></div>`
+    const region = (has: (at: Dot) => boolean) => ({ kind: 'loop' as const, box: { x: -4, y: -4, w: 140, h: 52 }, has })
+    expect(readBoard(sheet(wrapped), region(({ x, y }) => (y < 22 ? x < 110 : x > 18)), circleZh.spots)?.words).toBe(`「${text}」`)
+    expect(readBoard(sheet(wrapped), region(({ x }) => x < 48), circleZh.spots)?.spots).toEqual(['u0-2', 'u8-10'])
+  })
+
   it('多绕了一圈，叠着的地方也算圈住了', () => {
     const once = around({ x: 80, y: 0, w: 64, h: 20 }, 2)
     expect(read(sheet(note), [...once, ...once])?.words).toBe('「数据后回」')
@@ -172,6 +184,31 @@ describe('认出圈住了什么', () => {
     expect(after!.w).toBeCloseTo(before!.w * 2, 0)
   })
 
+  it('身上没编号的字也圈得到：公布的答案、标题；按钮不算', () => {
+    Range.prototype.getBoundingClientRect = function (this: Range) {
+      const [x = 0, y = 0] = (this.startContainer.parentElement!.getAttribute('data-box') ?? '0 0').split(' ').map(Number)
+      return { left: x + this.startOffset * 16, top: y, width: (this.endOffset - this.startOffset) * 16, height: 20 } as DOMRect
+    }
+    const el = sheet('<h2 data-box="0 0 300 20">为什么叫支持</h2><div data-at="s1:1" data-box="0 40 400 80"><p data-box="0 40 400 20">答案是 RNA 世界</p><button data-box="0 80 200 20">先跳过</button></div>')
+    const caught = read(el, around({ x: 80, y: 40, w: 16, h: 20 }, 1))!
+    // 只圈到 N 也算整个 RNA
+    expect(caught).toMatchObject({ at: 's1:1', words: '「RNA」' })
+    expect(CircledSchema.safeParse(caught).success).toBe(true)
+    expect(boxesOf(el.querySelector('[data-at]')!, caught.spots)[0]).toMatchObject({ x: 64, w: 48 })
+    expect(read(el, [{ x: 20, y: 50 }])?.words).toBe('「答案是 RNA 世界」')
+    expect(read(el, around({ x: 0, y: 80, w: 48, h: 20 }, 1))).toBeNull()
+    // 标题不在哪样板书里：只有字
+    expect(read(el, around({ x: 48, y: 0, w: 48, h: 20 }, 1))).toBeNull()
+    expect(readLoose(el, regionOf(around({ x: 48, y: 0, w: 48, h: 20 }, 1)), circleZh.spots)?.words).toBe('「叫支持」')
+  })
+
+  it('导师说的话、并排的图，在那里圈和写笔记都存得上', () => {
+    for (const key of ['s1:0', 's1:0:v', 's1:0/said']) {
+      expect(CircledSchema.safeParse({ at: key, spots: ['u1-2'], words: 'a' }).success, key).toBe(true)
+      expect(JotSchema.safeParse({ kind: 'pen', id: 'a', at: key, color: 'ink', unit: 20, dots: [0, 0, 1, 1] }).error?.issues.filter(({ path }) => path[0] === 'at') ?? [], key).toEqual([])
+    }
+  })
+
   it('说给导师听的编号都过得了宿主那边的检查，中英文的名字一样齐', () => {
     for (const spots of [['u3-9'], ['m2:4-6'], ['sangle'], ['le1@0.20-0.60'], ['x0:1.000:3.500'], ['x0:-2.000:-1.250'], ['r0.100,0.200,0.300,0.400'], ['scpu>ram']]) {
       expect(CircledSchema.safeParse({ at: 's1:0', spots, words: '「70」' }).success, spots[0]).toBe(true)
@@ -199,6 +236,13 @@ describe('公式里的一截写回 TeX', () => {
       expect(math(texOf(body(el))).querySelector('mrow')!.textContent, tex).toBe(body(el).textContent)
     }
   })
+  it('推导里的一行程序算一整块，圈得到，报出来是原样', () => {
+    const holder = document.createElement('span')
+    holder.innerHTML = renderTex('MOV R1, \\#2', true)
+    expect(glyphsOf(holder)).toHaveLength(1)
+    expect(sourceOf(holder)).toBe('MOV R1, #2')
+  })
+
   it('只圈住一部分：一个数就是一个数，分数两边都沾到还写成分数', () => {
     expect(pick('T = 20 + 70e^{-0.09t}', /^70$/)).toBe('70')
     expect(pick('\\frac{a+b}{c+d}', /^[ac]$/)).toBe('\\frac{a}{c}')
@@ -219,6 +263,11 @@ describe('导师知道圈的是哪儿', () => {
     expect(stateSummary(viewOf([lesson]))).not.toContain('circled')
     const answer: Segment = { ...lesson, id: 's2', seq: 2, kind: 'answer', title: '90 是一开始的温度', last: undefined, circled }
     expect(stateSummary(viewOf([lesson, answer]))).toContain('answer about what the learner circled: "「90」"')
+  })
+  it('圈的是导师说的话，就说是话里的，不说成那一步的板书', () => {
+    const said = { at: 's1:0/said', spots: ['u0-1'], words: '「先看」' }
+    expect(stepAt(viewOf([lesson]), said.at)).toEqual({ say: lesson.steps[0]!.say })
+    expect(stateSummary(viewOf([lesson], { asked: said }))).toContain('"「先看」" in what you said to them')
   })
   it('作废的段、没有的步，都不算在板上', () => {
     expect(stepAt(viewOf([lesson]), 's1:0')).toBe(lesson.steps[0])
@@ -264,8 +313,8 @@ describe('上课时圈', () => {
     pointer('pointerup', dots.at(-1)!)
   })
 
-  async function open(shared = false, own = lesson): Promise<void> {
-    let view = viewOf([own], { cursor: undefined })
+  async function open(shared = false, own = lesson, more: Segment[] = []): Promise<void> {
+    let view = viewOf([own, ...more], { cursor: undefined })
     let running = false
     const now = (): StateReply => ({ view, tutorRunning: running })
     const api: LectureApi = {
@@ -298,6 +347,23 @@ describe('上课时圈', () => {
     expect(find('[data-dt2-wb-ring="thinking"]')).not.toBeNull()
     // 等回答的时候，导师在控制条里想
     expect(find('.dt2-wb-dock .dt2-react')!.dataset.dt2React).toBe('think')
+  })
+
+  it('答完题导师马上回的那句话也能圈', async () => {
+    const quiz: Segment = { ...lesson, last: undefined, reply: '没有', repliedAt: at, steps: [{ say: '想一想。', do: { type: 'ask', question: 'RNA 世界证实了吗？', options: ['没有', '证实了'], answer: '没有', replies: ['对。RNA 能存信息，所以它仍是假说。', '不对。它仍是假说。'] } as never }] }
+    await open(false, quiz, [instantAnswer(quiz, '没有', 2, 'zh')!])
+    for (let i = 0; i < 6 && !find('.dt2-wb-bubble'); i += 1) await press('[data-dt2-wb-act="skip"]')
+    const bubble = find('.dt2-wb-bubble')!
+    expect(bubble.textContent).toBe('RNA 能存信息，所以它仍是假说。')
+    bubble.setAttribute('data-box', '0 200 400 24')
+    bubble.querySelectorAll('[data-u]').forEach((el, i) => el.setAttribute('data-box', `${i * 16} 200 16 20`))
+    await press('[data-dt2-wb-act="circle"]')
+    await draw(around({ x: 80, y: 200, w: 48, h: 20 }, 1))
+    expect(find('[data-dt2-wb-caught]')!.textContent).toBe('「存信息」')
+    expect(bubble.querySelector('[data-dt2-wb-ring="new"]')).not.toBeNull()
+    await press('[data-dt2-wb-way="这是什么意思？"]')
+    expect(asked[0]![1]).toMatchObject({ at: 's2:0/said', spots: ['u5-7'], words: '「存信息」' })
+    expect(CircledSchema.safeParse(asked[0]![1]).success).toBe(true)
   })
 
   it('圈到空白就说没圈到，前面圈好的还在；换成打字问，就不带圈的地方', async () => {

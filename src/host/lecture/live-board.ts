@@ -82,6 +82,6 @@ export function liveFacts(steps: readonly Step[], onBoard: ReadonlyMap<string, E
     if (scene?.type !== 'chalk') return []
     const left = standing(scene, false, steps.map((one) => spokenIn(one)).join(' ; '))
     // 没说到的数，图上先写成「?」：导师要知道，说出来它才露
-    return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture until a line does: ${left.join(', ')}` : ''}`]
+    return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture, or are left off it, until a line does: ${left.join(', ')}` : ''}`]
   }))
 }

@@ -496,15 +496,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     from: z.ZodEnum<{
         ice: "ice";
         water: "water";
-        air: "air";
         glass: "glass";
+        air: "air";
         diamond: "diamond";
     }>;
     to: z.ZodEnum<{
         ice: "ice";
         water: "water";
-        air: "air";
         glass: "glass";
+        air: "air";
         diamond: "diamond";
     }>;
     angle: z.ZodNumber;
@@ -528,15 +528,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     from: z.ZodOptional<z.ZodEnum<{
         ice: "ice";
         water: "water";
-        air: "air";
         glass: "glass";
+        air: "air";
         diamond: "diamond";
     }>>;
     to: z.ZodOptional<z.ZodEnum<{
         ice: "ice";
         water: "water";
-        air: "air";
         glass: "glass";
+        air: "air";
         diamond: "diamond";
     }>>;
 }, z.core.$strict>, z.ZodObject<{
@@ -563,10 +563,10 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         note: z.ZodOptional<z.ZodString>;
         look: z.ZodOptional<z.ZodEnum<{
             gone: "gone";
+            ghost: "ghost";
             plain: "plain";
             bright: "bright";
             faint: "faint";
-            ghost: "ghost";
         }>>;
         tone: z.ZodOptional<z.ZodEnum<{
             right: "right";
@@ -587,17 +587,17 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             ram: "ram";
             person: "person";
             server: "server";
-            sun: "sun";
-            moon: "moon";
+            cloud: "cloud";
             people: "people";
+            sun: "sun";
+            factory: "factory";
+            moon: "moon";
             astronaut: "astronaut";
             torch: "torch";
             laptop: "laptop";
             phone: "phone";
             shop: "shop";
-            factory: "factory";
             bank: "bank";
-            cloud: "cloud";
         }>>;
         hands: z.ZodOptional<z.ZodNumber>;
         turn: z.ZodOptional<z.ZodNumber>;
@@ -693,10 +693,10 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         note: z.ZodOptional<z.ZodString>;
         look: z.ZodOptional<z.ZodEnum<{
             gone: "gone";
+            ghost: "ghost";
             plain: "plain";
             bright: "bright";
             faint: "faint";
-            ghost: "ghost";
         }>>;
         tone: z.ZodOptional<z.ZodEnum<{
             right: "right";
@@ -717,17 +717,17 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             ram: "ram";
             person: "person";
             server: "server";
-            sun: "sun";
-            moon: "moon";
+            cloud: "cloud";
             people: "people";
+            sun: "sun";
+            factory: "factory";
+            moon: "moon";
             astronaut: "astronaut";
             torch: "torch";
             laptop: "laptop";
             phone: "phone";
             shop: "shop";
-            factory: "factory";
             bank: "bank";
-            cloud: "cloud";
         }>>;
         hands: z.ZodOptional<z.ZodNumber>;
         turn: z.ZodOptional<z.ZodNumber>;
@@ -806,10 +806,10 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         note: z.ZodOptional<z.ZodString>;
         look: z.ZodOptional<z.ZodEnum<{
             gone: "gone";
+            ghost: "ghost";
             plain: "plain";
             bright: "bright";
             faint: "faint";
-            ghost: "ghost";
         }>>;
         tone: z.ZodOptional<z.ZodEnum<{
             right: "right";
@@ -1343,15 +1343,15 @@ export declare const StepSchema: z.ZodObject<{
         from: z.ZodEnum<{
             ice: "ice";
             water: "water";
-            air: "air";
             glass: "glass";
+            air: "air";
             diamond: "diamond";
         }>;
         to: z.ZodEnum<{
             ice: "ice";
             water: "water";
-            air: "air";
             glass: "glass";
+            air: "air";
             diamond: "diamond";
         }>;
         angle: z.ZodNumber;
@@ -1375,15 +1375,15 @@ export declare const StepSchema: z.ZodObject<{
         from: z.ZodOptional<z.ZodEnum<{
             ice: "ice";
             water: "water";
-            air: "air";
             glass: "glass";
+            air: "air";
             diamond: "diamond";
         }>>;
         to: z.ZodOptional<z.ZodEnum<{
             ice: "ice";
             water: "water";
-            air: "air";
             glass: "glass";
+            air: "air";
             diamond: "diamond";
         }>>;
     }, z.core.$strict>, z.ZodObject<{
@@ -1410,10 +1410,10 @@ export declare const StepSchema: z.ZodObject<{
             note: z.ZodOptional<z.ZodString>;
             look: z.ZodOptional<z.ZodEnum<{
                 gone: "gone";
+                ghost: "ghost";
                 plain: "plain";
                 bright: "bright";
                 faint: "faint";
-                ghost: "ghost";
             }>>;
             tone: z.ZodOptional<z.ZodEnum<{
                 right: "right";
@@ -1434,17 +1434,17 @@ export declare const StepSchema: z.ZodObject<{
                 ram: "ram";
                 person: "person";
                 server: "server";
-                sun: "sun";
-                moon: "moon";
+                cloud: "cloud";
                 people: "people";
+                sun: "sun";
+                factory: "factory";
+                moon: "moon";
                 astronaut: "astronaut";
                 torch: "torch";
                 laptop: "laptop";
                 phone: "phone";
                 shop: "shop";
-                factory: "factory";
                 bank: "bank";
-                cloud: "cloud";
             }>>;
             hands: z.ZodOptional<z.ZodNumber>;
             turn: z.ZodOptional<z.ZodNumber>;
@@ -1540,10 +1540,10 @@ export declare const StepSchema: z.ZodObject<{
             note: z.ZodOptional<z.ZodString>;
             look: z.ZodOptional<z.ZodEnum<{
                 gone: "gone";
+                ghost: "ghost";
                 plain: "plain";
                 bright: "bright";
                 faint: "faint";
-                ghost: "ghost";
             }>>;
             tone: z.ZodOptional<z.ZodEnum<{
                 right: "right";
@@ -1564,17 +1564,17 @@ export declare const StepSchema: z.ZodObject<{
                 ram: "ram";
                 person: "person";
                 server: "server";
-                sun: "sun";
-                moon: "moon";
+                cloud: "cloud";
                 people: "people";
+                sun: "sun";
+                factory: "factory";
+                moon: "moon";
                 astronaut: "astronaut";
                 torch: "torch";
                 laptop: "laptop";
                 phone: "phone";
                 shop: "shop";
-                factory: "factory";
                 bank: "bank";
-                cloud: "cloud";
             }>>;
             hands: z.ZodOptional<z.ZodNumber>;
             turn: z.ZodOptional<z.ZodNumber>;
@@ -1653,10 +1653,10 @@ export declare const StepSchema: z.ZodObject<{
             note: z.ZodOptional<z.ZodString>;
             look: z.ZodOptional<z.ZodEnum<{
                 gone: "gone";
+                ghost: "ghost";
                 plain: "plain";
                 bright: "bright";
                 faint: "faint";
-                ghost: "ghost";
             }>>;
             tone: z.ZodOptional<z.ZodEnum<{
                 right: "right";
@@ -2267,15 +2267,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
             from: z.ZodEnum<{
                 ice: "ice";
                 water: "water";
-                air: "air";
                 glass: "glass";
+                air: "air";
                 diamond: "diamond";
             }>;
             to: z.ZodEnum<{
                 ice: "ice";
                 water: "water";
-                air: "air";
                 glass: "glass";
+                air: "air";
                 diamond: "diamond";
             }>;
             angle: z.ZodNumber;
@@ -2299,15 +2299,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
             from: z.ZodOptional<z.ZodEnum<{
                 ice: "ice";
                 water: "water";
-                air: "air";
                 glass: "glass";
+                air: "air";
                 diamond: "diamond";
             }>>;
             to: z.ZodOptional<z.ZodEnum<{
                 ice: "ice";
                 water: "water";
-                air: "air";
                 glass: "glass";
+                air: "air";
                 diamond: "diamond";
             }>>;
         }, z.core.$strict>, z.ZodObject<{
@@ -2334,10 +2334,10 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 note: z.ZodOptional<z.ZodString>;
                 look: z.ZodOptional<z.ZodEnum<{
                     gone: "gone";
+                    ghost: "ghost";
                     plain: "plain";
                     bright: "bright";
                     faint: "faint";
-                    ghost: "ghost";
                 }>>;
                 tone: z.ZodOptional<z.ZodEnum<{
                     right: "right";
@@ -2358,17 +2358,17 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     ram: "ram";
                     person: "person";
                     server: "server";
-                    sun: "sun";
-                    moon: "moon";
+                    cloud: "cloud";
                     people: "people";
+                    sun: "sun";
+                    factory: "factory";
+                    moon: "moon";
                     astronaut: "astronaut";
                     torch: "torch";
                     laptop: "laptop";
                     phone: "phone";
                     shop: "shop";
-                    factory: "factory";
                     bank: "bank";
-                    cloud: "cloud";
                 }>>;
                 hands: z.ZodOptional<z.ZodNumber>;
                 turn: z.ZodOptional<z.ZodNumber>;
@@ -2464,10 +2464,10 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 note: z.ZodOptional<z.ZodString>;
                 look: z.ZodOptional<z.ZodEnum<{
                     gone: "gone";
+                    ghost: "ghost";
                     plain: "plain";
                     bright: "bright";
                     faint: "faint";
-                    ghost: "ghost";
                 }>>;
                 tone: z.ZodOptional<z.ZodEnum<{
                     right: "right";
@@ -2488,17 +2488,17 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     ram: "ram";
                     person: "person";
                     server: "server";
-                    sun: "sun";
-                    moon: "moon";
+                    cloud: "cloud";
                     people: "people";
+                    sun: "sun";
+                    factory: "factory";
+                    moon: "moon";
                     astronaut: "astronaut";
                     torch: "torch";
                     laptop: "laptop";
                     phone: "phone";
                     shop: "shop";
-                    factory: "factory";
                     bank: "bank";
-                    cloud: "cloud";
                 }>>;
                 hands: z.ZodOptional<z.ZodNumber>;
                 turn: z.ZodOptional<z.ZodNumber>;
@@ -2577,10 +2577,10 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 note: z.ZodOptional<z.ZodString>;
                 look: z.ZodOptional<z.ZodEnum<{
                     gone: "gone";
+                    ghost: "ghost";
                     plain: "plain";
                     bright: "bright";
                     faint: "faint";
-                    ghost: "ghost";
                 }>>;
                 tone: z.ZodOptional<z.ZodEnum<{
                     right: "right";
@@ -2647,6 +2647,7 @@ export declare const LocaleSchema: z.ZodEnum<{
 export declare const CursorSchema: z.ZodObject<{
     segmentId: z.ZodString;
     step: z.ZodNumber;
+    playing: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 /** 问的话留这么长就够认出来了，原话在对话里。 */
 export declare const QUESTION_MAX = 300;
