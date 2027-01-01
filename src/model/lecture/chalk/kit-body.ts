@@ -8,7 +8,7 @@ const ease = (a: string | number, b: string | number, t0: number, t1: number): s
 /** 血走过的站，顺着走一圈。前四站在右边的循环里，是静脉血。 */
 const ROUTE = [['上下腔静脉', 'venae cavae'], ['右心房', 'right atrium'], ['右心室', 'right ventricle'], ['肺动脉', 'pulmonary artery'], ['肺部毛细血管', 'lung capillaries'], ['肺静脉', 'pulmonary veins'], ['左心房', 'left atrium'], ['左心室', 'left ventricle'], ['主动脉', 'aorta'], ['全身毛细血管', 'body capillaries']] as const
 const STOPS = ['vena cava', 'right atrium', 'right ventricle', 'pulmonary artery', 'lungs', 'pulmonary vein', 'left atrium', 'left ventricle', 'aorta', 'body'] as const
-const PLACE: readonly (readonly [number, number])[] = [[-3.3, -1.75], [-3.3, 0], [-1.1, 0], [-1.1, 1.75], [0, 3.3], [3.3, 1.75], [3.3, 0], [1.1, 0], [1.1, -1.75], [0, -3.3]]
+const PLACE: readonly (readonly [number, number])[] = [[-3.4, -1.75], [-3.4, 0], [-1, 0], [-1, 1.75], [0, 3.3], [3.4, 1.75], [3.4, 0], [1, 0], [1, -1.75], [0, -3.3]]
 const TYPES = ['A', 'B', 'AB', 'O'] as const
 const clumps = (giver: string, taker: string): string[] => [...giver].filter((one) => one !== 'O' && !taker.includes(one))
 
@@ -35,9 +35,9 @@ export const BODY: readonly Material[] = [
     inputs: { start: { value: 'vena cava', pick: STOPS }, target: { value: 'body', pick: STOPS } }, end: ({ start, target }) => ((STOPS.indexOf(target as never) - STOPS.indexOf(start as never) + 10) % 10) || 10,
     parts: ({ start, target }, z) => {
       const a = STOPS.indexOf(start as never), steps = (STOPS.indexOf(target as never) - a + 10) % 10 || 10, order = range(steps + 1).map((k) => (a + k) % 10), red = (i: number): boolean => i >= 5 && i <= 8, sides = order.slice(0, -1).filter((i) => i === 2 || i === 7).length + (order.at(-1) === 2 || order.at(-1) === 7 ? 1 : 0)
-      const size = (i: number): readonly [number, number] => (i === 4 || i === 9 ? [3.2, 0.7] : [1, 2, 6, 7].includes(i) ? [1.66, 0.8] : [1.9, 0.7]), when = (i: number): number => order.indexOf(i)
+      const size = (i: number): readonly [number, number] => (i === 4 || i === 9 ? [3.2, 0.9] : [1, 2, 6, 7].includes(i) ? [2, 0.96] : [2.1, 0.9]), when = (i: number): number => order.indexOf(i)
       return [
-        p('space', 'sheet', { x: [-4.55, 4.55], y: [-3.85, 3.85] }), p('box', 'heart', { x: 0, y: 0, w: 8.7, h: 1.45, dash: true, tone: 'muted' }), ...ROUTE.flatMap(([cn, en], i): Part[] => { const [w, h] = size(i), [x, y] = PLACE[i]!, tone = i === 4 || i === 9 ? 'violet' : red(i) ? 'hot' : 'blue', k = when(i), base = { x, y, w, h, square: [1, 2, 6, 7].includes(i), text: z(cn, en) }; return k < 0 ? [p('box', `s${i}`, { ...base, tone: 'muted' })] : [...(k > 0 ? [p('box', `s${i}`, { ...base, tone: 'muted', hide: k })] : []), p('box', `t${i}`, { ...base, tone, fill: true, show: k })] }),
+        p('space', 'sheet', { x: [-4.6, 4.6], y: [-3.85, 3.85] }), p('box', 'heart', { x: 0, y: 0, w: 9, h: 1.5, dash: true, tone: 'muted' }), ...ROUTE.flatMap(([cn, en], i): Part[] => { const [w, h] = size(i), [x, y] = PLACE[i]!, tone = i === 4 || i === 9 ? 'violet' : red(i) ? 'hot' : 'blue', k = when(i), base = { x, y, w, h, square: [1, 2, 6, 7].includes(i), text: z(cn, en) }; return k < 0 ? [p('box', `s${i}`, { ...base, tone: 'muted' })] : [...(k > 0 ? [p('box', `s${i}`, { ...base, tone: 'muted', hide: k })] : []), p('box', `t${i}`, { ...base, tone, fill: true, show: k })] }),
         ...range(steps).map((k) => { const i = order[k]!, j = order[k + 1]!; return p('arrow', `a${k}`, { from: `t${i}`, to: `${k + 1 === 10 ? 't' + String(a) : 't' + String(j)}`, tone: i >= 4 && i <= 8 ? 'hot' : 'blue', show: k + 1 }) }),
         p('read', 'steps', { is: steps, text: z('走了几站', 'stations on the way'), show: steps }), p('read', 'pumps', { is: sides, text: z('经过几次心室', 'ventricles passed'), show: steps, ask: true }),
       ]

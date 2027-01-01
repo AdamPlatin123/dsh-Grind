@@ -127,8 +127,8 @@ export const DISCRETE: readonly Material[] = [
       const spots = (k: number): number[] => range(a ** k).map((i) => (i + 0.5) / a ** k * W), rows = a ** 2 > 9 ? [0, 1, 2] : a ** 3 > 8 ? [0, 1, 2] : [0, 1, 2, 3]
       return [
         p('space', 'sheet', { x: [-0.2, W + 3.2], y: [y(rows.length - 1) - 1.25, 0.6] }),
-        ...rows.flatMap((k) => { const w = Math.min(1.1, W / a ** k * 0.86), when = { show: Math.min(k, 2) }; return [
-          ...spots(k).flatMap((x, i) => [p('box', `n${k}_${i}`, { x, y: y(k), w, h: 0.56, text: w < 0.5 ? '' : size(k), square: w < 0.5, ...when }), ...(k ? [p('line', `l${k}_${i}`, { x: spots(k - 1)[Math.floor(i / a)]!, y: y(k - 1) - 0.28, x2: x, y2: y(k) + 0.28, tone: 'muted', thin: a ** k > 8, ...when })] : [])]),
+        ...rows.flatMap((k) => { const w = Math.min(1.1, W / a ** k * 0.86), when = { show: Math.min(k, 2) }, bare = w < 0.5 || String(neat(n / b ** k)).length * 0.26 > w; return [
+          ...spots(k).flatMap((x, i) => [p('box', `n${k}_${i}`, { x, y: y(k), w, h: 0.56, text: bare ? '' : size(k), square: w < 0.5, ...when }), ...(k ? [p('line', `l${k}_${i}`, { x: spots(k - 1)[Math.floor(i / a)]!, y: y(k - 1) - 0.28, x2: x, y2: y(k) + 0.28, tone: 'muted', thin: a ** k > 8, ...when })] : [])]),
           p('text', `work${k}`, { x: W + 0.35, y: y(k), side: 'right', text: (k ? `${a ** k}×` : '') + (d === 0 ? '1' : `${size(k)}${d === 1 ? '' : '^' + String(d)}`) + (k === 0 && d < 2 ? '' : ` = {${neat(a ** k * (n / b ** k) ** d)}}`), tone: 'hot', ...when })] }),
         p('text', 'more', { x: W / 2, y: y(rows.length - 1) - 0.85, text: z(`…一共 ${depth + 1} 层`, `… ${depth + 1} levels in all`), tone: 'muted', show: 2 }),
         p('read', 'ratio', { is: neat(ratio), text: z('下一层的活是上一层的几倍', 'work of a level ÷ the level above'), show: 2, ask: true }),
