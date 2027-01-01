@@ -108,15 +108,15 @@ export const GENES: readonly Material[] = [
     name: 'copied-strands', title: ['DNA 半保留复制', 'Semiconservative DNA replication'], course: 'cells and genetics',
     cue: /半保留|DNA\s*(?:分子)?(?:的)?复制|母链|子链|梅塞尔森|密度梯度|semi[- ]?conservative|DNA replication|parent(?:al)? strand|meselson/i,
     shows: 'each round both strands of every DNA part and each gets a new partner: however many copies there are, just two of them still hold an old strand',
-    inputs: { rounds: num(3, 1, 4, ['复制几次', 'rounds'], { step: 1 }) }, end: ({ rounds }) => Math.round(rounds),
+    inputs: { rounds: num(3, 1, 20, ['复制几次', 'rounds'], { step: 1 }) }, end: ({ rounds }) => Math.min(4, Math.round(rounds)),
     parts: ({ rounds }, z) => {
-      const n = Math.round(rounds), W = 2 ** n * 0.72, h = 0.85, at = (k: number, i: number): number => (i + 0.5) * W / 2 ** k - W / 2
+      const all = Math.round(rounds), n = Math.min(4, all), W = 2 ** n * 0.72, h = 0.85, at = (k: number, i: number): number => (i + 0.5) * W / 2 ** k - W / 2
       return [
-        p('space', 'sheet', { x: [-Math.max(W, 3.5) / 2 - 1.7, Math.max(W, 3.5) / 2 + 0.2], y: [-n * 1.5 - 1.35, 0.6] }),
+        p('space', 'sheet', { x: [-Math.max(W, 3.5) / 2 - 1.7, Math.max(W, 3.5) / 2 + 0.2], y: [-n * 1.5 - (all > n ? 2.15 : 1.35), 0.6] }),
         ...range(n + 1).flatMap((k) => [p('text', `n${k}`, { x: -Math.max(W, 3.5) / 2 - 1.55, y: -k * 1.5, side: 'right', text: k ? z(`第 ${k} 次`, `round ${k}`) : z('开始', 'start'), tone: 'ink', show: k }), ...range(2 ** k).flatMap((i): Part[] => { const x = at(k, i), old = [i === 0, k === 0 || i === 2 ** k - 1]; return [
           ...old.map((yes, s) => p('line', `s${k}_${i}_${s}`, { x: x + (s ? 0.11 : -0.11), y: -k * 1.5 - h / 2, x2: x + (s ? 0.11 : -0.11), y2: -k * 1.5 + h / 2, tone: yes ? 'hot' : 'blue', thick: true, show: k })),
           ...(k < n ? [0, 1].map((s) => p('line', `g${k}_${i}_${s}`, { x: x + (s ? 0.11 : -0.11), y: -k * 1.5 - h / 2 - 0.06, x2: at(k + 1, i * 2 + s), y2: -(k + 1) * 1.5 + h / 2 + 0.08, tone: 'muted', thin: true, show: k + 1 })) : [])] })]),
-        p('text', 'key', { x: 0, y: -n * 1.5 - 0.95, text: z('橙：原来的链　蓝：新合成的链', 'orange: old strand, blue: new strand'), tone: 'ink' }), p('read', 'all', { is: 2 ** n, text: z('一共几个 DNA', 'DNA molecules'), show: n }), p('read', 'share', { is: neat(2 / 2 ** n), text: z('带着原来那条链的占', 'share still holding an old strand'), show: n, ask: true }),
+        p('text', 'key', { x: 0, y: -n * 1.5 - 0.95, text: z('橙：原来的链　蓝：新合成的链', 'orange: old strand, blue: new strand'), tone: 'ink' }), ...(all > n ? [p('text', 'on', { x: 0, y: -n * 1.5 - 1.75, text: z(`…这样到第 ${all} 次，带橙链的还是 2 个`, `… up to round ${all}: still 2 with an old strand`), tone: 'hot', show: n })] : []), p('read', 'all', { is: 2 ** all, text: z('一共几个 DNA', 'DNA molecules'), show: n }), p('read', 'share', { is: neat(2 / 2 ** all), text: z('带着原来那条链的占', 'share still holding an old strand'), show: n, ask: true }),
       ]
     },
   }),

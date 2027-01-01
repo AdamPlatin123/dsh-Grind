@@ -105,7 +105,7 @@ export const DISCRETE: readonly Material[] = [
     name: 'pigeonholes', title: ['鸽笼原理', 'The pigeonhole principle'], course: 'discrete math',
     cue: /鸽(?:笼|巢)|抽屉原理|至少有(?:两|几)个.{0,10}(?:同一|相同)|pigeon ?hole/i,
     shows: 'things put into boxes as evenly as they can go: once each box has its share, the next one has to double up, so some box holds at least ⌈things ÷ boxes⌉',
-    inputs: { things: num(10, 1, 40, ['几样东西', 'things'], { step: 1 }), boxes: num(4, 2, 10, ['几个盒子', 'boxes'], { step: 1 }) }, end: 1,
+    inputs: { things: num(10, 1, 40, ['几样东西', 'things'], { step: 1 }), boxes: num(4, 2, 13, ['几个盒子', 'boxes'], { step: 1 }) }, end: 1,
     parts: ({ things, boxes }, z) => {
       const base = Math.floor(things / boxes), extra = things % boxes, most = Math.ceil(things / boxes), rows = most, x = (i: number): number => i - (boxes - 1) / 2, h = rows * 0.42 + 0.3
       const dots = (i: number, from: number, to: number, tone: string, when: Record<string, number>): Part[] => range(to - from, from).map((k) => p('circle', `t${i}_${k}`, { x: x(i), y: 0.32 + k * 0.42, r: 0.13, fill: true, tone, ...when }))
@@ -121,14 +121,14 @@ export const DISCRETE: readonly Material[] = [
     name: 'recursion-levels', title: ['递归树：一层层加起来', 'Recursion tree, level by level'], course: 'discrete math',
     cue: /递归树|主定理|递推(?:式|关系).{0,14}(?:复杂度|T\()|T\(n\)\s*=|分治.{0,12}复杂度|recursion tree|master theorem|recurrence/i,
     shows: 'T(n) = a·T(n/b) + n^d as a tree: each level has a times as many pieces, each b times smaller, and the work of a level is written beside it',
-    inputs: { a: num(2, 1, 4, ['分成几份 a', 'pieces a'], { step: 1 }), b: num(2, 2, 4, ['每份缩小 b', 'shrink by b'], { step: 1 }), d: num(1, 0, 3, ['自己那份 n^d', 'own work n^d'], { step: 1 }), n: num(64, 4, 4096, ['规模 n', 'size n'], { step: 4, opt: true }) }, end: 3,
+    inputs: { a: num(2, 1, 8, ['分成几份 a', 'pieces a'], { step: 1 }), b: num(2, 2, 4, ['每份缩小 b', 'shrink by b'], { step: 1 }), d: num(1, 0, 3, ['自己那份 n^d', 'own work n^d'], { step: 1 }), n: num(64, 4, 4096, ['规模 n', 'size n'], { step: 4, opt: true }) }, end: 3,
     parts: ({ a, b, d, n }, z) => {
       const ratio = a / b ** d, depth = Math.max(1, Math.round(Math.log(n) / Math.log(b) + 1e-9)), W = 7, sum = range(depth + 1).reduce((total, k) => total + a ** k * (n / b ** k) ** d, 0), size = (k: number): string => `{${neat(n / b ** k)}}`, y = (k: number): number => -k * 1.25
       const spots = (k: number): number[] => range(a ** k).map((i) => (i + 0.5) / a ** k * W), rows = a ** 2 > 9 ? [0, 1, 2] : a ** 3 > 8 ? [0, 1, 2] : [0, 1, 2, 3]
       return [
         p('space', 'sheet', { x: [-0.2, W + 3.2], y: [y(rows.length - 1) - 1.25, 0.6] }),
         ...rows.flatMap((k) => { const w = Math.min(1.1, W / a ** k * 0.86), when = { show: Math.min(k, 2) }; return [
-          ...spots(k).flatMap((x, i) => [p('box', `n${k}_${i}`, { x, y: y(k), w, h: 0.56, text: w < 0.5 ? '' : size(k), ...when }), ...(k ? [p('line', `l${k}_${i}`, { from: `n${k - 1}_${Math.floor(i / a)}`, to: `n${k}_${i}`, tone: 'muted', thin: a ** k > 8, ...when })] : [])]),
+          ...spots(k).flatMap((x, i) => [p('box', `n${k}_${i}`, { x, y: y(k), w, h: 0.56, text: w < 0.5 ? '' : size(k), square: w < 0.5, ...when }), ...(k ? [p('line', `l${k}_${i}`, { x: spots(k - 1)[Math.floor(i / a)]!, y: y(k - 1) - 0.28, x2: x, y2: y(k) + 0.28, tone: 'muted', thin: a ** k > 8, ...when })] : [])]),
           p('text', `work${k}`, { x: W + 0.35, y: y(k), side: 'right', text: (k ? `${a ** k}×` : '') + (d === 0 ? '1' : `${size(k)}${d === 1 ? '' : '^' + String(d)}`) + (k === 0 && d < 2 ? '' : ` = {${neat(a ** k * (n / b ** k) ** d)}}`), tone: 'hot', ...when })] }),
         p('text', 'more', { x: W / 2, y: y(rows.length - 1) - 0.85, text: z(`…一共 ${depth + 1} 层`, `… ${depth + 1} levels in all`), tone: 'muted', show: 2 }),
         p('read', 'ratio', { is: neat(ratio), text: z('下一层的活是上一层的几倍', 'work of a level ÷ the level above'), show: 2, ask: true }),

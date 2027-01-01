@@ -76,28 +76,30 @@ export const ORGANIC: readonly Material[] = [
   material<{ groups: string[] }>({
     name: 'mirror-pair', title: ['手性：照镜子叠不上的两个', 'A molecule and its mirror image'], course: 'organic chemistry',
     cue: /手性|对映(?:异构)?体|镜像(?:异构)?|旋光|[RS]\s*(?:构型|型)|R\s*\/\s*S|chiral|enantiomer|mirror[- ]image (?:isomer|molecule)|stereocent(?:er|re)|optical(?:ly)? (?:isomer|active)/i,
-    shows: 'a carbon with four different groups beside its mirror image, the lowest-ranked one pointing away from you: going 1 → 2 → 3, one turns clockwise (R), the other the other way (S)',
+    shows: 'a carbon with four different groups beside its mirror image, the lowest-ranked one pointing away from you: going 1 → 2 → 3, one turns clockwise (R), the other the other way (S). With two equal groups they match',
     inputs: { groups: { value: ['OH', 'COOH', 'CH₃', 'H'], most: 4, is: 'the four groups by CIP rank, highest first' } }, end: 1,
-    check: ({ groups }) => (groups.length !== 4 ? 'give four groups' : new Set(groups).size < 4 ? 'two groups are the same, so this carbon is not chiral: the mirror image is the same molecule' : undefined),
+    check: ({ groups }) => (groups.length !== 4 ? 'give four groups' : undefined),
     parts: ({ groups }, z) => {
+      const twin = new Set(groups).size < 4
       const one = (s: number, cx: number, id: string): Part[] => { const at = (a: number, r: number): Spot => { const [x, y] = on(r, a); return [neat(cx + s * x), y] }, c: Spot = [cx, 0], spots = [at(90, 1.4), at(-30, 1.5), at(210, 1.5), at(152, 1.3)]; return [
         big(`${id}c`, cx, 0, 'C'), bond(`${id}b0`, c, spots[0]!), wedge(`${id}b1`, c, spots[1]!), wedge(`${id}b2`, c, spots[2]!), bond(`${id}b3`, c, spots[3]!, { dash: true, tone: 'muted' }), ...groups.map((name, i) => word(`${id}g${i}`, spots[i]!, name, { tone: ['hot', 'blue', 'green', 'muted'][i]! })),
-        p('arc', `${id}go`, { x: cx, y: 0, r: 0.75, from: s > 0 ? 75 : 105, to: s > 0 ? -140 : 320, arrow: true, tone: 'violet', show: 1 }), word(`${id}name`, [cx, -1.75], s > 0 ? z('顺时针：R', 'clockwise: R') : z('逆时针：S', 'anticlockwise: S'), { tone: 'violet', show: 1 })] }
-      return [p('space', 'sheet', { x: [-4.3, 4.3], y: [-2.1, 1.9] }), p('line', 'mirror', { x: 0, y: -1.9, x2: 0, y2: 1.8, tone: 'muted', dash: true }), ...one(1, -2.2, 'l'), ...one(-1, 2.2, 'r'), p('read', 'same', { is: 0, text: z('转一转能叠上吗', 'can they be turned to match'), options: [z('叠不上', 'no')], show: 1, ask: true })]
+        ...(twin ? [] : [p('arc', `${id}go`, { x: cx, y: 0, r: 0.75, from: s > 0 ? 75 : 105, to: s > 0 ? -140 : 320, arrow: true, tone: 'violet', show: 1 })]), word(`${id}name`, [cx, -1.75], twin ? (s > 0 ? z('没有手性', 'not chiral') : z('转一下就是左边那个', 'turned, it is the left one')) : s > 0 ? z('顺时针：R', 'clockwise: R') : z('逆时针：S', 'anticlockwise: S'), { tone: 'violet', show: 1 })] }
+      return [p('space', 'sheet', { x: [-4.3, 4.3], y: [-2.1, 1.9] }), p('line', 'mirror', { x: 0, y: -1.9, x2: 0, y2: 1.8, tone: 'muted', dash: true }), ...one(1, -2.2, 'l'), ...one(-1, 2.2, 'r'), p('read', 'same', { is: twin ? 1 : 0, text: z('转一转能叠上吗', 'can they be turned to match'), options: z('叠不上|叠得上', 'no|yes').split('|'), show: 1, ask: true })]
     },
   }),
   material<{ left: string[]; right: string[] }>({
     name: 'double-bond-sides', title: ['双键两边：顺式和反式', 'Same side or opposite sides of a double bond'], course: 'organic chemistry',
     cue: /顺反(?:异构)?|顺式|反式|几何异构|[ZE]\s*(?:构型|型|式)|双键.{0,10}(?:不能|无法).{0,4}转|cis[- \/]*trans|geometric isomer|[EZ][- ](?:isomer|configuration)/i,
-    shows: 'a double bond cannot turn, so two different groups on each end give two molecules: the higher-ranked ones on the same side (Z), or across from each other (E)',
+    shows: 'a double bond cannot turn, so two different groups on each end give two molecules: the higher-ranked ones on the same side (Z), or across from each other (E). A carbon with the same group twice gives just one',
     inputs: { left: { value: ['CH₃', 'H'], most: 2, is: 'groups on the left carbon, higher-ranked first' }, right: { value: ['CH₃', 'H'], most: 2, is: 'groups on the right carbon, higher-ranked first' } }, end: 1,
-    check: ({ left, right }) => (left.length !== 2 || right.length !== 2 ? 'left and right need two groups each' : left[0] === left[1] || right[0] === right[1] ? 'one carbon carries the same group twice, so there is only one molecule, no cis and trans' : undefined),
+    check: ({ left, right }) => (left.length !== 2 || right.length !== 2 ? 'left and right need two groups each' : undefined),
     parts: ({ left, right }, z) => {
+      const twin = left[0] === left[1] || right[0] === right[1]
       const one = (same: boolean, cx: number, id: string, more: More): Part[] => { const a: Spot = [cx - 0.62, 0], b: Spot = [cx + 0.62, 0], s = same ? 0.95 : -0.95, tips: readonly Spot[] = [[cx - 1.45, 0.95], [cx - 1.45, -0.95], [cx + 1.45, s], [cx + 1.45, -s]]; return [
         big(`${id}a`, a[0], 0, 'C', more), big(`${id}b`, b[0], 0, 'C', more), ...[0.09, -0.09].map((y, i) => p('line', `${id}d${i}`, { x: cx - 0.36, y, x2: cx + 0.36, y2: y, tone: 'ink', ...more })),
         ...tips.map((tip, i) => bond(`${id}k${i}`, i < 2 ? a : b, tip, more)), ...[...left, ...right].map((name, i) => word(`${id}n${i}`, tips[i]!, name, { tone: i % 2 ? 'muted' : 'hot', ...more })),
-        word(`${id}t`, [cx, -1.75], same ? z('同一边：Z（顺）', 'same side: Z (cis)') : z('两边：E（反）', 'opposite: E (trans)'), { tone: 'violet', ...more })] }
-      return [p('space', 'sheet', { x: [-4.5, 4.5], y: [-2.1, 1.5] }), ...one(true, -2.3, 'z', {}), ...one(false, 2.3, 'e', { show: 1 }), p('read', 'many', { is: 2, text: z('一共几种', 'how many kinds'), show: 1, ask: true })]
+        word(`${id}t`, [cx, -1.75], twin ? (same ? z('只有这一种', 'the only one') : z('翻过来就是左边那个', 'flipped, it is the left one')) : same ? z('同一边：Z（顺）', 'same side: Z (cis)') : z('两边：E（反）', 'opposite: E (trans)'), { tone: 'violet', ...more })] }
+      return [p('space', 'sheet', { x: [-4.5, 4.5], y: [-2.1, 1.5] }), ...one(true, -2.3, 'z', {}), ...one(false, 2.3, 'e', { show: 1 }), p('read', 'many', { is: twin ? 1 : 2, text: z('一共几种', 'how many kinds'), show: 1, ask: true })]
     },
   }),
   material<{ way: string; groups: string[]; leaves: string; comes: string }>({
