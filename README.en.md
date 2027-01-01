@@ -197,6 +197,10 @@ There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR co
 
 To work on the code, start with [Contributing](CONTRIBUTING.en.md). The code here is sometimes newer than the released package; the [changelog](CHANGELOG.md) (in Chinese) says what changed.
 
+## Friendly links
+
+- [ds-harness-remote](https://github.com/liguobao/ds-harness-remote): a DSH plugin for remote access. Once it's installed, you can open the DSH on your computer from a phone, another computer or a browser, and carry on with the same sessions and workspaces. Your computer has to stay on.
+
 ## License and credits
 
 The code is under the [MIT](LICENSE) license.
