@@ -34,13 +34,33 @@ import { wantsWork } from '../../model/course/work.js'
 import { reviewed } from './work.js'
 import { WORK_DESCRIPTION } from './work-protocol.js'
 
+/** 有的模型用空值占住可选栏。只清理排课参数副本上的空占位，非空编号仍交给原来的校验。 */
+function omitPlanPlaceholders(plan: Record<string, unknown>) {
+  const emptyList = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0)
+  if (plan.after === '' || plan.after === null) delete plan.after
+  if (emptyList(plan.instead_of)) delete plan.instead_of
+  if (Array.isArray(plan.lessons)) {
+    plan.lessons = plan.lessons.map((lesson: unknown) => {
+      if (!lesson || typeof lesson !== 'object' || Array.isArray(lesson) || !('exam' in lesson) || !emptyList(lesson.exam)) return lesson
+      const { exam, ...rest } = lesson
+      return rest
+    })
+  }
+}
+
 /** 有的模型会把整个数组写成一段 JSON 文字，先还原再查。 */
 function read<T>(schema: z.ZodType<T>, raw: unknown): T {
-  const plain = typeof raw === 'object' && raw !== null ? Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, unwrap(value)])) : raw
+  let plain = raw
+  if (typeof raw === 'object' && raw !== null) {
+    const fields = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, unwrap(value)]))
+    if (Object.is(schema, PlanArgsSchema)) omitPlanPlaceholders(fields)
+    plain = fields
+  }
   const parsed = schema.safeParse(plain)
   if (parsed.success) return parsed.data
   const problems = parsed.error.issues.slice(0, 8).map((issue) => {
     const [root, index, ...rest] = issue.path
+    if (root === 'instead_of' && typeof index === 'number') return `- instead_of[${index}]: ${issue.message}`
     const where = typeof index === 'number' ? `${root === 'lessons' ? 'lesson' : root === 'topics' ? 'topic' : root === 'missed' ? 'missed' : root === 'blocks' ? 'block' : 'question'} ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'
     return `- ${where}: ${issue.message}`
   })
