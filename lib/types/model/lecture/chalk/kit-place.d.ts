@@ -73,6 +73,8 @@ export interface Paper {
     readonly rules: readonly Sheet[];
     readonly items: readonly Sheet[];
     readonly clashes: readonly string[];
+    /** 框里放不下、挪出去以后压到别的框上的字，还有比整张图还宽的字：只给测试看，不拿去退导师。 */
+    readonly strays: readonly string[];
 }
 export interface Written {
     readonly box: Box;

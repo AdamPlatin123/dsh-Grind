@@ -16,7 +16,7 @@ export interface Frame {
     yLabel: string;
     names: readonly string[];
     equal: boolean;
-    bare: boolean;
+    bare: boolean | 'x';
 }
 interface Base {
     id: string;
@@ -33,6 +33,7 @@ export type Mark = Base & ({
     arrow?: 'end' | 'both' | undefined;
     dash: boolean;
     thick: boolean;
+    thin?: boolean;
     free: boolean;
 } | {
     k: 'link';
@@ -44,6 +45,7 @@ export type Mark = Base & ({
     arrow?: 'end' | 'both' | undefined;
     dash: boolean;
     thick: boolean;
+    thin?: boolean;
     bend: number;
     lost: boolean;
 } | {

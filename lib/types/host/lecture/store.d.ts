@@ -115,6 +115,7 @@ export declare class LectureStore {
         view: LectureView;
         discarded: string[];
     }>;
+    resume(sessionId: string): Promise<LectureView>;
     setCursor(sessionId: string, cursor: Cursor, rate?: number): Promise<LectureView>;
     markWoken(sessionId: string, seq: number): Promise<LectureView>;
     /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */

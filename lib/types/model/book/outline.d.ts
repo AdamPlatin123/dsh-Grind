@@ -6,6 +6,8 @@ export interface Mark {
 }
 /** 一页里正文的字有多高：字数最多的那个高度。 */
 export declare function bodyHeight(pages: readonly BookPage[]): number;
+/** 整行只有公式，没有一个像样的词。`sin`、`lim` 这样的不算词。 */
+export declare const isFormula: (text: string) => boolean;
 export declare const MAX_CHAPTERS = 300;
 /** 没有书签和目录时，分批取标题。文件末尾还没读过，就不能断言预览里的最后一章覆盖余下的页。 */
 export declare const headingsOf: (pages: readonly BookPage[], kind: BookKind) => Mark[];

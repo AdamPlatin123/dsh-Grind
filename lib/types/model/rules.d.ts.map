@@ -1,0 +1,1 @@
+{"version":3,"file":"rules.d.ts","sourceRoot":"","sources":["../../../src/model/rules.ts"],"names":[],"mappings":"AAAA;;;;;;GAMG;AACH,eAAO,MAAM,YAAY,IAAI,CAAA;AAC7B,eAAO,MAAM,WAAW,IAAI,CAAA;AAE5B,sBAAsB;AACtB,eAAO,MAAM,OAAO,GAAI,WAAe;IAAE,QAAQ,CAAC,KAAK,CAAC,EAAE,MAAM,GAAG,SAAS,CAAA;CAAE,KAAG,OAA+B,CAAA"}

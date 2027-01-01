@@ -144,6 +144,8 @@ export declare const nameOfBook: ({ name, article }: {
 }) => string;
 /** 书名去掉后缀，太长就截短：最多 `most` 个汉字那么宽，不从一个英文词的中间切开。`letters`：要存进白板和卷子的，另外管住一共几个字。 */
 export declare function shortName(name: string, most?: number, letters?: number): string;
+/** 按页码选，除了第一段最多再加几段。 */
+export declare const MAX_SPANS = 40;
 /** 挨着的、重叠的并成一段，按先后排好。 */
 export declare function mergeSpans(spans: readonly Readonly<Span>[]): Span[];
 export declare const countPages: (spans: readonly Readonly<Span>[]) => number;

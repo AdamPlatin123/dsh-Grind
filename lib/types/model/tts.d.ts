@@ -2,6 +2,7 @@
  * 多来源 TTS 的 Zod 校验 Schema（仅供宿主端使用；纯类型和工具函数见 `tts-types.ts`）。
  */
 import { z } from 'zod';
+import type { TtsConfig } from './tts-types.js';
 export * from './tts-types.js';
 export declare const TtsUrlSchema: z.ZodString;
 export declare const GptSovitsVoiceSchema: z.ZodObject<{
@@ -241,4 +242,12 @@ export declare const TtsConfigSchema: z.ZodObject<{
         }, z.core.$strip>>>;
     }, z.core.$strip>>>;
 }, z.core.$strip>;
+/**
+ * 读存着的那份。有写得不对的，一处一处去掉，直到读得懂；必填的缺了，就去掉它所在的那个声音或那家服务。
+ * 会改 `raw`。`flawed`：去掉过东西，盖掉原来那份之前要先留一份。
+ */
+export declare function readTtsConfig(raw: unknown): {
+    readonly config: TtsConfig;
+    readonly flawed: boolean;
+};
 //# sourceMappingURL=tts.d.ts.map

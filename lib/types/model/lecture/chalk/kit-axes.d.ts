@@ -7,7 +7,7 @@ export declare const hit: (a: Box, b: Box) => number;
 /** 字压在几处线上。 */
 export declare const crossed: (ink: readonly Pt[], box: Box) => number;
 export declare function head(tip: Pt, way: number, size?: number): string;
-/** 两根轴从哪儿画到哪儿。 */
-export declare function spine({ frame, px, x, y, w, h }: Panel): [Pt[], Pt[]];
+/** 两根轴从哪儿画到哪儿。`bare: 'x'` 只留横的那根，光轴、板间中线用。 */
+export declare function spine({ frame, px, x, y, w, h }: Panel): Pt[][];
 export declare function axes({ frame, px, x, y, w, h }: Panel, texts: readonly Written[], solid: readonly Box[], ink: readonly Pt[]): Sheet[];
 //# sourceMappingURL=kit-axes.d.ts.map

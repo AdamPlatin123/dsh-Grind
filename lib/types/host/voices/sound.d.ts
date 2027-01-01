@@ -3,8 +3,8 @@
  * 这里把它们都变成播放器放得了的一段声音。
  */
 import type { AudioClip } from '../lecture/speech.js';
-/** 看开头几个字节认出是哪种声音。 */
-export declare function soundType(bytes: Buffer): string | undefined;
+/** 看开头几个字节认出是哪种声音。`bare`：说好了是没有文件头的波形，开头碰巧像 MP3 的不算。 */
+export declare function soundType(bytes: Buffer, bare?: boolean): string | undefined;
 /** 光有波形没有文件头的，补一个 WAV 头。都是 16 位单声道。 */
 export declare function withHeader(pcm: Buffer, rate: number): Buffer;
 /** 长的分几次合成，接成一段。MP3 首尾相接就能放，WAV 要把几段波形并到一个头底下。 */

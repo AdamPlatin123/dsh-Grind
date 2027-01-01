@@ -1,0 +1,1 @@
+{"version":3,"file":"evidence.d.ts","sourceRoot":"","sources":["../../../../src/model/course/evidence.ts"],"names":[],"mappings":"AAGA,OAAO,KAAK,EAAE,UAAU,EAAE,MAAM,YAAY,CAAA;AAE5C,MAAM,MAAM,OAAO,GAAG,CAAC,QAAQ,EAAE,MAAM,EAAE,MAAM,EAAE,MAAM,EAAE,KAAK,EAAE,MAAM,KAAK,OAAO,CAAA;AAalF,wBAAgB,UAAU,CAAC,OAAO,EAAE,SAAS,UAAU,EAAE,EAAE,OAAO,EAAE,OAAO,GAAG,MAAM,EAAE,CAmBrF"}

@@ -64,9 +64,8 @@ export function makeId(prefix: string): string {
 export class TtsStore {
   #config: TtsConfig = TtsConfigSchema.parse({})
   #mtimeMs = -1
-  #odd = NOTHING_ODD
-  /** 文件里有东西没读进来，再存就没了。 */
-  #lost = false
+  /** `#lost`：文件里有东西没读进来，再存就没了。 */
+  #odd = NOTHING_ODD; #lost = false
 
   constructor(readonly dir = defaultDataDir()) {}
 
