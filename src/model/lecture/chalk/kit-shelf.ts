@@ -33,10 +33,21 @@ import { SCRIPT } from './kit-script.js'
 import { LEARN } from './kit-learn.js'
 import { ANALOG } from './kit-analog.js'
 import { DIGITAL } from './kit-digital.js'
+import { HEAT } from './kit-heat.js'
+import { QUANTUM } from './kit-quantum.js'
+import { SIGNAL } from './kit-signal.js'
+import { CONTROL } from './kit-control.js'
+import { POWER } from './kit-power.js'
+import { DRAFT } from './kit-draft.js'
+import { STRUCT } from './kit-struct.js'
+import { FLOW } from './kit-flow.js'
+import { METAL } from './kit-metal.js'
+import { SKY } from './kit-sky.js'
+import { EARTH } from './kit-earth.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
-  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL])
+  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
