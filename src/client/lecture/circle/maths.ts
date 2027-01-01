@@ -42,6 +42,9 @@ function align(a: readonly string[], b: readonly string[]): [number, number][] {
 const LONGEST = 600
 export function glyphsOf(holder: Element): Glyph[] {
   const math = holder.querySelector('math')
+  // 程序不拆开，一行算一块
+  const code = holder.querySelector('.dt2-math-code')
+  if (code) return [{ leaf: code, box: boxOf(code.getBoundingClientRect()) }]
   if (!math) return []
   const laid = holder.querySelector('.katex-html')
   if (!laid) return leavesOf(math).map((leaf) => ({ leaf, box: boxOf(leaf.getBoundingClientRect()) })).filter(({ leaf, box }) => box.w > 0 && [...(leaf.textContent ?? '')].some((ch) => !SILENT.test(ch)))

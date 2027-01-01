@@ -9,7 +9,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { circleEn, circleZh } from '../../src/client/lecture/circle-text.js'
-import { pickedTex, texOf } from '../../src/client/lecture/circle/maths.js'
+import { glyphsOf, pickedTex, sourceOf, texOf } from '../../src/client/lecture/circle/maths.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { boundsOf, inBox, loopAround, loopsAround, matched, middle, regionOf, takenOf } from '../../src/client/lecture/circle/shape.js'
 import type { Box, Dot } from '../../src/client/lecture/circle/shape.js'
@@ -199,6 +199,13 @@ describe('公式里的一截写回 TeX', () => {
       expect(math(texOf(body(el))).querySelector('mrow')!.textContent, tex).toBe(body(el).textContent)
     }
   })
+  it('推导里的一行程序算一整块，圈得到，报出来是原样', () => {
+    const holder = document.createElement('span')
+    holder.innerHTML = renderTex('MOV R1, \\#2', true)
+    expect(glyphsOf(holder)).toHaveLength(1)
+    expect(sourceOf(holder)).toBe('MOV R1, #2')
+  })
+
   it('只圈住一部分：一个数就是一个数，分数两边都沾到还写成分数', () => {
     expect(pick('T = 20 + 70e^{-0.09t}', /^70$/)).toBe('70')
     expect(pick('\\frac{a+b}{c+d}', /^[ac]$/)).toBe('\\frac{a}{c}')
