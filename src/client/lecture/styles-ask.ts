@@ -46,4 +46,15 @@ export const ASK_STYLES = `
   :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask .dt2-wb-question { line-height: 1.4; }
   :is(.dt2-wb-item[data-main], .dt2-wb-twins) + .dt2-wb-item .dt2-wb-ask .dt2-answer-row { margin-top: 0; }
 }
+/* 随堂题先盖住白板：只接管白板视口，dock 的 z-index 2 仍在上层；板内的高 z 层先各自封层。 */
+.dt2-wb-board-wrap:has(> .dt2-wb-closed) { isolation: isolate; }
+.dt2-wb-board-wrap:has(> .dt2-wb-closed) > .dt2-wb-board { isolation: isolate; }
+.dt2-wb-closed { position: absolute; inset: 0; z-index: 1; display: flex; overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 4vw, 40px); background: var(--dt2-bg); }
+.dt2-wb-closed[data-peek] { overflow: visible; background: transparent; pointer-events: none; }
+.dt2-wb-closed:focus { outline: none; }
+.dt2-wb-closed-card { width: min(680px, 100%); margin: auto; display: flex; flex-direction: column; gap: 12px; }
+.dt2-wb-closed[data-peek] > .dt2-wb-closed-card { max-height: 100%; overflow: auto; pointer-events: auto; }
+.dt2-wb-closed-note { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.dt2-wb-closed .dt2-wb-ask { animation: dt2-arrive 420ms var(--dt2-spring) both; }
+.dt2-wb-peek { align-self: flex-start; min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; }
 `
