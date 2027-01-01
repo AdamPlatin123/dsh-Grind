@@ -74,18 +74,18 @@ function other(peer: Chalk | undefined, zh: boolean, mine: readonly Frame[]): Re
 
 const keyOf = ({ of, name }: Dial): string => (of ? of + '.' + name : name)
 
-export function View({ scene, peer, zh, narrow, hidden, edit, pick }: ChalkViewProps): ReactNode {
+export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: ChalkViewProps): ReactNode {
   const { host, width } = useWidth(narrow)
   const root = useId().replace(/[^\w-]/g, '')
   const w = Math.max(280, Math.min(680, Math.round(width || (narrow ? 350 : 640))))
   const held = useRef<{ mark: Mark; panel: Panel; frames: readonly Frame[] } | undefined>(undefined)
   const { kit, board, paper } = useMemo(() => {
-    const kit = new Kit(scene, zh, hidden), own = kit.board()
+    const kit = new Kit(scene, zh, hidden, cover), own = kit.board()
     // 手还按着，坐标轴就不许动，不然点会从手指底下跑掉
     const hold = held.current ? new Map(held.current.frames.map((frame) => [frame.id, frame])) : other(peer, zh, own.frames)
-    const board = hold?.size ? new Kit(scene, zh, hidden).board(hold) : own
+    const board = hold?.size ? new Kit(scene, zh, hidden, cover).board(hold) : own
     return { kit, board, paper: place(board, w) }
-  }, [scene, peer, zh, hidden, w])
+  }, [scene, peer, zh, hidden, cover, w])
   const svg = useRef<SVGSVGElement>(null)
   const dials = useSpans(kit.dials())
   // 点名猜哪个读数，不是要点亮图上哪一件
@@ -142,7 +142,7 @@ export function View({ scene, peer, zh, narrow, hidden, edit, pick }: ChalkViewP
   const clip = (frame: string): string => root + '-' + String(board.frames.findIndex(({ id }) => id === frame))
   return <div ref={host} className="dt2-kit">
     <style>{STYLE}</style>
-    <svg ref={svg} viewBox={'0 0 ' + paper.w + ' ' + paper.h} role="img" aria-label={hidden ? undefined : [scene.title, ...board.reads.map(({ text, value, unit }) => text + ' ' + shown(value) + unit)].filter(Boolean).join(zh ? '，' : ', ')}>
+    <svg ref={svg} viewBox={'0 0 ' + paper.w + ' ' + paper.h} role="img" aria-label={hidden ? undefined : [scene.title, ...board.reads.filter(({ id }) => !cover?.includes(id)).map(({ text, value, unit }) => text + ' ' + shown(value) + unit)].filter(Boolean).join(zh ? '，' : ', ')}>
       <defs>{paper.panels.map(({ frame, x, y, w: pw, h }) => <clipPath key={frame.id} id={clip(frame.id)}><rect x={x} y={y - 2} width={pw} height={h + 4} /></clipPath>)}</defs>
       {paper.rules.map((item, i) => <g key={i} opacity={item.k === 'line' && item.w < 1 ? 0.28 : 1}><Shape item={item} clip={clip} /></g>)}
       {[...groups].map(([owner, items]) => <g key={owner} data-chalk-id={owner} data-dim={focus.length && !lit(owner) ? '' : undefined}
@@ -160,7 +160,7 @@ export function View({ scene, peer, zh, narrow, hidden, edit, pick }: ChalkViewP
       })}
     </svg>
     {board.reads.length > 0 && <div className="dt2-kit-reads">{board.reads.map(({ id, text, value, unit, options }) =>
-      <span key={id}><Term text={text} />{' = '}<b>{hidden ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}</b></span>)}</div>}
+      <span key={id}><Term text={text} />{' = '}<b>{hidden || cover?.includes(id) ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}</b></span>)}</div>}
     {edit && own.length > 0 && <div className="dt2-kit-dials">
       {own.slice(0, 3).map(slider)}
       {own.length > 3 && <details><summary>{zh ? '更多条件' : 'More values'}</summary>{own.slice(3).map(slider)}</details>}

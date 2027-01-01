@@ -74,7 +74,7 @@ export const CALCULUS: readonly Material[] = [
   }),
   material<{ f: string; g: string; from: number; to: number }>({
     name: 'area-between', title: ['两条线夹住的面积', 'Area between curves'], course: 'calculus',
-    cue: /(?<!不)定积分|曲边梯形|围成(?:的)?(?:图形|面积|区域)|面积.{0,6}积分|definite integral|area (?:under|between|enclosed)/i,
+    cue: /(?<!不)定积分|曲边梯形|围[成住](?:的)?(?:图形|面积|区域)|面积.{0,6}积分|definite integral|area (?:under|between|enclosed)/i,
     shows: 'the region between y = f(x) and y = g(x) from one x to another, with its area. g is 0 for the area down to the axis',
     inputs: { f: { value: 'x', is: 'upper formula' }, g: { value: '0', opt: true, is: 'lower formula' }, from: num(0, -100, 100, ['从', 'from']), to: num(2, -100, 100, ['到', 'to']) },
     check: ({ from, to }) => (from >= to ? 'from has to be less than to' : undefined),

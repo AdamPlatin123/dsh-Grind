@@ -90,11 +90,15 @@ function sidesOf(tex: string): Sides | undefined {
   }
 }
 
+/** 一边是十进制，一边是它的二进制：128 = 10000000 是对的。 */
+const inBits = (ten: Side, two: Side): boolean => { const bits = two.text.replace(/[\s{}]|\\[,;! ]/g, ''); return /^[01]{2,}(?:\.[01]+)?$/.test(bits) && ten.expr !== undefined && parseInt(bits.replace('.', ''), 2) / 2 ** (bits.split('.')[1]?.length ?? 0) === valueOf(ten.expr) }
+
 /** 相邻两项对不对得上。`linked`：前面已经在一路往下算了，不会是方程。 */
 function wrongPair(left: Side, right: Side, about: boolean, linked: boolean, exact: boolean): string | undefined {
   if (!left.expr || !right.expr) return undefined
   const said = JSON.stringify(`${left.text} ${about ? '≈' : '='} ${right.text}`)
   if (left.expr.letters.size === 0 && right.expr.letters.size === 0) {
+    if (inBits(left, right) || inBits(right, left)) return undefined
     return sameNumber(left.expr, right.expr, about, exact) ? undefined : `${said} is wrong: the left side is ${numberText(valueOf(left.expr))}, the right side is ${numberText(valueOf(right.expr))}`
   }
   if (about || !neverSame(left.expr, right.expr)) return undefined

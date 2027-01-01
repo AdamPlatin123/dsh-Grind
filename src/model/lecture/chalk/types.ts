@@ -67,6 +67,8 @@ export interface ChalkViewProps {
   edit?:((change:Omit<Revise,'type'|'target'>)=>void)|undefined
   /** Nothing about the result in SVG, DOM, title or aria while hidden. */
   hidden:boolean
+  /** Readings of a kit board nobody has worked out yet. They stand as "?". */
+  cover?:readonly string[]|undefined
   /** The picture of a quiz or homework question, always with `hidden`. The
    * construction is part of what is given, so it stays. Only results go. */
   asked?:boolean|undefined

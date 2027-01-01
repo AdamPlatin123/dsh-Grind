@@ -62,7 +62,7 @@ export const FORCE: readonly Material[] = [
   }),
   material<{ v: number; angle: number; h: number; g: number; t: number }>({
     name: 'projectile', title: ['抛体运动', 'Projectile motion'], course: 'mechanics',
-    cue: /平抛|斜抛|抛体|抛物运动|projectile|thrown (?:horizontally|at an angle)/i,
+    cue: /平抛|斜抛|抛体|抛物运动|水平[^。，]{0,8}(?:扔|抛|丢|飞)出|projectile|thrown (?:horizontally|at an angle)/i,
     shows: 'the path of a thrown body with its velocity split into a level part that never changes and an upright part that gravity changes. Drag the body along the path',
     inputs: { v: num(10, 1, 100, ['初速度', 'launch speed'], { step: 1, unit: 'm/s' }), angle: num(0, -60, 85, ['抛出角度（0 是平抛）', 'launch angle (0 = level)'], { step: 5, unit: '°' }), h: num(5, 0, 200, ['抛出高度', 'launch height'], { step: 1, unit: 'm' }), g: G, t: num(0.5, 0, 30, ['看第几秒', 'time shown'], { step: 0.05, unit: 's', opt: true }) },
     check: ({ h, angle }) => (h === 0 && angle <= 0 ? 'from height 0 the angle has to be above 0' : undefined),

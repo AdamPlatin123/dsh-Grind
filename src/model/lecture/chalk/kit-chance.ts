@@ -59,7 +59,7 @@ export const CHANCE: readonly Material[] = [
   }),
   material<{ data: number[] }>({
     name: 'data-dots', title: ['一组数的中心和散开', 'Centre and spread of data'], course: 'probability',
-    cue: /平均数|中位数|众数|离散程度|(?:样本|数据|一组数)的?(?:方差|标准差)|方差(?:和|与|、)标准差|\bmedian\b|variance and standard deviation|spread of (?:the )?data/i,
+    cue: /中位数|众数|离散程度|(?:数据|一组数)的?(?:平均数|方差|标准差)|平均数(?:和|与|、)中位数|方差(?:和|与|、)标准差|\bmedian\b|variance and standard deviation|spread of (?:the )?data/i,
     shows: 'each number as a dot, the mean as the balance point, the median in the middle, and how far each dot is from the mean',
     inputs: { data: { value: [2, 3, 3, 4, 8], most: 20, is: 'the numbers' } }, end: 1,
     check: ({ data }) => (new Set(data).size < 2 ? 'give at least two different numbers' : undefined),

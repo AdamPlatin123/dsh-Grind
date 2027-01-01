@@ -8,7 +8,7 @@ import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { unpictured } from '../../model/lecture/pictured.js'
 import { unseen } from '../../model/lecture/seen.js'
 import type { SegmentKind, Step } from '../../model/lecture/types.js'
-import { drawingsOn, drawsHere, undrawnMaterial } from '../../model/lecture/undrawn.js'
+import { drawingsOn, drawsHere, sideless, undrawnMaterial } from '../../model/lecture/undrawn.js'
 import { motionless } from './physics.js'
 
 interface Part { readonly kind: SegmentKind; readonly title: string; readonly steps: readonly Step[]; readonly last?: boolean | undefined; readonly onBoard: ReadonlyMap<string, Element> }
@@ -25,8 +25,10 @@ export function drawingNudge(): (lesson: string, part: Part, opening: string, co
       times.set(key, before + 1)
       return before < 2 ? name : undefined
     }
+    const wrong = sideless(part)
+    if (wrong && twice('a tree drawn as a graph')) return { undrawn: wrong }
     const lab = drawsHere(steps, onBoard, false) ? undefined : twice(omittedModel(title, steps, opening, context))
-    const found = lab ? undefined : undrawnMaterial({ kind, title, steps, onBoard })
+    const found = lab ? undefined : undrawnMaterial({ kind, title, steps, onBoard, topic: context[0] })
     const shelved = twice(found?.material.name) && found?.message
     const shape = unpictured({ kind, steps, onBoard })
     return {

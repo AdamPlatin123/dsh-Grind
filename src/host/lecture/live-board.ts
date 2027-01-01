@@ -6,6 +6,7 @@
  */
 import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
+import { spokenIn, standing } from '../../model/lecture/chalk/kit-said.js'
 import { materialLine, materialOf, materialsIn } from '../../model/lecture/chalk/kit-shelf.js'
 import { engines } from '../../model/lecture/chalk/registry.js'
 import { facts } from '../../model/lecture/chalk/state.js'
@@ -78,6 +79,9 @@ export function liveFacts(steps: readonly Step[], onBoard: ReadonlyMap<string, E
     noteElement(known, action)
     if (action.type !== 'chalk' && action.type !== 'revise') return []
     const scene = known.get(action.type === 'chalk' ? action.id : action.target)
-    return scene?.type === 'chalk' ? [`step ${i + 1}: ${facts(scene, false)}`] : []
+    if (scene?.type !== 'chalk') return []
+    const left = standing(scene, false, steps.map((one) => spokenIn(one)).join(' ; '))
+    // 没说到的数，图上先写成「?」：导师要知道，说出来它才露
+    return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture until a line does: ${left.join(', ')}` : ''}`]
   }))
 }

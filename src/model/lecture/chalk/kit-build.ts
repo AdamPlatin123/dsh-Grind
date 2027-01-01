@@ -55,7 +55,8 @@ export class Kit {
   private readonly fixed = new Set<string>()
   readonly secrets = new Set<string>()
 
-  constructor(private readonly scene: Chalk, private readonly zh: boolean, private readonly hidden: boolean) {
+  /** `cover`：还没讲到的几个读数，连图上用到它们的字一起写成「?」。 */
+  constructor(private readonly scene: Chalk, private readonly zh: boolean, private readonly hidden: boolean, private readonly cover: readonly string[] = []) {
     const z: Say = (cn, en) => (zh ? cn : en)
     for (const knob of scene.vars ?? []) this.knobs.push(knob)
     const own = scene.parts.filter(({ kind }) => kind !== 'use')
@@ -80,7 +81,7 @@ export class Kit {
       // 一帧一帧换着露的（有 show 又有 hide），最后一帧就是末步，不再多出一张空的
       const last = part.show ?? part.hide
       if (last !== undefined && part.each === undefined && !(id && this.fixed.has(id))) this.end = Math.max(this.end, Math.round(this.num(id, part, part.show === undefined ? 'hide' : 'show')))
-      if (part.kind !== 'read') continue
+      if (part.kind !== 'read' || (!hidden && !cover.includes(id ? id + '/' + part.id : part.id))) continue
       const { lets, values } = this.scopes.get(id)!, is = String(part.is ?? '')
       for (const name of is.match(/[\p{L}_][\p{L}\p{N}_]*/gu) ?? []) if (lets.has(name)) this.secrets.add(`${id}/${name}`)
       if (!values.has(is)) this.secrets.add(`${id}=${bare(is)}`)
@@ -148,7 +149,7 @@ export class Kit {
     if (typeof text !== 'string') return text === undefined ? '' : String(text)
     let covered = false
     const out = filled(text, (source) => {
-      if (this.hidden && this.tells(scope, source)) { covered = true; return 0 }
+      if (this.secrets.size && this.tells(scope, source)) { covered = true; return 0 }
       return this.value(scope, source, loop, where)
     }, (n, digits) => { if (!covered) return shown(n, digits); covered = false; return '?' })
     return out.replace(/\\n/g, '\n')
@@ -186,7 +187,9 @@ export class Kit {
     for (const frame of frames) { const { x, y } = hold?.get(frame.id) ?? {}; if (x && y) { frame.x = x; frame.y = y } }
     // 横轴变长了，曲线也得接着画到头
     if (frames.some(({ x }, i) => before[i] !== undefined && x?.join() !== before[i])) now = this.marks(frames)
-    return { frames: frames.filter((frame) => now.some((mark) => mark.frame === frame.id) || frame.kind !== 'space'), marks: now, reads: this.reads(), end: this.end, at: this.at, notes: this.notes }
+    return { frames: frames.filter((frame) => now.some((mark) => mark.frame === frame.id) || frame.kind !== 'space'), marks: now, reads: this.reads(), end: this.end, at: this.at,
+      // 图下那句话说的是结果：一步步来的，走到最后才说；让学生先猜的时候不说
+      notes: this.at >= this.end && !this.hidden && !this.cover.length ? this.notes : [] }
   }
 
   /** 素材里的一件，能单独点亮：`m.root1`。 */
@@ -197,8 +200,9 @@ export class Kit {
   /** 能单独点亮的都有谁，点错了好告诉导师。 */
   partsOf(name: string): string[] { return [...new Set(this.scopes.get(name)?.parts.flatMap(({ id, kind }) => (/^(?:let|read|axes|space|lanes)$/.test(kind) || /\d_|\d\d/.test(id) ? [] : [id])))] }
 
-  private reads(): Read[] {
-    return [...this.scopes.values()].flatMap(({ id, parts }) => parts.filter(({ kind }) => kind === 'read').filter((part) => this.visible(id, part, new Map())).map((part) => {
+  /** `all`：还没走到那一步、图下没列出来的也算，图上的字可能已经用到它。 */
+  reads(all = false): Read[] {
+    return [...this.scopes.values()].flatMap(({ id, parts }) => parts.filter(({ kind }) => kind === 'read').filter((part) => all || this.visible(id, part, new Map())).map((part) => {
       const options = Array.isArray(part.options) ? part.options.map(String) : undefined
       return { id: id ? id + '/' + part.id : part.id, text: this.words(id, part.text ?? part.id, new Map(), part.id), value: this.num(id, part, 'is'), unit: String(part.unit ?? ''), options, first: part.ask === true }
     }))

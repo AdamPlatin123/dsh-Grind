@@ -1,6 +1,6 @@
 /** 操作系统和计算机组成原理的素材。 */
 import { num, p } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { material, type Material, type Say } from './kit-types.js'
 import type { Part } from './types.js'
 
 const STATES = ['new', 'ready', 'running', 'waiting', 'done'] as const
@@ -39,6 +39,19 @@ export function cacheRun(blocks: readonly number[], sets: number, ways: number):
   })
 }
 const bin = (v: number, n: number): string => Math.floor(v).toString(2).padStart(n, '0')
+
+/** 带小数的：小数点左边是 1、2、4，右边是 1/2、1/4、1/8。 */
+function fraction(value: number, z: Say): Part[] {
+  const [head = '0', tail = ''] = Math.abs(value).toString(2).split('.'), bits = [...head, ...tail], point = head.length, x = (i: number): number => i + (i >= point ? 0.45 : 0), wide = x(bits.length - 1), weight = (i: number): string => (i < point ? String(2 ** (point - 1 - i)) : '1/' + String(2 ** (i - point + 1)))
+  const on = bits.flatMap((bit, i) => (bit === '1' ? [weight(i)] : []))
+  return [
+    p('space', 'sheet', { x: [Math.min(-0.9, (wide - 5) / 2), Math.max(wide + 0.7, (wide + 5) / 2)], y: [-2.2, 0.7] }),
+    ...bits.flatMap((bit, i) => [p('box', `bit${i}`, { x: x(i), y: 0, w: 1, h: 1, square: true, text: bit, fill: bit === '1', tone: i < point ? 'blue' : 'green' }), p('text', `weight${i}`, { x: x(i), y: -0.5, text: weight(i), side: 'below', tone: 'muted' })]),
+    p('dot', 'point', { x: point - 0.275, y: -0.4, tone: 'ink' }),
+    ...(on.length <= 6 ? [p('text', 'sum', { x: wide / 2, y: -1.95, text: `${value < 0 ? '−(' : ''}${on.join(' + ')}${value < 0 ? ')' : ''} = {${value}}`, tone: 'ink', secret: true })] : []),
+    p('read', 'value', { is: value, text: z('这个数', 'the number'), ask: true }),
+  ]
+}
 
 export const SYSTEM: readonly Material[] = [
   material<{ path: string[] }>({
@@ -185,10 +198,11 @@ export const SYSTEM: readonly Material[] = [
   material<{ value: number; width: string }>({
     name: 'binary-digits', title: ['二进制的每一位', 'The bits of a number'], course: 'computer organization',
     cue: /二进制|补码|原码|反码|进制转换|位权|binary (?:number|representation)|two'?s complement|bit weight/i,
-    shows: 'a whole number in bits with the weight of each place. The top place counts as minus, so negative numbers fit too',
-    inputs: { value: num(-6, -32768, 32767, ['数', 'number'], { step: 1 }), width: { value: '8', pick: ['4', '8', '16'], opt: true, is: 'bits' } },
-    check: ({ value, width }) => { const n = Number(width); return !Number.isInteger(value) || value < -(2 ** (n - 1)) || value >= 2 ** (n - 1) ? `this number does not fit into ${n} bits` : undefined },
+    shows: 'a number in bits with the weight of each place. In a whole number the top place counts as minus, so negative numbers fit too; a number with a fraction is written with places after the point',
+    inputs: { value: num(-6, -32768, 32767, ['数', 'number'], { step: 1 }), width: { value: '8', pick: ['4', '8', '16'], opt: true, is: 'bits, for whole numbers' } },
+    check: ({ value, width }) => { const n = Number(width); if (!Number.isInteger(value)) return Math.abs(value) >= 64 || !Number.isInteger(value * 64) ? 'a number with a fraction has to stay below 64 and end within six places after the point; take float-bits for others' : undefined; return value < -(2 ** (n - 1)) || value >= 2 ** (n - 1) ? `this number does not fit into ${n} bits` : undefined },
     parts: ({ value, width }, z) => {
+      if (!Number.isInteger(value)) return fraction(value, z)
       const n = Number(width), bits = bin(value < 0 ? value + 2 ** n : value, n).split(''), rows = n > 8 ? 2 : 1, per = n / rows, gap = 2.1
       const on = bits.flatMap((bit, i) => (bit === '1' ? [(i ? 1 : -1) * 2 ** (n - 1 - i)] : []))
       return [
