@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { joined } from '../../../model/lecture/cut.js'
 import { gapsOf, lastHeard, openRetell, TELL_LENGTH, TELL_LINES } from '../../../model/lecture/retell.js'
 import type { Gap, HeardRetell } from '../../../model/lecture/retell.js'
-import { aloudOf, shownOf } from '../../../model/lecture/said.js'
+import { aloudOf, linesOf } from '../../../model/lecture/said.js'
 import type { Sentence } from '../../../model/lecture/said.js'
 import { stepActions, stepKey } from '../../../model/lecture/types.js'
 import type { Circled, LectureView, Retell, ToldLine } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
+import { saidIn } from '../playing.js'
 import type { Picked, Ring } from './pen.js'
 import { useTalk } from './tell-talk.js'
 import type { Talk } from './tell-talk.js'
@@ -76,7 +77,9 @@ export function saysAbout({ segments }: LectureView, at: string): Sentence[] {
   const start = side === 'v' ? made.beside : made.do
   const target = start && 'id' in start ? start.id : undefined
   const more = target === undefined ? [] : segment.steps.slice(Number(step) + 1).filter(({ do: action }) => action && 'target' in action && action.target === target)
-  return [made, ...more].map(({ say }) => ({ text: shownOf(say), aloud: aloudOf(say) })).filter(({ text }) => text).slice(0, 4)
+  // 仍然最多回听四步。和上课时用同一段上下文分句，才能复用已经合成的声音。
+  const around = saidIn({ segment })
+  return [made, ...more].filter(({ say }) => say.trim()).slice(0, 4).flatMap(({ say }) => linesOf(say, around))
 }
 /** 换他来讲时，白板先翻到第一张图那里：指着图讲最好讲。导师讲错了、整张划掉的不算。 */
 function firstPicture({ segments }: LectureView): string | undefined {

@@ -11,7 +11,7 @@ import { splitVerdict } from '../../../model/lecture/instant.js'
 import type { Locale, Segment } from '../../../model/lecture/types.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { BREATH_MS } from '../playing.js'
-import { CMU, localFonts, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
+import { CMU, localFonts, RATES, setBoardPrefs, SIZES, SYSTEM, TRYING, useBoardPrefs } from '../prefs.js'
 import { Line, LineWithTerms, termPattern } from '../../ui/words.js'
 import { useLocale, useText } from '../text.js'
 import { choosePictures, usePictureChoice } from '../pictures.js'
@@ -56,8 +56,8 @@ export interface ControlsProps {
   readonly onRedraw?: (() => void) | undefined
   /** 打开旁边的对话。右侧栏里没有这一栏，就不给。 */
   readonly onChat?: (() => void) | undefined
-  /** 试听课讲到举手这一步：让「举手提问」亮一下。 */
-  readonly handStep?: string | undefined
+  /** 试听课讲到这两步时，让说到的那个按钮亮一下。 */
+  readonly hints?: { readonly circle: string; readonly hand: string } | undefined
   /** 存下来的文件里没有导师在：不能举手，也不找图。 */
   readonly shared?: boolean
   /** 只能回看：不能举手，也没有准备好的问话。 */
@@ -68,7 +68,6 @@ export interface ControlsProps {
   readonly quick?: { readonly items: readonly Quick[]; readonly note?: string | undefined } | undefined
 }
 
-const RATES = [0.8, 1, 1.25, 1.5, 2]
 
 /** 白板的字体和大小。列出来的都是这台机器上真有的，没有想要的就自己填名字。 */
 function Type(): ReactNode {
@@ -138,11 +137,11 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
           {listen === 'sound' && <VoicePick locale={locale} ownOnly={shared} />}
           {listen !== 'read' && <><div className="dt2-wb-pop-row">{copy.pace}
             <div className="dt2-seg" data-at={view.pace === 'step' ? 1 : 0}>
-              {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => player.setPace(pace)}>{copy[pace]}</button>)}
+              {(['flow', 'step'] as const).map((pace) => <button key={pace} type="button" className="dt2-seg-item" aria-pressed={view.pace === pace} onClick={() => setBoardPrefs({ pace })}>{copy[pace]}</button>)}
             </div>
           </div>
           <div className="dt2-wb-pop-row">{copy.speed}
-            <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => player.setRate(rate)}>{rate}×</button>)}</div>
+            <div className="dt2-wb-rates">{RATES.map((rate) => <button key={rate} type="button" className="dt2-btn dt2-btn-quiet" aria-pressed={view.rate === rate} onClick={() => setBoardPrefs({ rate })}>{rate}×</button>)}</div>
           </div></>}
           <div className="dt2-wb-pop-row">{copy.trying}
             <div className="dt2-seg" data-of="3" data-at={TRYING.indexOf(trying)}>
@@ -186,7 +185,7 @@ function restoreVisible(button:HTMLButtonElement) {
 }
 
 export function Controls(props: ControlsProps): ReactNode {
-  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, handStep, pen, shared = false, still = shared, quick } = props
+  const { player, view, tutorRunning, question, onPlay, onAsk, onMore, lost = false, onRedraw, onChat, hints, pen, shared = false, still = shared, quick } = props
   const copy = useText()
   const [busy, setBusy] = useState(false)
   const ask = async (text: string): Promise<void> => { setBusy(true); try { await onAsk(text) } finally { setBusy(false) } }
@@ -270,7 +269,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = own ? beat?.step.say ?? '' : asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide
+    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? (props.waitingAnswer ? copy.thinking : copy.preparingNext) : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide
     // 马上回的那句已经写在板上的气泡里了，这里只说对不对
     : beat?.segment.instant ? splitVerdict(beat.segment.steps[0]?.say ?? '').verdict ?? copy.saidAbove : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */
@@ -316,7 +315,7 @@ export function Controls(props: ControlsProps): ReactNode {
             {copy.ways.map(([label, text]) => <button key={label} type="button" className="dt2-chip" title={text} disabled={busy} data-dt2-wb-way={label} onClick={() => { void ask(text) }}>{label}</button>)}
             <button type="button" className="dt2-chip dt2-wb-doubt" title={copy.doubt[1]} disabled={busy} data-dt2-wb-way="doubt" onClick={() => { void ask(copy.doubt[1]) }}><Icon name="alert" size={15} />{copy.doubt[0]}</button>
           </div>}
-          <AnswerRow key={pen?.written ? 'written' : 'typed'} symbols hand={handStep === undefined && (pen?.written ?? true)} autoFocus placeholder={own ? copy.workHint : copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={ask}>
+          <AnswerRow key={pen?.written ? 'written' : 'typed'} symbols hand={hints === undefined && (pen?.written ?? true)} autoFocus placeholder={own ? copy.workHint : copy.questionPlaceholder} send={copy.send} disabled={busy} onSend={ask}>
             <button type="button" className="dt2-btn dt2-btn-quiet" onClick={() => player.resume()}>{own ? copy.workBack : copy.cancel}</button>
           </AnswerRow>
           {!own && <EffortPick choices={props.efforts} disabled={busy} />}
@@ -337,8 +336,8 @@ export function Controls(props: ControlsProps): ReactNode {
           </div>
           <div className="dt2-wb-main">{main()}</div>
           <div className="dt2-wb-side">
-            {started && pen && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="circle" title={copy.circleTip} aria-label={copy.circle} onClick={pen.start}><Icon name="circle" /><span className="dt2-wb-hand-label">{copy.circle}</span></button>}
-            {started && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === handStep ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
+            {started && pen && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === hints?.circle ? '' : undefined} data-dt2-wb-act="circle" title={copy.circleTip} aria-label={copy.circle} onClick={pen.start}><Icon name="circle" /><span className="dt2-wb-hand-label">{copy.circle}</span></button>}
+            {started && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-hint={beat && beat.key === hints?.hand ? '' : undefined} data-dt2-wb-act="interrupt" title={copy.interrupt} aria-label={copy.interrupt} onClick={() => player.interrupt()}><Icon name="hand" /><span className="dt2-wb-hand-label">{copy.interrupt}</span></button>}
             <Tune {...props} />
           </div>
         </div>

@@ -1,5 +1,8 @@
 /** 自己接的配音服务：每一家都用假的服务念一遍，看地址、钥匙、要念的字发得对不对，回来的声音认不认得出。没有连外网。 */
 import { createHash } from 'node:crypto'
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { aliyunUrl, awsHeaders, huaweiHeaders, mobvoiSign, tencentHeaders } from '../../src/host/voices/sign.js'
@@ -58,6 +61,7 @@ const EXPECT: Readonly<Record<string, readonly [string, (sent: Sent) => Response
   aivis: ['http://127.0.0.1:10101/audio_query?text=', ({ url }) => (url.includes('audio_query') ? json({ accent_phrases: [] }) : sound(WAV, 'audio/wav'))],
   alltalk: ['http://127.0.0.1:7851/api/tts-generate', ({ url }) => (url.includes('generate') ? json({ status: 'generate-success', output_file_url: '/audio/one.wav' }) : sound(WAV, 'audio/wav'))],
   cosyvoice: ['http://127.0.0.1:50000/inference_sft', () => sound(PCM, 'text/plain')],
+  'breeze-home': ['http://127.0.0.1:7860/v1/audio/speech', () => sound(PCM, 'audio/pcm')],
 }
 
 async function read(url: string, init: RequestInit): Promise<Sent> {
@@ -144,6 +148,47 @@ describe('以前的配置和自己填的', () => {
     expect(sent[0]).toMatchObject({ url: 'https://voice.example.com/v1/audio/speech', body: JSON.stringify({ model: 'tts-1', input: 'hello', voice: 'alloy', response_format: 'wav' }) })
   })
 
+  it('0.5.0 时接好的，地址末尾不是 v1 也还念得出来', async () => {
+    const { net, sent } = fake(({ url }) => (url === 'https://gate.example.com/openai/v1/audio/speech' ? sound(WAV, 'audio/wav') : json({ detail: 'Not Found' }, 404)))
+    const clip = await say({ baseUrl: 'https://gate.example.com/openai', apiKey: KEY, model: 'tts-1', responseFormat: 'wav' }, { voice: 'alloy' }, 'hello', net)
+    expect(clip.contentType).toBe('audio/wav')
+    expect(sent.map(({ url }) => url)).toEqual(['https://gate.example.com/openai/audio/speech', 'https://gate.example.com/openai/v1/audio/speech'])
+  })
+
+  it('回来的是没有文件头的波形，补上再放；开头碰巧像 MP3 的也不认错', async () => {
+    const bare = Buffer.concat([Buffer.from([0xff, 0xff, 0x02, 0x00]), PCM])
+    for (const [type, rate] of [['audio/pcm', 24000], ['audio/L16; rate=16000', 16000]] as const) {
+      const clip = await say({ baseUrl: 'https://voice.example.com', model: 'm', responseFormat: 'wav' }, { voice: 'a' }, 'hello', fake(() => sound(bare, type)).net)
+      expect([clip.contentType, clip.audio.readUInt32LE(24), clip.audio.length]).toEqual(['audio/wav', rate, 44 + bare.length])
+    }
+  })
+
+  it('自己电脑上的 Breeze：一次只发一句，声音可以是一段录音，也可以是一句描述', async () => {
+    const file = join(await mkdtemp(join(tmpdir(), 'dt2-breeze-')), 'teacher.wav')
+    await writeFile(file, WAV)
+    const forms: FormData[] = []
+    let [busy, most] = [0, 0]
+    const send = (async (_url: string, { body }: RequestInit) => {
+      busy += 1
+      most = Math.max(most, busy)
+      forms.push(body as FormData)
+      await new Promise((done) => setTimeout(done, 5))
+      busy -= 1
+      return sound(PCM, 'audio/pcm')
+    }) as unknown as typeof fetch
+    const net: Net = { send, signal: new AbortController().signal }
+    const home = service(kindOf('breeze-home')!)
+    await Promise.all([say(home, { voice: `${file}###这是录音里的话` }, '第一句', net), say(home, { voice: '平稳的女老师' }, '第二句', net)])
+    expect(most).toBe(1)
+    const withRecording = forms.find((one) => one.get('text') === '第一句')!
+    expect([(withRecording.get('ref_audio') as File).name, withRecording.get('ref_text'), withRecording.get('instruction')]).toEqual(['teacher.wav', '这是录音里的话', null])
+    expect(forms.find((one) => one.get('text') === '第二句')!.get('instruction')).toBe('平稳的女老师')
+    // 不是录音的文件不往外发
+    await writeFile(file, 'not a recording, just words')
+    await expect(say(home, { voice: `${file}###话` }, '第三句', net)).rejects.toThrow('reference recording')
+    expect(forms).toHaveLength(2)
+  })
+
   it('自己填的接口：引号和换行不会弄坏请求', async () => {
     const { net, sent } = fake(() => json({ result: { wav: b64(WAV) } }))
     const tricky = '他说："好"\n第二行'
@@ -214,6 +259,9 @@ describe('取回全部声音', () => {
     expect(await voicesFrom(service(kindOf('stepfun')!), '你好', step.net)).toEqual([{ voice: 'cixingnansheng', name: '磁性男声', about: '沉稳' }])
     const voicevox = fake(() => json([{ name: '四国めたん', styles: [{ name: 'ノーマル', id: 2 }] }]))
     expect(await voicesFrom(service(kindOf('voicevox')!), 'こんにちは', voicevox.net)).toEqual([{ voice: '2', name: '四国めたん ノーマル', about: '' }])
+    const breeze = fake(() => json({ voices: [{ voice_id: 'voc_1', name: 'Lin', origin: 'designed', language_code: 'zh', gender: 'female' }], has_more: false }))
+    expect(await voicesFrom(service(kindOf('breeze')!), '你好', breeze.net)).toEqual([{ voice: 'voc_1', name: 'Lin', about: 'zh · female' }])
+    expect([breeze.sent[0]!.url, breeze.sent[0]!.headers.get('xi-api-key')]).toEqual(['https://api.breeze.blue/v1/voices?page_size=100&language_code=zh', KEY])
   })
 })
 

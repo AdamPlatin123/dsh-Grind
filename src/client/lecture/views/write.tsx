@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { findSnippet, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
+import { findSnippet, lineUnits, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
 import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/types.js'
 import { closing, Held, opening } from '../../ui/hold.js'
@@ -14,6 +14,8 @@ import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
 import type { Beat } from '../../../model/lecture/order.js'
+import { uncoded } from '../../../model/lecture/loose.js'
+import { shownOf } from '../../../model/lecture/said.js'
 import { LevelSetup } from './plot-level.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
@@ -24,7 +26,7 @@ import { ease, progressAt, useProgress } from './progress.js'
 export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly index: number; readonly shown?: boolean }): ReactNode {
   if (unit.kind === 'math') return <span data-u={index} className={shown ? 'dt2-wb-math dt2-wb-on' : 'dt2-wb-math'} dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />
   if (unit.ch === '\n') return <span data-u={index}><br /></span>
-  return <span data-u={index} className={shown ? 'dt2-wb-on' : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
+  return <span data-u={index} className={shown ? (unit.code ? 'dt2-wb-on dt2-wb-code' : 'dt2-wb-on') : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
 
 /** 公式和贴着它的标点捆在一起，别让逗号掉到下一行开头。`first`：这一行第一个字在整块里是第几个。 */
@@ -44,6 +46,11 @@ export function heldUnits(units: readonly Unit[], first: number, shown?: boolean
   }
   return out
 }
+
+/** 导师说的话摆在板上。每个字有编号，和便签一样能圈、能划、能在旁边写。 */
+export const Spoken = memo(function Spoken({ text }: { readonly text: string }): ReactNode {
+  return <div className="dt2-wb-spoken dt2-wb-line"><div className="dt2-wb-line-body">{heldUnits(lineUnits(uncoded(shownOf(text))), 0, true)}</div></div>
+})
 
 /** 圈边上的一句：接在第几个字所在的那一行底下。 */
 interface Beside { readonly mark: At<MarkAction>; readonly from: number; readonly no: number }

@@ -38,7 +38,7 @@ try {
   await shot('52-paper-ready')
   await click('[data-dt2-action="tick-all"]')
   await sleep(300)
-  check('一章都没勾：先不能开始', await page.eval(() => document.querySelector('[data-dt2-action="start-topic"]').disabled))
+  check('一章都没勾：先不能开始', await page.eval(() => document.querySelector('[data-dt2-form="new-topic"]').dataset.ready !== 'true'))
   await page.eval(() => [...document.querySelectorAll('.dt2-toc-row')].find((row) => row.innerText.includes('第二章')).click())
   await sleep(500)
   check('只勾第二章：下面两节一起勾上，一共 4 页', (await $('.dt2-paper-head')).includes('选了 4 页') && await page.eval(() => document.querySelectorAll('.dt2-toc-row[data-ticked="all"]').length) === 3, (await $('.dt2-paper-head')).replace(/\s+/g, ' '))

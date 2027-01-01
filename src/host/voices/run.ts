@@ -24,6 +24,8 @@ export interface Ask {
 
 export interface Call {
   readonly url: string
+  /** 上面那个地址没有（404、405），再去这里。 */
+  readonly orUrl?: string | undefined
   readonly method?: 'GET' | 'POST'
   readonly headers?: Readonly<Record<string, string>>
   readonly body?: string | FormData
@@ -59,10 +61,14 @@ function linesOf(text: string): unknown[] {
   return text.split(/\r?\n/).map((line) => line.replace(/^data:\s*/, '').trim()).filter((line) => line.startsWith('{')).map(json).filter((one) => one !== undefined)
 }
 
+/** 它自己说回来的是没有文件头的波形。没说每秒多少个点的，按 24000 算，大家都是这个数。 */
+const bareRate = (type: string): number | undefined => (/^\s*audio\/(?:x-)?(?:pcm|l16|raw)\b/i.test(type) ? Number(/rate=(\d{4,6})/i.exec(type)?.[1] ?? 24000) : undefined)
+
 const clipOf = (bytes: Buffer, call: Call, said = ''): AudioClip | undefined => {
-  const type = soundType(bytes)
+  const rate = call.pcm ?? bareRate(said)
+  const type = soundType(bytes, rate !== undefined)
   if (type) return { audio: bytes, contentType: type }
-  if (call.pcm && bytes.length > 0) return { audio: withHeader(bytes, call.pcm), contentType: 'audio/wav' }
+  if (rate && bytes.length > 0) return { audio: withHeader(bytes, rate), contentType: 'audio/wav' }
   // 认不出是什么，可它自己说是声音
   const named = said.split(';')[0]!.trim().toLowerCase()
   return bytes.length >= 32 && named.startsWith('audio/') ? { audio: bytes, contentType: named } : undefined
@@ -94,6 +100,7 @@ export async function listen(call: Call, net: Net): Promise<AudioClip> {
   const reply = await net.send(call.url, {
     method: call.method ?? 'POST', redirect: 'error', signal: net.signal, headers: call.headers ?? {}, ...(call.body === undefined ? {} : { body: call.body }),
   })
+  if (call.orUrl && (reply.status === 404 || reply.status === 405)) return listen({ ...call, url: call.orUrl, orUrl: undefined }, net)
   const bytes = await bytesOf(reply)
   const type = reply.headers.get('content-type') ?? ''
   // 没有文件头的波形，开头碰巧像 `{` 也不能当成 JSON
@@ -102,7 +109,7 @@ export async function listen(call: Call, net: Net): Promise<AudioClip> {
     const said = bytes.toString('utf8', 0, 4000).trim()
     throw new VoiceFault(reply.status, (reasonIn(json(said) ?? linesOf(said).at(-1)) ?? (/^\s*</.test(said) ? '' : said)).slice(0, 200))
   }
-  if (!worded || soundType(bytes)) {
+  if (!worded || soundType(bytes, call.pcm !== undefined)) {
     const clip = clipOf(bytes, call, type)
     if (clip) return clip
     throw new VoiceFault(reply.status, bytes.length < 32 ? 'empty audio response' : 'the reply is not audio')

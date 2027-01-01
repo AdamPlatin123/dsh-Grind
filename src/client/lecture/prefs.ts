@@ -10,6 +10,7 @@ import { VOICE_PREF_RE } from '../../model/tts-types.js'
 import bold from './fonts/cmu-bold.woff2'
 import italic from './fonts/cmu-italic.woff2'
 import regular from './fonts/cmu-regular.woff2'
+import type { Pace } from './playing.js'
 
 export type BoardSize = 'small' | 'medium' | 'large'
 export const SIZES: readonly BoardSize[] = ['small', 'medium', 'large']
@@ -55,12 +56,15 @@ export function familyOf(font: string): string {
 /** 遇到能先猜的图：每次问、总是先试、总是直接听。 */
 export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
+/** 能选的语速。 */
+export const RATES: readonly number[] = [0.8, 1, 1.25, 1.5, 2]
 /** `voice`：空着是自动挑电脑自带的；`system:`、`sapi:`、`deepseek:`、`gptsovits:`、`openai:` 是自己选的。 */
 /** `sound`：关了声音，下一节、下次打开都还是关着的。`read`：不听，自己读文字；换回来听时，出不出声还是原来的。 */
+/** `pace`、`rate`：连着讲还是一步一停、几倍速。选一次，以后每节课都照着来。 */
 /** `effort`：举手提问用哪一档推理等级。空着是用主页「模型」里给平时回答选的，那里没选就和这门课一样。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string }
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string; readonly pace: Pace; readonly rate: number }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '' }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '', pace: 'flow', rate: 1 }
 
 function stored(): BoardPrefs {
   try {
@@ -73,6 +77,8 @@ function stored(): BoardPrefs {
       sound: saved.sound !== false,
       read: saved.read === true,
       effort: typeof saved.effort === 'string' ? saved.effort.slice(0, 100) : DEFAULTS.effort,
+      pace: saved.pace === 'step' ? 'step' : DEFAULTS.pace,
+      rate: RATES.find((rate) => rate === saved.rate) ?? DEFAULTS.rate,
     }
   } catch { return DEFAULTS }
 }

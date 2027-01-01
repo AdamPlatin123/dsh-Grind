@@ -1,6 +1,7 @@
 /** 公式排版。 */
 import katex from 'katex'
 
+import { codeLine } from '../../model/lecture/code-line.js'
 import { healed, named, retried } from '../../model/lecture/heal.js'
 import { piecesOf, plainMath } from '../../model/lecture/labels.js'
 
@@ -50,6 +51,9 @@ function typeset(source: string, display: boolean, styled: boolean): string {
   return written(now)
 }
 
+/** 程序照原样写：字母一样宽，空格留着。 */
+export const codeHtml = (text: string): string => `<code class="dt2-math-code">${safe(text)}</code>`
+
 /** 板书每一帧都会重画，排过的留着。 */
 const kept = new Map<string, string>()
 export function tex(source: string, display = false): string {
@@ -57,8 +61,9 @@ export function tex(source: string, display = false): string {
   const key = `${styled ? 1 : 0}${display ? 1 : 0}${source}`
   const had = kept.get(key)
   if (had !== undefined) return had
-  const html = typeset(source, display, styled)
-  const out = styled ? bothNames(html) : html
+  const code = codeLine(source)
+  const html = code === undefined ? typeset(source, display, styled) : codeHtml(code)
+  const out = styled && code === undefined ? bothNames(html) : html
   if (kept.size > 400) kept.clear()
   kept.set(key, out)
   return out

@@ -13,9 +13,9 @@ import { Line } from '../ui/words.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { HAND_STEP, sampleApi, samplePreview } from './sample.js'
+import { HINT_STEPS, sampleApi, samplePreview } from './sample.js'
 import { Trail } from './bar.js'
-import { closeSample, openSample, useStudy } from './state.js'
+import { closeSample, finishSample, openSample, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { useStudyText } from './text.js'
 
@@ -31,7 +31,7 @@ export function SampleLesson(): ReactNode {
         <Trail levels={[{ at: 'leave-sample', label: from === 'home' ? copy.home : copy.sampleFrom, go: closeSample }]} title={copy.sampleName} />
       </header>
       <div className="dt2-cols">
-        <section className="dt2-board-col"><div className="dt2-wb-root"><Stage key={locale} api={api} sample={{ handStep: HAND_STEP, from }} onHome={closeSample} /></div></section>
+        <section className="dt2-board-col"><div className="dt2-wb-root"><Stage key={locale} api={api} sample={{ hints: HINT_STEPS, from }} onHome={finishSample} /></div></section>
       </div>
     </div>
   )

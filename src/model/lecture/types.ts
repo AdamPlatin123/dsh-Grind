@@ -1,7 +1,6 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
 import type { Chalk, Revise } from './chalk/types.js'; export type { Chalk, Revise } from './chalk/types.js'
-import type { Schematic } from '../circuit/plan.js'
-import type { Rewire } from '../circuit/lesson.js'
+import type { Schematic } from '../circuit/plan.js'; import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
 import type { BookPage } from '../book/types.js'
@@ -177,7 +176,8 @@ export function stepActions(step: Step): Action[] {
   if(step.accent)actions.push(step.accent)
   return actions
 }
-export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
+/** 板上一样东西的编号：`段 id:第几步`。`:v` 是同一步里并排摆的那张图，`/said` 是这一步导师说的话。 */
+export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v|\/said)?$/
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
 export type Guess = readonly number[] | null

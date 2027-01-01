@@ -18,7 +18,7 @@ export const axis = (xMin: number, xMax: number, left: number, right: number): R
 export interface Caught { readonly spots: string[]; readonly words: string; readonly within?: string }
 export type Names = Copy['spots']
 
-export const rectOf = (el: Element): Box => { const { left, top, width, height } = el.getBoundingClientRect(); return { x: left, y: top, w: width, h: height } }
+export const rectOf = (el: Element | Range): Box => { const { left, top, width, height } = el.getBoundingClientRect(); return { x: left, y: top, w: width, h: height } }
 export const cut = (text: string, most: number): string => (text.length > most ? `${text.slice(0, most - 1)}…` : text)
 /** 一圈最多记这么多个编号。 */
 export const MOST = 12
