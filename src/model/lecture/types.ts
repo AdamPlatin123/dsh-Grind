@@ -298,6 +298,8 @@ export interface Segment {
 /** playing 为 true 表示末步尚未放完，包括暂停。旧记录没有标记，仍算放完。 */
 export interface Cursor { segmentId: string; step: number; playing?: boolean | undefined }
 
+export const answersHand = (s: Segment): boolean => !!(s.question || s.circled || s.replyTo?.some(id => id.startsWith('q')))
+
 export const heardEnd = (segment: Segment, cursor?: Cursor): boolean =>
   cursor?.segmentId === segment.id && cursor.step === segment.steps.length - 1 && !cursor.playing
 
@@ -321,6 +323,8 @@ export interface Lecture {
   background?: string | undefined
   locale: Locale
   cursor?: Cursor | undefined
+  /** 回头听或听插话时，另外保留这遍正课听到的最远位置。 */
+  furthest?: Cursor | undefined
   /** 学习者用几倍速在听。没有就是 1 倍。 */
   rate?: number | undefined
   /** 已经为第几段之后叫过导师备课，避免重复叫。 */

@@ -115,6 +115,9 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       const view = await store.start({ sessionId, topic, background, locale })
       answer(res, view, wake(sessionId, say(view, `我想学「${topic}」。请开始讲。`, `I want to learn "${topic}". Please start the lesson.`), 'waits', true))
     },
+    '/resume': async (body, res) => {
+      answer(res, await store.resume(Session.parse(body).sessionId))
+    },
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
       const view = await prepare(await store.setCursor(sessionId, cursor, rate))

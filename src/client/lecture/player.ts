@@ -18,7 +18,7 @@ import { drawingMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, saidIn, shownAt, spokenOf, stoppedAt } from './playing.js'
+import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, restoreAt, saidIn, spokenOf, stoppedAt } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerLine, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -29,8 +29,7 @@ export class LecturePlayer {
   #segments: readonly Segment[] = []
   #anchors = new Map<string, string>()
   #order: Beat[] = []
-  #shown = 0
-  #active = -1
+  #shown = 0; #active = -1
   #phase: Phase = 'empty'
   #pace: Pace = 'flow'
   #rate = 1
@@ -113,8 +112,9 @@ export class LecturePlayer {
     for (const [id, anchor] of anchorsFor(segments, this.#anchors, activeKey ?? (cursor && `${cursor.segmentId}:${cursor.step}`))) { this.#anchors.set(id, anchor); this.#hooks.onAnchor?.(id, anchor) }
     this.#order = orderBeats(segments, this.#anchors, shownKeys)
     if (first && cursor) {
-      this.#shown = shownAt(this.#order, cursor)
+      ;({ shown: this.#shown, breaks: this.#breaks, phase: this.#phase } = restoreAt(this.#order, cursor, this.#reading))
       if (this.#shown > 0) this.#settle(this.#shown - 1)
+      if (this.#phase === 'answered' && this.#order[this.#active]?.segment.more) this.asked()
     } else {
       this.#active = this.#order.findIndex(({ key }) => key === activeKey)
       this.#shown = this.#order.reduce((last, { key }, index) => (shownKeys.has(key) ? index + 1 : last), 0)
@@ -188,7 +188,7 @@ export class LecturePlayer {
     const at = this.#breaks.pop()
     const index = at ? this.#order.findIndex(({ key }) => key === at.key) : -1
     if (!at || index < 0) { this.#next(); this.#emit(); return }
-    if (at.phase === 'guessing') { this.#begin(index, true); this.#emit(); return }
+    if (at.phase === 'guessing' || at.phase === 'restart') { this.#begin(index, true); this.#emit(); return }
     this.#settle(index); this.#since = at.since
     if (at.experiment) { this.#elapsed = at.experiment.elapsed; this.#duration = at.experiment.duration }
     if (at.finished) {

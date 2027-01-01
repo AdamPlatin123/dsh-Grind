@@ -5,6 +5,7 @@ import { linesOf } from '../../model/lecture/said.js'
 import { leavesToYou } from '../../model/lecture/task.js'
 import type { Sentence } from '../../model/lecture/said.js'
 import { speechMs } from '../../model/lecture/timing.js'
+import { answersHand, heardEnd, stepKey } from '../../model/lecture/types.js'
 import type { Action, Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import type { Beat } from './order.js'
 
@@ -52,10 +53,30 @@ export interface PlayerView {
   readonly since: string | undefined
 }
 
-/** 没放完的末步留给下一次播放，旧记录照常摆到这一步。 */
-export function shownAt(order: readonly Beat[], cursor: Cursor): number {
-  const at = order.findIndex(({ key }) => key === `${cursor.segmentId}:${cursor.step}`)
-  return at >= 0 && cursor.playing ? at : at + 1
+/** 只记到步，重开从被打断的那一步开头讲。沿锚点回溯，跳过已答完的追问和续答的前半段。 */
+export function restoreAt(order: readonly Beat[], cursor: Cursor, reading: boolean): { shown: number; breaks: Breakpoint[]; phase: Phase } {
+  const at = order.findIndex(({ key }) => key === stepKey(cursor.segmentId, cursor.step))
+  const shown = at >= 0 && cursor.playing ? at : at + 1
+  const breaks: Breakpoint[] = []
+  let part = order[at]?.segment
+  while (!reading && part?.kind === 'answer' && part.anchor) {
+    const { anchor, frame, replyTo } = part
+    const parent = order.find(b => b.key === anchor)
+    if (!parent || parent.segment.seq >= part.seq) break
+    const continuation = parent.segment.more && replyTo?.includes(parent.segment.id)
+    if (!continuation && !answersHand(part)) break
+    // 不等回答先往下听了，回答接在别处，不要再打断一次。
+    if (!continuation && frame && stepKey(frame.segmentId, frame.step) !== anchor) break
+    const finished = heardEnd(parent.segment, frame)
+    if (!continuation && !(finished && parent.segment.kind === 'answer')) {
+      const asking = parent.step.do?.type === 'ask' && parent.segment.reply === undefined
+      breaks.push({ key: anchor, sentence: 0, from: 0, finished, phase: !finished ? 'restart' : asking ? 'asking' : 'paused', experiment: undefined })
+    }
+    part = parent.segment
+  }
+  const next = order[shown]
+  const answered = !cursor.playing && next?.segment !== order[at]?.segment && !goesOn(next, breaks[0])
+  return { shown, breaks: breaks.reverse(), phase: !breaks.length ? 'empty' : answered ? 'answered' : 'paused' }
 }
 
 /** 只在末步区分开始和结束。自己读一次摆完，直接报完成。 */
@@ -97,7 +118,7 @@ export interface Breakpoint {
   /** 停在这一句的第几个字。没问成、直接回来的，从这里接着讲。 */
   readonly from: number
   readonly finished: boolean
-  readonly phase: Phase
+  readonly phase: Phase | 'restart'
   readonly experiment: { elapsed: number; duration: number } | undefined
   /** 自己读的时候，正看着的那一段从哪一步开始。 */
   readonly since?: string | undefined

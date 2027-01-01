@@ -11,7 +11,7 @@ import { boardPrefs } from './prefs.js'
 
 export interface StateReply { readonly view: LectureView | null; readonly tutorRunning: boolean; readonly prompted?: boolean }
 export interface LectureApi {
-  state(): Promise<StateReply>
+  state(opening?: boolean): Promise<StateReply>
   start(input: { topic: string; background?: string; locale: Locale }): Promise<StateReply>
   /** `rate`：用几倍速在听，导师照这个算备好的课还能听多久。 */
   cursor(cursor: Cursor, rate: number): Promise<StateReply>
@@ -39,7 +39,10 @@ export function httpApi(sessionId: string): LectureApi {
   let progress: Promise<unknown> = Promise.resolve()
   provideArt({}, async key => (await request<{ data: string }>(`/lab-art?key=${encodeURIComponent(key)}`, undefined, 'lecture')).data)
   return {
-    state: () => call(`/state?sessionId=${encodeURIComponent(sessionId)}`),
+    state: async (opening) => {
+      const state = await call(`/state?sessionId=${encodeURIComponent(sessionId)}`)
+      return opening && state.view?.lecture.furthest ? call('/resume', { sessionId }) : state
+    },
     start: (input) => call('/start', { sessionId, ...input }),
     cursor: (cursor, rate) => {
       const save = () => call('/cursor', { sessionId, cursor, rate })
