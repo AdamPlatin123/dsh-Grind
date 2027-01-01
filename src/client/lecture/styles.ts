@@ -198,12 +198,14 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-derive > li[data-on] { visibility: visible; border-left-color: var(--dt2-tint-line); }
 .dt2-wb-derive > li:last-child[data-on] { border-left-color: var(--dt2-accent); }
 .dt2-wb-why { color: var(--dt2-coral-ink); font-size: 0.8em; }
-.dt2-wb-table { margin: 0; overflow-x: auto; }
+.dt2-wb-table { margin: 0; }
+.dt2-wb-table:not([data-style="table"]) { overflow-x: auto; }
 .dt2-wb-table table { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
 .dt2-wb-table :is(th, td) { padding: 8px 16px; text-align: left; line-height: 1.5; }
 .dt2-wb-item[data-beat$=":v"] + .dt2-wb-item .dt2-wb-table :is(th, td) { padding: 3px 10px; }
 .dt2-wb-table th { border-bottom: 2px solid var(--dt2-accent); font-weight: 600; }
-.dt2-wb-table[data-style="table"] table { width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-table-scroll { overflow-x: auto; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-table[data-style="table"] table { width: 100%; }
 .dt2-wb-table[data-style="table"] tbody tr:not(:last-child) td { border-bottom: 0.5px solid var(--dt2-line); }
 .dt2-wb-table td { transition: background-color 260ms; } .dt2-wb-table td[data-lit] { background: var(--dt2-amber-mark); } .dt2-wb-table td[data-fresh] { background: var(--dt2-tint-2); }
 .dt2-wb-table:not([data-style="table"]) table { position: relative; padding: 4px 8px; font-size: 1.25em; } .dt2-wb-table:not([data-style="table"]) td { padding: 5px 13px; text-align: center; }
