@@ -261,6 +261,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     if (talking) { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.stopPropagation(); talking.close() } return }
     if (event.key === 'Escape' && pen) { event.stopPropagation(); player.resume() }
   }
+  // 点了「圈一下」，那个按钮就没了，焦点落回页面，上面那个收不到
+  useEffect(() => {
+    if (!pen) return undefined
+    const leave = (event: globalThis.KeyboardEvent): void => { if (event.key === 'Escape' && !event.defaultPrevented && event.target === document.body) player.resume() }
+    document.addEventListener('keydown', leave)
+    return () => document.removeEventListener('keydown', leave)
+  }, [pen, player])
   const { fast, press } = useKeys({ root, player, blocked: pen || talking !== undefined || view.active < 0, play, usual })
 
   const opening = <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>
