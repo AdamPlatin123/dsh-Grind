@@ -17,9 +17,18 @@ import { SYSTEM } from './kit-system.js'
 import { NET } from './kit-net.js'
 import { MOVES } from './kit-moves.js'
 import { MACHINE } from './kit-machine.js'
+import { LINEAR } from './kit-linear.js'
+import { DISCRETE } from './kit-discrete.js'
+import { FIELD } from './kit-field.js'
+import { LIGHT } from './kit-light.js'
+import { ATOMS } from './kit-atoms.js'
+import { REACT } from './kit-react.js'
+import { ORGANIC } from './kit-organic.js'
+import { ASSAY } from './kit-assay.js'
 
 let all: readonly Material[] | undefined
-export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES])
+export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
+  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */

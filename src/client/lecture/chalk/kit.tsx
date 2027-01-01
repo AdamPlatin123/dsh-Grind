@@ -42,7 +42,7 @@ function Shape({ item, clip }: { readonly item: Sheet; readonly clip: (frame: st
       {item.heads.map((one) => <path key={one} d={one} fill={color} />)}
     </g>
     case 'rect': return <rect x={item.x} y={item.y} width={item.w} height={item.h} rx={item.rx} fill={item.fill ? wash : 'var(--chalk-paper)'} stroke={color} strokeWidth={1.8} strokeDasharray={item.dash ? '6 5' : undefined} />
-    case 'oval': return <ellipse cx={item.x} cy={item.y} rx={item.rx} ry={item.ry} fill={item.fill ? wash : 'none'} stroke={color} strokeWidth={2} strokeDasharray={item.dash ? '6 5' : undefined} />
+    case 'oval': return <ellipse cx={item.x} cy={item.y} rx={item.rx} ry={item.ry} fill={item.fill ? color : 'none'} fillOpacity={item.fill ? 0.16 : undefined} stroke={color} strokeWidth={2} strokeDasharray={item.dash ? '6 5' : undefined} />
     case 'dot': return <circle cx={item.x} cy={item.y} r={item.r} fill={item.hollow ? 'var(--chalk-paper)' : color} stroke={item.hollow ? color : 'var(--chalk-paper)'} strokeWidth={2} />
     case 'cross': return <path d={'M' + (item.x - 6) + ' ' + (item.y - 6) + 'l12 12m0-12l-12 12'} stroke={color} strokeWidth={3} strokeLinecap="round" fill="none" />
     case 'thing': return THINGS.includes(item.what as Thing) ? <g transform={'translate(' + item.x + ' ' + item.y + ') scale(' + item.size / 76 + ')'}><ThingArt thing={item.what as Thing} x={0} y={-26} /></g>

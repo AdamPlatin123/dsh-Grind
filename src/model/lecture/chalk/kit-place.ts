@@ -160,9 +160,10 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
     const way = Math.atan2(tip.y - prior.y, tip.x - prior.x), pointed = mark.arrow !== undefined && !mark.lost
     const tips = pointed ? [head(tip, way), ...(mark.arrow === 'both' ? [head(a, Math.atan2(a.y - second.y, a.x - second.x))] : [])] : []
     const drawn = pointed ? [...pts.slice(0, -1), { x: tip.x - 5 * Math.cos(way), y: tip.y - 5 * Math.sin(way) }] : pts
-    items.push({ ...one, k: 'line', d: pathOf(drawn), dash: mark.dash, w: mark.thick ? 3.4 : 2, fill: false, heads: tips })
+    items.push({ ...one, k: 'line', d: pathOf(drawn), dash: mark.dash, w: mark.thin ? 1.1 : mark.thick ? 3.4 : 2, fill: false, heads: tips })
     if (mark.lost) items.push({ ...one, tone: 'hot', k: 'cross', x: tip.x, y: tip.y })
-    stroke(pts)
+    // 淡细线是衬底：网格、磁场的叉点，字不用躲它
+    if (!mark.thin) stroke(pts)
     // 线比字短，就在逗号处折成两行
     const words = wording(mark.text), length = Math.hypot(tip.x - a.x, tip.y - a.y)
     const text = widthOf(words, 13) > Math.max(90, length * 0.94) ? words.replace(/([,，])\s*/, '$1\n') : words
@@ -175,8 +176,8 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
     if (mark.k === 'link') link(mark, one, panel)
     else if (mark.k === 'path') {
       const pts = mark.pts.map(px), last = pts.at(-1)!, prior = pts.at(-3) ?? pts[0]!, cloth = mark.fill && mark.free
-      items.push({ ...one, k: 'line', d: pathOf(pts, mark.closed), dash: mark.dash, w: cloth ? 0 : mark.thick ? 4 : mark.free ? 2.6 : 2, fill: mark.fill, clip: frame.kind === 'axes' ? frame.id : undefined, heads: mark.arrow ? [head(last, Math.atan2(last.y - prior.y, last.x - prior.x))] : [] })
-      if (!cloth) stroke((mark.closed ? [...pts, pts[0]!] : pts).filter((p) => inside(panel, p, 4)))
+      items.push({ ...one, k: 'line', d: pathOf(pts, mark.closed), dash: mark.dash, w: cloth ? 0 : mark.thin ? 1.1 : mark.thick ? 4 : mark.free ? 2.6 : 2, fill: mark.fill, clip: frame.kind === 'axes' ? frame.id : undefined, heads: mark.arrow ? [head(last, Math.atan2(last.y - prior.y, last.x - prior.x))] : [] })
+      if (!cloth && !mark.thin) stroke((mark.closed ? [...pts, pts[0]!] : pts).filter((p) => inside(panel, p, 4)))
     } else if (mark.k === 'oval') {
       const at = px(mark.a), rx = Math.abs(px({ x: mark.a.x + mark.rx, y: 0 }).x - at.x), ry = Math.abs(px({ x: 0, y: mark.a.y + mark.ry }).y - at.y)
       items.push({ ...one, k: 'oval', ...at, rx, ry, fill: mark.fill, dash: mark.dash })

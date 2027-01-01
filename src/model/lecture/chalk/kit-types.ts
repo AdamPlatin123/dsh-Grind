@@ -15,6 +15,7 @@ export interface Input {
   readonly is?: string
 }
 export type Course = 'school math' | 'calculus' | 'probability' | 'mechanics' | 'data structures' | 'operating systems' | 'networks' | 'computer organization'
+  | 'linear algebra' | 'discrete math' | 'electromagnetism' | 'optics and waves' | 'chemistry' | 'organic chemistry' | 'chemical analysis' | 'cells and genetics' | 'biochemistry' | 'physiology' | 'medicine' | 'programming and databases' | 'machine learning' | 'circuits' | 'digital logic'
 export interface Material {
   readonly name: string
   readonly title: readonly [string, string]
