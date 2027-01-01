@@ -1,1 +1,0 @@
-{"version":3,"file":"matter-read-molecule.d.ts","sourceRoot":"","sources":["../../../../../src/model/lecture/chalk/matter-read-molecule.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,IAAI,EAAE,MAAM,YAAY,CAAA;AAoCtC,MAAM,WAAW,aAAa;IAAE,KAAK,EAAC,IAAI,EAAE,CAAC;IAAA,OAAO,CAAC,EAAC,OAAO,CAAC;IAAA,OAAO,CAAC,EAAC,OAAO,CAAA;CAAC;AAC/E,wBAAgB,aAAa,CAAC,MAAM,EAAC,MAAM,GAAE,aAAa,CA6BzD"}
