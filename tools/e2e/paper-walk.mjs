@@ -21,7 +21,7 @@ const count = (selector) => page.eval((sel) => document.querySelectorAll(sel).le
 const dark = async (on) => { await media(on ? 'dark' : 'light'); await page.eval((want) => { if (want) document.body.setAttribute('data-ds-dark-theme', ''); else document.body.removeAttribute('data-ds-dark-theme') }, on); await sleep(400) }
 const drawn = (within) => until(() => page.eval((sel) => { const all = [...document.querySelectorAll(`${sel} .dt2-clip-piece`)]; return all.length > 0 && all.every((el) => el.dataset.state === 'ready' && (!el.querySelector('img') || el.querySelector('img').complete)) }, within), '剪下来的都画好了', signal, 40_000)
 const top = (selector) => page.eval((sel) => document.querySelector(sel).scrollIntoView({ block: 'center' }), selector)
-const off = () => page.eval(() => document.querySelector('[data-dt2-action="start-topic"]').disabled)
+const off = () => page.eval(() => document.querySelector('[data-dt2-form="new-topic"]').dataset.ready !== 'true')
 
 let broken
 try {

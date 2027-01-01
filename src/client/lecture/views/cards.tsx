@@ -1,10 +1,11 @@
 /** 几样小的板书：一步步推导、表格和矩阵、时间线。 */
 import type { ReactNode } from 'react'
 
+import { codeLines } from '../../../model/lecture/code-line.js'
 import { bareTex, plainMath } from '../../../model/lecture/ink.js'
 import { dollaredIn } from '../../../model/lecture/loose.js'
 import type { FillAction } from '../../../model/lecture/types.js'
-import { tex } from '../../ui/tex.js'
+import { codeHtml, tex } from '../../ui/tex.js'
 import { Line } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
@@ -23,15 +24,17 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
   const { lines } = item.action
   const p = useProgress(player, item.beat) * lines.length
   const { root, rings, beside } = useMarks<HTMLDivElement>(item, player)
+  const program = codeLines(lines.map((line) => line.tex))
   return (
     <div ref={root} className="dt2-wb-marked">
       {rings}
       <ol className="dt2-wb-derive">
         {lines.map(({ tex: source, why }, i) => {
           const part = clamp01(p - i)
+          const code = program[i]
           return (
             <li key={i} data-on={part > 0 ? '' : undefined}>
-              <span className="dt2-math" data-m={`x${i}`} style={wipe(ease(clamp01(part * 1.5)))} dangerouslySetInnerHTML={{ __html: tex(bareTex(source), true) }} />
+              <span className="dt2-math" data-m={`x${i}`} style={wipe(ease(clamp01(part * 1.5)))} dangerouslySetInnerHTML={{ __html: code === undefined ? tex(bareTex(source), true) : codeHtml(code) }} />
               {why && <span className="dt2-wb-why" data-m={`y${i}`} {...spot(`y${i}`, spots.quote(why))} style={{ opacity: clamp01(part * 3 - 1.6) }}><Line text={why} /></span>}
               {beside(`x${i}`, `y${i}`)}
             </li>

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { LecturePlayer } from '../src/client/lecture/player.js'
-import { HAND_STEP, SAMPLE_SESSION, sampleApi, samplePreview } from '../src/client/study/sample.js'
+import { HINT_STEPS, SAMPLE_SESSION, sampleApi, samplePreview } from '../src/client/study/sample.js'
 import { checkTex } from '../src/host/lecture/tools.js'
 import { checkSteps, elementsOf } from '../src/model/lecture/check.js'
 import { SegmentSchema } from '../src/model/lecture/schema.js'
@@ -91,10 +91,12 @@ describe.each(['zh', 'en'] as const)('试听课（%s）', (locale) => {
     expect(JSON.stringify(answer.steps[0]!.do)).toContain('100')
   })
 
-  it('举手那一步真的在说举手，主页小窗里没有要回答的题', async () => {
+  it('亮哪个按钮，那一步就在说哪个，一步只说一个；主页小窗里没有要回答的题', async () => {
     const { segments } = (await sampleApi(locale).state()).view!
-    const [id, step] = HAND_STEP.split(':')
-    expect(segments.find((s) => s.id === id)!.steps[Number(step)]!.say).toMatch(/圈一下.*举手|Circle it.*Raise hand/)
+    const said = (key: string): string => { const [id, step] = key.split(':'); return segments.find((s) => s.id === id)!.steps[Number(step)]!.say }
+    const [circle, hand] = [/圈一下|Circle it/, /举手提问|Raise hand/]
+    expect([circle.test(said(HINT_STEPS.circle)), hand.test(said(HINT_STEPS.circle))]).toEqual([true, false])
+    expect([circle.test(said(HINT_STEPS.hand)), hand.test(said(HINT_STEPS.hand))]).toEqual([false, true])
     expect(optionsOf(samplePreview(locale))).toEqual([])
   })
 })

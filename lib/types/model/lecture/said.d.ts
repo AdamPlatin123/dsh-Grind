@@ -3,7 +3,7 @@ export interface Sentence {
     readonly aloud: string;
 }
 /** 念出来是什么。`whole`：这句话所在的整步。`around`：这一段导师说的话，听得出 `pp` 是不是在说基因型。 */
-export declare function aloudOf(say: string, zh?: boolean, whole?: string, around?: string): string;
+export declare function aloudOf(written: string, zh?: boolean, whole?: string, around?: string): string;
 /** 字幕上怎么写。里面有代码的不动。 */
 export declare const shownOf: (say: string, zh?: boolean) => string;
 /** 按句切开，每句两个样子。公式里的小数点、逗号不断句。`around` 见 `aloudOf`。 */

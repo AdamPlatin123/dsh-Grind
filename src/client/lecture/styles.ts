@@ -40,7 +40,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 44px; align-items: start; } .dt2-wb-two + .dt2-wb-two { margin-top: 1.6em; }
 .dt2-wb-col { display: flex; flex-direction: column; gap: 1.1em; min-width: 0; }
 .dt2-wb-col-draw[data-one] { position: sticky; top: 24px; }
-.dt2-wb-group-head { display: flex; align-items: baseline; gap: 14px; }
+.dt2-wb-group-head { display: flex; align-self: flex-start; align-items: baseline; gap: 14px; max-width: 100%; }
 .dt2-wb-group-no { flex: none; color: var(--dt2-accent); font-size: 1.5em; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
 /* 标题下面那一道荧光笔，讲到时从左划到右 */
 .dt2-wb-title { margin: 0; font-size: 1.3em; font-weight: 600; line-height: 1.5; letter-spacing: -0.005em; overflow-wrap: anywhere; }
@@ -157,7 +157,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-live-note { max-width: 40em; margin: 8px auto 0; color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.6; text-align: center; text-wrap: balance; } .dt2-wb-live-note b { color: var(--dt2-text); font-weight: 600; }
 .dt2-wb-shows { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .dt2-wb-show { min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-muted); font: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
-.dt2-wb-show:hover { background: var(--dt2-press); color: var(--dt2-text); } .dt2-wb-show[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; } .dt2-wb-show:active { transform: scale(0.97); }
+.dt2-wb-show:hover { background: var(--dt2-press); color: var(--dt2-text); } .dt2-wb-show[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-wb-atom { --el: #8b93a3; --sym: #ffffff; } .dt2-wb-atom[data-el="O"] { --el: #e2583e; } .dt2-wb-atom[data-el="H"] { --el: #e9edf5; --sym: #46506a; } .dt2-wb-atom[data-el="C"] { --el: #56607a; } .dt2-wb-atom[data-el="N"] { --el: #4a78e0; } .dt2-wb-atom[data-el="S"] { --el: #f2cb3d; --sym: #5a4500; }
 .dt2-wb-atom circle { fill: var(--el); stroke: color-mix(in srgb, var(--el) 78%, #1c2540); stroke-width: 1.4; } .dt2-wb-atom-shade { fill: #1c2540; opacity: 0.11; } .dt2-wb-atom-shine { fill: #ffffff; opacity: 0.55; }
 .dt2-wb-figure .dt2-wb-atom text { text-anchor: middle; fill: var(--sym); font-family: var(--dsw-font-family, system-ui); font-weight: 700; }
@@ -274,7 +274,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-ring-mark { width: 19px; height: 19px; padding: 0; border: 0; border-radius: 50%; corner-shape: round; background: var(--mine); color: #3a2300; box-shadow: 0 0 0 2px var(--dt2-raised), var(--dt2-lift-1); font: 700 12px/1 var(--dsw-font-family, system-ui); cursor: pointer; transition: transform 160ms var(--dt2-out); } .dt2-wb-ring-mark:is(:hover, :focus-visible) { transform: translate(-40%, -40%) scale(1.2); outline: none; }
 .dt2-wb-caught { display: inline; padding: 3px 9px; border: 0; border-radius: 9px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font-weight: 600; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .dt2-wb-caption .dt2-wb-caught { line-height: 1.75; }
-.dt2-wb-answer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.dt2-wb-answer-head { display: flex; align-self: flex-start; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 100%; }
 .dt2-wb-answer-head .dt2-wb-caught { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 28px; font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; } .dt2-wb-answer-head .dt2-wb-caught:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
 .dt2-wb-answer-head .dt2-wb-caught > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-wb-answer-head .dt2-wb-caught > svg { flex: none; }
 .dt2-wb-ways .dt2-wb-circle { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); } .dt2-wb-ways .dt2-wb-circle:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); color: var(--dt2-amber-ink); }
@@ -313,7 +313,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-main .dt2-btn-icon { width: 38px; min-height: 38px; border-radius: 50%; corner-shape: round; }
 .dt2-wb-pause { background: var(--dt2-tint-2); color: var(--dt2-accent); }
 .dt2-wb-pause:hover:not(:disabled) { background: var(--dt2-tint-line); }
-/* 试听课讲到举手时，按钮亮三下 */
+/* 试听课讲到哪个按钮，哪个按钮亮三下 */
 .dt2-wb-side .dt2-btn[data-hint] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); animation: dt2-hint 1100ms var(--dt2-inout) 3; }
 @keyframes dt2-hint { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 45% { box-shadow: 0 0 0 5px var(--dt2-tint-line); } }
 .dt2-wb-tune { position: relative; }

@@ -48,6 +48,8 @@ export interface StudyState {
   /** `sample` 是试听课，看完回到来的地方；`recall` 是今日回顾。 */
   readonly place: 'home' | 'study' | 'sample' | 'recall'
   readonly sampleFrom: 'home' | 'study'
+  /** 这次打开以后听完过试听课。等备课时就不再请他看一遍。 */
+  readonly sampled: boolean
   /** 对话编号对应的主题。null 是普通对话，没有这一项是还没读过。 */
   readonly topics: Readonly<Record<string, StudyTopic | null>>
   /** 主页列表的顺序，null 是还没读过。 */
@@ -74,7 +76,7 @@ export interface StudyState {
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
-  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
+  place: 'home', sampleFrom: 'home', sampled: false, topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
 
 let state = INITIAL
@@ -156,6 +158,19 @@ export function openSample(): void {
 export function closeSample(): void {
   if (state.sampleFrom === 'study') patch({ place: 'study' })
   else goHome()
+}
+/** 听完试听点了「换我说一个主题」：回到主页，光标就在输入框里。 */
+let toWrite = false
+export function finishSample(): void {
+  toWrite = state.sampleFrom === 'home'
+  patch({ sampled: true })
+  closeSample()
+}
+/** 主页一摆出来就问一次，问过就不算了。 */
+export function comesToWrite(): boolean {
+  const was = toWrite
+  toWrite = false
+  return was
 }
 
 export const showRecall = (): void => patch({ place: 'recall', peek: null, startError: null })
@@ -371,5 +386,6 @@ export async function takeCourse(file: File): Promise<void> {
 export function resetStudyForTests(next: Partial<StudyState> = {}): void {
   writes = 0
   spare = undefined
+  toWrite = false
   patch({ ...INITIAL, ...next })
 }

@@ -25,7 +25,7 @@ export interface LectureSummary {
 }
 /** 学习者讲到哪了，只摆事实。主页和课程路线都用它。 */
 export declare function summarizeLecture(view: LectureView): LectureSummary;
-/** 正停在最后一段的最后一步。 */
+/** 最后一段的末步已放完。 */
 export declare function atEnd({ lecture: { cursor }, segments }: LectureView): boolean;
 /** 学习者讲完一遍，等着导师听。没有就是 undefined。 */
 export declare const listenHint: ({ lecture }: LectureView) => string | undefined;
@@ -45,7 +45,7 @@ export declare function listeningMs(view: LectureView): number;
 export declare function nextHint(view: LectureView): string;
 /** 备好的快听完了，该叫导师接着准备。给的是现在备到第几段，同一段后面只叫一次；不用叫就是 undefined。 */
 export declare function prepAfter(view: LectureView): number | undefined;
-/** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。 */
+/** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。圈的是那一步说的话，就只有话。 */
 export declare function stepAt({ segments }: LectureView, key: string): Step | undefined;
 /** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
 export declare function playedParts({ lecture, segments }: LectureView, _current: Segment | undefined): Segment[];

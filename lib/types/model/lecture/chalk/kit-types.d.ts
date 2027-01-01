@@ -18,8 +18,18 @@ export interface Input {
     readonly most?: number;
     /** 给导师看的一句：这个条件是什么。 */
     readonly is?: string;
+    /** 题目没提时用它，不拿举例的数去算这道题。`NONE` 就是没给：靠它算的读数不写。 */
+    readonly unsaid?: Value | ((given: Given) => Value);
+    /** 选了这一种就非给不可。 */
+    readonly need?: (given: Given) => boolean;
+    /** 先让学生猜的时候，这个条件改成什么样：给了它图上就会把答案算出来的那种。 */
+    readonly veil?: (value: Value) => Value;
 }
-export type Course = 'school math' | 'calculus' | 'probability' | 'mechanics' | 'data structures' | 'operating systems' | 'networks' | 'computer organization';
+/** 前面已经读好的条件。 */
+export type Given = Readonly<Record<string, any>>;
+export declare const NONE: number;
+export declare const has: (value: number) => boolean;
+export type Course = 'school math' | 'calculus' | 'probability' | 'mechanics' | 'data structures' | 'operating systems' | 'networks' | 'computer organization' | 'linear algebra' | 'discrete math' | 'electromagnetism' | 'optics and waves' | 'chemistry' | 'organic chemistry' | 'chemical analysis' | 'cells and genetics' | 'biochemistry' | 'physiology' | 'medicine' | 'programming and databases' | 'machine learning' | 'circuits' | 'digital logic' | 'thermal physics' | 'modern physics' | 'signals and control' | 'electric power' | 'engineering drawing' | 'engineering mechanics' | 'fluids, heat and materials' | 'earth and sky';
 export interface Material {
     readonly name: string;
     readonly title: readonly [string, string];

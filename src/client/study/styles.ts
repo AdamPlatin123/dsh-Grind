@@ -133,6 +133,7 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-composer-text { flex: 1; min-width: 0; field-sizing: content; min-height: 56px; max-height: 140px; padding: 14px 10px 10px 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 17px; line-height: 1.6; resize: none; }
 .dt2-composer .dt2-composer-text:focus-visible { outline: none; }
 .dt2-composer-text::placeholder, .dt2-input::placeholder { color: var(--dt2-faint); opacity: 1; }
+.dt2-composer-lacks { margin: 0 14px 6px; color: var(--dt2-accent-ink); font-size: 14px; line-height: 1.5; animation: dt2-unfold 200ms var(--dt2-out); }
 .dt2-composer-go { min-height: 42px; margin: 0 4px 7px 0; padding: 0 24px; border-radius: 14px; font-size: 14px; }
 /* 放教材和资料：一份一张卡，左边一本薄薄的书，右边是它的目录 */
 .dt2-papers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 4px; min-width: 0; margin-bottom: 4px; } .dt2-papers > * { flex: 1 0 100%; min-width: 0; max-width: 100%; }
@@ -175,13 +176,12 @@ html:not([data-platform]) [data-sidebar-drawer] .dt2-home > [data-window-drag] {
 .dt2-snips { grid-column: 2 / -1; min-width: 0; } .dt2-snips > p { margin: 8px 0 0; font-size: 14px; font-weight: 600; } .dt2-snips > small { display: block; margin-top: 10px; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; }
 body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snips > div { display: flex; margin: 10px 12px 0 0; padding: 4px 0 8px; } .dt2-snips > div > span { flex: 0 1 230px; min-width: 0; height: 84px; margin-right: -26px; padding: 8px 10px; overflow: hidden; border-radius: 3px; background: #fff; box-shadow: 0 0 0 0.5px rgba(31, 53, 110, 0.24), 0 8px 18px -10px rgba(31, 53, 110, 0.55); transform: rotate(-1.4deg); animation: dt2-snipped 460ms var(--dt2-spring) backwards; } .dt2-snips > div > span:nth-child(2) { transform: translateY(4px) rotate(1.1deg); animation-delay: 90ms; } .dt2-snips > div > span:nth-child(3) { margin-right: 0; transform: translateY(1px) rotate(-0.6deg); animation-delay: 180ms; } .dt2-snips .dt2-clip { width: 360px; }
 @keyframes dt2-snipped { from { opacity: 0; transform: translateY(-16px) rotate(4deg); } }
-.dt2-toc-pages { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; } .dt2-toc-pages > .dt2-input { width: 76px; min-height: 34px; padding: 4px 10px; } .dt2-toc-pages > .dt2-input:not(:focus), .dt2-scan-ways > .dt2-btn:not(.dt2-btn-accent, .dt2-btn-quiet) { box-shadow: inset 0 0 0 1px var(--dt2-line); }
+.dt2-toc-spans { grid-column: 2 / -1; min-width: 0; margin-bottom: 4px; } .dt2-toc-spans > .dt2-btn-link { margin-top: 8px; font-size: 13px; } .dt2-toc-pages { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; } .dt2-toc-pages > .dt2-input { width: 76px; min-height: 34px; padding: 4px 10px; } .dt2-toc-pages > .dt2-input:not(:focus), .dt2-scan-ways > .dt2-btn:not(.dt2-btn-accent, .dt2-btn-quiet) { box-shadow: inset 0 0 0 1px var(--dt2-line); }
 .dt2-drop { position: absolute; z-index: 3; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 2px dashed #f59a23; border-radius: inherit; background: color-mix(in srgb, var(--dt2-amber-tint) 40%, var(--dt2-raised)); color: var(--dt2-amber-ink); text-align: center; pointer-events: none; } .dt2-drop > b { color: var(--dt2-text); font-size: 17px; } .dt2-drop > span { color: var(--dt2-muted); font-size: 13px; }
 /* 三种学法 */
 .dt2-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; }
 .dt2-kind { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px; border-radius: 18px; background: var(--dt2-hover); color: var(--dt2-muted); cursor: pointer; transition: background-color 160ms, box-shadow 160ms, transform 160ms var(--dt2-out); }
 .dt2-kind:hover { background: var(--dt2-press); }
-.dt2-kind:active { transform: scale(0.985); }
 .dt2-kind > svg { flex: none; }
 .dt2-kind > span { display: flex; flex-direction: column; min-width: 0; }
 .dt2-kind b { color: var(--dt2-text); font-size: 14px; font-weight: 600; } .dt2-kind small { font-size: 12px; line-height: 1.5; }
@@ -192,7 +192,7 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 @keyframes dt2-unfold { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
 /* 试听课：左边的小白板真的在讲 */
-.dt2-sample { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 36px; border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
+.dt2-sample { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); margin-top: 24px; border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); overflow: hidden; }
 .dt2-peek { position: relative; height: 302px; display: flex; flex-direction: column; background: var(--dt2-board); cursor: pointer; }
 .dt2-peek > * { pointer-events: none; }
 .dt2-peek .dt2-wb-root { flex: 1 1 0; }
@@ -222,7 +222,6 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 36px; }
 .dt2-ideas-h { grid-column: 1 / -1; margin: 0; color: var(--dt2-muted); font-size: 13px; }
 .dt2-idea { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform 200ms var(--dt2-out); }
-.dt2-idea:active { transform: scale(0.98); }
 .dt2-idea .dt2-art { width: 100%; aspect-ratio: 8 / 5; border-radius: 18px; transition: box-shadow 260ms, transform 260ms var(--dt2-out); }
 .dt2-idea > span:last-child { margin: 10px 4px 0; font-weight: 500; line-height: 1.45; }
 @media (hover: hover) and (pointer: fine) { .dt2-idea:hover .dt2-art { transform: translateY(-3px); box-shadow: 0 16px 30px -14px color-mix(in srgb, var(--dt2-art-ink) 50%, transparent); } }
@@ -275,6 +274,6 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
   .dt2-binder { grid-template-columns: 72px minmax(0, 1fr); gap: 0 6px; } .dt2-binder > .dt2-art { width: 72px; border-radius: 12px; }
   .dt2-search { flex: 1 1 100%; margin-left: 0; }
 }
-@container dt2-home (max-width: 600px) { .dt2-web-item, .dt2-web-paid { flex-direction: column; align-items: stretch; } .dt2-web-item > span { justify-content: space-between; } .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-scan { grid-column: 1 / -1; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
+@container dt2-home (max-width: 600px) { .dt2-web-item, .dt2-web-paid { flex-direction: column; align-items: stretch; } .dt2-web-item > span { justify-content: space-between; } .dt2-paper { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 4px 14px; padding: 14px 6px 12px 14px; } .dt2-paper-front { width: 52px; } .dt2-toc, .dt2-toc-pages, .dt2-toc-spans, .dt2-scan { grid-column: 1 / -1; } .dt2-paper-head > .dt2-seg > .dt2-seg-item { min-width: 0; padding: 0 4px; } .dt2-papers-put { flex-wrap: wrap; } .dt2-papers-put > small { padding: 0 14px 4px; } .dt2-sample { grid-template-columns: 1fr; } .dt2-sample-body { order: -1; padding: 20px 22px 24px; } .dt2-kinds { grid-template-columns: 1fr; } .dt2-kind { min-height: 50px; } }
 @container dt2-home (max-width: 480px) { .dt2-ideas { grid-template-columns: 1fr 1fr; } .dt2-idea:last-child { display: none; } .dt2-tutor { height: 150px; } .dt2-today-top { gap: 14px; } .dt2-bubble { padding: 14px 6px 6px 14px; } .dt2-bubble blockquote { font-size: 15px; } .dt2-composer-text { font-size: 16px; } .dt2-composer-ask { flex-direction: column; align-items: stretch; } .dt2-composer-go { margin: 0 0 6px; } .dt2-resume { grid-template-columns: minmax(0, 1fr); padding: 4px 4px 10px; } .dt2-resume-open { grid-template-columns: 60px minmax(0, 1fr); } .dt2-resume-actions { margin: 0 6px; justify-content: flex-end; } .dt2-recall > .dt2-btn { grid-column: 1 / -1; } }
 `

@@ -7,7 +7,9 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { leaveBooks, provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, stopScan, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { PaperPicker } from '../../src/client/book/picker.js'
+import { borrowTray } from '../../src/client/book/draft.js'
+import { addFiles, addFolder, addPath, bookProgress, broughtNow, chooseByPage, clearTray, pagesIn, readScan, resetTrayForTests, setRange, stopScan, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { circleZh } from '../../src/client/lecture/circle-text.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { regionOf } from '../../src/client/lecture/circle/shape.js'
@@ -28,6 +30,7 @@ import { MARKS, PAGES } from './shelf.js'
 
 const BOOK: Book = { v: 1, id: 'b0123456789', name: '热学小课本.pdf', kind: 'pdf', pages: 14, shift: 2, chapters: chaptersOf(PAGES, MARKS, 'pdf', 2), blank: [1, 9], tall: 1.4, addedAt: '2026-12-25T00:00:00.000Z' }
 const THICK: Book = { ...BOOK, id: 'b9999999999', name: '厚书.pdf', pages: 400 }
+const EXAM: Book = { ...BOOK, id: 'b2222222222', name: '期末卷.pdf', exam: { likely: true, papers: [] } }
 const BARE: Book = { ...BOOK, id: 'b1111111111', name: '没有目录.pdf', chapters: [], blank: [] }
 
 let posts: { path: string; body: unknown }[]
@@ -109,6 +112,47 @@ describe('桌上的资料', () => {
     borrowTray('b')()
   })
 
+  it('主页上还在读的几份，去别的课里选书时读好了、没读成，回来都看得到，不会一直停在「在读」', async () => {
+    let done!: () => void
+    const wait = new Promise<void>((resolve) => { done = resolve })
+    replies['book/add'] = () => (posts.filter(({ path }) => path === 'book/add').length === 1 ? { status: 200, body: { ok: true, book: EXAM } } : { status: 422, body: { ok: false, error: { code: 'broken' } } })
+    vi.stubGlobal('fetch', ((before) => async (url: string, init?: RequestInit) => { if (url.includes('/add')) await wait; return before(url, init) })(globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>))
+    addFiles([file('期末卷.pdf'), file('坏的.pdf')], String)
+    const leave = borrowTray('d')
+    expect(traysNow().papers).toHaveLength(0)
+    done()
+    await settled(); await settled()
+    // 读好了也不跑到别的课的桌上
+    expect(traysNow().papers).toHaveLength(0)
+    leave()
+    expect(traysNow().papers.map(({ book, trouble }) => [book?.id, trouble])).toEqual([[EXAM.id, undefined], [undefined, 'broken']])
+    // 是什么资料照主页的认法，不当成那门课的教材
+    expect(traysNow().papers[0]!.role).toBe('exam')
+    expect(trayState(traysNow())).toBe('ready')
+  })
+
+  it('主页上正认着字，去别的课里选书再回来，认到哪了接着走，认完就能用', async () => {
+    const scan = (todo: number[]): Book => ({ ...BARE, pages: 3, blank: todo, scan: { all: [1, 2, 3], todo } })
+    const now = (done: number) => ({ done, of: 3, by: '看图的模型' })
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: scan([1, 2, 3]) } })
+    takeKept(scan([1, 2, 3]))
+    await settled()
+    const { key } = traysNow().papers[0]!
+    replies['book/scan'] = () => ({ status: 200, body: { ok: true, book: scan([2, 3]), now: now(1) } })
+    let asked = 0
+    replies['book/one'] = () => { asked += 1; return { status: 200, body: { ok: true, book: scan([]) } } }
+    readScan(key, { provider: 'p', model: 'm', name: '看图的模型' }, 1, 3)
+    await settled()
+    expect(trayState(traysNow())).toBe('wait')
+    const leave = borrowTray('e')
+    // 隔一会儿才问一次认到哪了
+    await vi.waitFor(() => { expect(asked).toBeGreaterThan(0) }, { timeout: 3000 })
+    await settled()
+    leave()
+    expect(trayState(traysNow())).toBe('ready')
+    expect(traysNow().papers[0]).toMatchObject({ key, now: undefined, book: { scan: { todo: [] } } })
+  })
+
   it('放文件夹的那句话，进到课里就收起来', async () => {
     const file = new File(['x'], '1.pdf')
     addFolder([{ file, path: '教材/1.pdf' }])
@@ -150,6 +194,22 @@ describe('桌上的资料', () => {
     expect(broughtNow()?.books[0]?.picks).toEqual([[1, 3]])
   })
 
+  it('想选 9 到 12，先填起点再填终点就是 9 到 12，不会对调；框里写的永远是记下的数', async () => {
+    takeKept({ ...BARE, shift: undefined })
+    await settled()
+    const { key } = traysNow().papers[0]!
+    const home = await render(<PaperPicker />)
+    await act(async () => { setRange(key, 1, 5) })
+    const fillIn = (at: number, value: string) => act(async () => { const box = home.querySelectorAll<HTMLInputElement>('.dt2-toc-pages input')[at]!; box.focus(); box.value = value; box.blur() })
+    const shown = () => [...home.querySelectorAll<HTMLInputElement>('.dt2-toc-pages input')].map(({ value }) => Number(value))
+    await fillIn(0, '9'); await fillIn(1, '12')
+    expect([broughtNow()?.books[0]?.picks, shown()]).toEqual([[[9, 12]], [9, 12]])
+    await fillIn(1, '3')
+    expect([broughtNow()?.books[0]?.picks, shown()]).toEqual([[[3, 3]], [3, 3]])
+    await fillIn(1, '99'); await fillIn(1, '500')
+    expect([broughtNow()?.books[0]?.picks, shown()]).toEqual([[[3, 14]], [3, 14]])
+  })
+
   it('手填页码后才读出目录，原范围不变，还能改用勾选和切回来', async () => {
     const reading = { ...THICK, chapters: [], index: { state: 'reading', done: 12, preview: 12 } }
     replies['book/one'] = () => ({ status: 200, body: { ok: true, book: reading } })
@@ -166,6 +226,48 @@ describe('桌上的资料', () => {
     expect(broughtNow()?.books[0]?.picks).toEqual([[3, 14]])
     chooseByPage(key, true)
     expect(broughtNow()?.books[0]?.picks).toEqual([[80, 91]])
+  })
+
+  it('不挨着的几段都能选：加一段、改一段、去掉一段，存了再回来还在', async () => {
+    replies['book/one'] = () => ({ status: 200, body: { ok: true, book: BARE } })
+    const leave = borrowTray('spans')
+    takeKept(BARE)
+    await settled()
+    const home = await render(<PaperPicker />)
+    const { key } = traysNow().papers[0]!
+    await act(async () => { setRange(key, 3, 5) })
+    await press(home.querySelector<HTMLElement>('[data-dt2-action="add-span"]')!)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[3, 6]])
+    await act(async () => { setRange(key, 9, 11, 1) })
+    await press(home.querySelector<HTMLElement>('[data-dt2-action="add-span"]')!)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[3, 5], [9, 12]])
+    await press(home.querySelectorAll<HTMLElement>('[data-dt2-action="drop-span"]')[1]!)
+    expect(broughtNow()?.books[0]?.picks).toEqual([[3, 5], [9, 11]])
+    expect(pagesIn(traysNow().papers[0]!)).toBe(6)
+    await settled(); await settled()
+    leave()
+    const again = borrowTray('spans', undefined)
+    await settled()
+    expect(broughtNow()?.books[0]?.picks).toEqual([[3, 5], [9, 11]])
+    again()
+  })
+
+  it('好几份里有一份他全去掉了勾：那份不带，别的照样开课；从没勾过的才拦着，还说是哪一份', async () => {
+    const other = { ...BOOK, id: 'b00000000aa', name: '第二章' }
+    takeKept(BOOK); takeKept(other)
+    await settled()
+    const home = await render(<Home />)
+    await act(async () => { tickAll(traysNow().papers[1]!.key, false) })
+    expect(broughtNow()).toMatchObject({ books: [{ id: BOOK.id }], names: ['热学小课本'] })
+    expect(broughtNow()?.books).toHaveLength(1)
+    expect(home.textContent).toContain('一处也没勾，这次不带')
+    // 全都去掉了，就没有东西可学
+    await act(async () => { tickAll(traysNow().papers[0]!.key, false) })
+    expect(trayState(traysNow())).toBe('pick')
+    await act(async () => { tickAll(traysNow().papers[0]!.key, true); takeKept(THICK) })
+    await settled()
+    expect(trayState(traysNow())).toBe('pick')
+    expect(home.querySelector('[data-dt2-unpicked]')?.textContent).toContain('《厚书》还没勾要学哪里')
   })
 
   it('没读成的说清是为什么，不挡着别的', async () => {
@@ -233,9 +335,12 @@ describe('主页上', () => {
     expect(rows[3]!.textContent).toBe('第二章 冷却第 5–8 页')
     await press($(home, '[data-dt2-action="tick-all"]'))
     const go = $<HTMLButtonElement>(home, '[data-dt2-action="start-topic"]')
-    expect(go.disabled).toBe(true)
+    // 一章都没勾：点了开不了课，说一声先勾章节
+    await press(go)
+    await settled()
+    expect([$(home, '.dt2-composer-lacks').textContent, posts.some(({ path }) => path === 'course/start')]).toEqual(['先勾上要学的章节', false])
     await press(rows[3]!)
-    expect(go.disabled).toBe(false)
+    expect([home.querySelector('.dt2-composer-lacks'), $(home, '[data-dt2-form="new-topic"]').dataset.ready]).toEqual([null, 'true'])
     expect($(home, '.dt2-paper-head').textContent).toContain('选了 4 页')
     // 勾了的这几页里有一页没有字；封面也没有，但没勾，不说
     expect($(home, '.dt2-paper-head').textContent).toContain('有 1 页没有能读的字')

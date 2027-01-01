@@ -21,6 +21,7 @@ import { lessonKey, splitKey } from '../../model/course/types.js'
 import { wrongWork } from '../../model/lecture/worked.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines } from '../../model/lecture/check.js'
+import { codeLine } from '../../model/lecture/code-line.js'
 import { salvage } from '../../model/lecture/salvage.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
@@ -59,6 +60,8 @@ export const TOOL_NAME = 'whiteboard_teach'
 const STRICT_TRIES = 2
 
 export function checkTex(tex: string): string | null {
+  // 写的是程序，照原样摆上去，不归公式管
+  if (codeLine(tex) !== undefined) return null
   try {
     katex.renderToString(tex, { throwOnError: true, strict: 'ignore', trust: false, output: 'mathml' })
     return null

@@ -158,8 +158,8 @@ export const CURVES: readonly Material[] = [
     cue: /概率密度|密度函数|分布函数|均匀分布|指数分布|probability density|density function|cumulative distribution|\bCDF\b|uniform distribution|exponential distribution/i,
     shows: 'above, the density with the area up to x; below, the distribution function: its height at x is that area. For uniform and exponential',
     inputs: {
-      law: { value: 'uniform', pick: ['uniform', 'exponential'] }, a: num(0, -1000, 1000, ['从 a', 'from a'], { opt: true, is: 'uniform only' }), b: num(10, -1000, 1000, ['到 b', 'to b'], { opt: true, is: 'uniform only' }),
-      rate: num(0.5, 0.001, 100, ['λ', 'λ'], { opt: true, is: 'exponential only', step: 0.1 }), x: num(4, -1000, 1000, ['x', 'x'], { step: 0.1 }),
+      law: { value: 'uniform', pick: ['uniform', 'exponential'] }, a: num(0, -1000, 1000, ['从 a', 'from a'], { opt: true, is: 'give it for uniform', need: ({ law }) => law === 'uniform' }), b: num(10, -1000, 1000, ['到 b', 'to b'], { opt: true, is: 'give it for uniform', need: ({ law }) => law === 'uniform' }),
+      rate: num(0.5, 0.001, 100, ['λ', 'λ'], { opt: true, is: 'give it for exponential', step: 0.1, need: ({ law }) => law === 'exponential' }), x: num(4, -1000, 1000, ['x', 'x'], { step: 0.1 }),
     },
     check: ({ law, a, b, x, rate }) => (law === 'uniform' ? (a >= b ? 'a has to be less than b' : x < a || x > b ? 'x has to lie between a and b' : undefined) : x < 0 || x * rate > 8 ? 'x has to lie between 0 and 8/λ' : undefined),
     parts: ({ law, a, b, rate, x }, z) => {

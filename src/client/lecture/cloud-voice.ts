@@ -8,6 +8,7 @@
 import type { CloudVoice } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { API_BASE } from '../api-base.js'
+import { keepOutlet } from './outlet.js'
 import { stoppedAt } from './playing.js'
 import type { SpeakOptions, Voice } from './voice.js'
 
@@ -176,6 +177,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
         return () => {}
       }
       if (off()) return instead()
+      // 声音还在路上就先占住出口，等它到了，出口早就稳了
+      void keepOutlet()
       let stop = (): void => {}
       let live = true
       /** 这一句已经换了别的声音，迟到的就不放了，免得两个声音叠在一起。 */
@@ -253,6 +256,7 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
   let [seen, still] = [-1, 0]
   const watch = setInterval(() => {
     if (audio.ended) return
+    void keepOutlet()
     still = audio.currentTime === seen ? still + 1_000 : 0
     seen = audio.currentTime
     if (still >= STALL_MS) over(fail)()
@@ -262,6 +266,9 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
   audio.onplaying = () => { if (live) { heard(); onStart(); follow() } }
   audio.onended = over(onEnd)
   audio.onerror = over(fail)
-  audio.play().catch(over(fail))
+  const begin = (): void => { if (live) audio.play().catch(over(fail)) }
+  const ready = keepOutlet()
+  if (ready) void ready.then(begin)
+  else begin()
   return () => { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause() }
 }

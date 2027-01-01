@@ -18,7 +18,7 @@ import { instantAnswer } from '../../model/lecture/instant.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
 import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
-import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
+import { bestOf, halfwayOf, keepAhead, resumeLesson, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
 import { heardEnd } from '../../model/lecture/types.js'
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
@@ -269,6 +269,10 @@ export class LectureStore {
     })
   }
 
+  async resume(sessionId: string): Promise<LectureView> {
+    await this.#replace(sessionId, () => resumeLesson(this.need(sessionId)))
+    return this.need(sessionId)
+  }
   setCursor(sessionId: string, cursor: Cursor, rate = 1): Promise<LectureView> {
     return this.#write(async () => {
       const { lecture, segments } = this.need(sessionId)
@@ -281,7 +285,8 @@ export class LectureStore {
       if (segment.kind === 'answer' && !segment.instant && !segment.heard && end) {
         await this.#segments.put(segmentKey(sessionId, segment.id), { ...segment, heard: true })
       }
-      const next = { ...lecture, cursor, heardTo, rate: rate === 1 ? undefined : rate }
+      const furthest = keepAhead({ lecture, segments }, segment, cursor)
+      const next = { ...lecture, cursor, furthest, heardTo, rate: rate === 1 ? undefined : rate }
       if (next.finishedAt === undefined && atEnd({ lecture: next, segments })) next.finishedAt = new Date().toISOString()
       await this.domain.table('lectures').put(sessionId, next)
       return this.need(sessionId)

@@ -20,6 +20,8 @@ export interface Block {
 /** 模型有时把换行多转义一次。只有整段没有真换行时才还原，避免改坏代码和公式（`\nabla`、`\neq`）。 */
 export declare function normalizeInk(text: string): string;
 export declare function parseInk(source: string): Block[];
+/** 一句话里的字和公式。话里的「1.」「-」照原样写，不当成列表。 */
+export declare const lineUnits: (text: string) => Unit[];
 export declare function unitsOf(blocks: readonly Block[]): Unit[];
 /** 找到一段原文对应的单位范围（两端都包含）。找不到返回 null。 */
 export declare function findSnippet(units: readonly Unit[], snippet: string): {

@@ -19,6 +19,8 @@ export interface Ask {
 }
 export interface Call {
     readonly url: string;
+    /** 上面那个地址没有（404、405），再去这里。 */
+    readonly orUrl?: string | undefined;
     readonly method?: 'GET' | 'POST';
     readonly headers?: Readonly<Record<string, string>>;
     readonly body?: string | FormData;

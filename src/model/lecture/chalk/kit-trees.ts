@@ -145,7 +145,7 @@ export const TREES: readonly Material[] = [
     name: 'heap-steps', title: ['堆：树和数组是一回事', 'A heap as a tree and as an array'], course: 'data structures',
     cue: /(?:大|小)(?:根|顶)堆|堆排序|建堆|优先队列|二叉堆|堆(?:的)?(?:插入|删除|调整)|(?:max|min)[- ]?heap|heap ?sort|heapify|priority queue|binary heap/i,
     shows: 'the same numbers as a tree above and as an array below, one swap per step, while a heap is built, a number goes in, or the top is taken out',
-    inputs: { data: { value: [4, 10, 3, 5, 1, 8], most: 12, is: 'the array' }, top: { value: 'max', pick: ['max', 'min'], is: 'what sits at the root' }, how: { value: 'build', pick: ['build', 'insert', 'pop'] }, item: num(9, -9999, 9999, ['放进去的数', 'new number'], { step: 1, opt: true, is: 'for insert' }) },
+    inputs: { data: { value: [4, 10, 3, 5, 1, 8], most: 12, is: 'the array' }, top: { value: 'max', pick: ['max', 'min'], is: 'what sits at the root' }, how: { value: 'build', pick: ['build', 'insert', 'pop'] }, item: num(9, -9999, 9999, ['放进去的数', 'new number'], { step: 1, opt: true, is: 'give it for insert', need: ({ how }) => how === 'insert' }) },
     end: ({ data, top, how, item }) => heapRun(data, top, how, item).length - 1,
     check: ({ data, top: kind, how }) => (data.length < 2 ? 'a heap needs at least two numbers here' : how !== 'build' && !isHeap(data, kind) ? `the array is not a ${kind} heap yet; build it first` : undefined),
     parts: ({ data, top: kind, how, item }, z) => {

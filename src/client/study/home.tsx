@@ -24,7 +24,7 @@ import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
 import { Menu, nameOf, RenameInput, Shelf } from './shelf.js'
-import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
+import { comesToWrite, editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
 import { Today } from './today.js'
@@ -50,7 +50,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const copy = useStudyText()
   const course = useCourseText()
   const locale = useLocale()
-  const { draft, starting, startError, startWhy } = useStudy()
+  const { draft, starting, startError, startWhy, sampled } = useStudy()
   const paper = useBookText()
   const tray = useTray()
   const papers = trayState(tray)
@@ -61,6 +61,10 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   /** 选了读论文，手上还没有论文。 */
   const missing = draft.kind === 'paper' && !articles
   const ready = missing ? false : papers === 'none' ? draft.topic.trim() !== '' : papers === 'ready'
+  /** 还差哪一步才能开始。平时不说，点了「开始」才说。 */
+  const lacks = ready ? undefined : papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : first && copy.ideas[draft.kind].length > 0 ? copy.sayFirstIdeas : copy.sayFirst
+  const [told, setTold] = useState(false)
+  useEffect(() => { if (ready) setTold(false) }, [ready])
   // 放了往年卷子，多半是要备考；放了论文，多半是要读懂它。他自己挑过学法就不动
   useEffect(() => {
     if (draft.chosen) return
@@ -76,13 +80,21 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const { source } = draft
   const form = useRef<HTMLFormElement | null>(null)
   // 带着材料过来的，直接看到填好的这一块
-  useEffect(() => { if (source) { form.current?.scrollIntoView?.({ block: 'center' }); form.current?.querySelector('textarea')?.focus({ preventScroll: true }) } }, [source])
-  const submit = (event: FormEvent): void => { event.preventDefault(); void startTopic() }
+  const write = (): void => { form.current?.scrollIntoView?.({ block: 'center' }); form.current?.querySelector('textarea')?.focus({ preventScroll: true }) }
+  useEffect(() => { if (source) write() }, [source])
+  // 听完试听、说要换自己的主题：直接就能写
+  useEffect(() => { if (comesToWrite()) write() }, [])
+  const begin = (): void => {
+    if (ready) return void startTopic()
+    setTold(true)
+    if (papers === 'none' && !missing) form.current?.querySelector('textarea')?.focus({ preventScroll: true })
+  }
+  const submit = (event: FormEvent): void => { event.preventDefault(); begin() }
   const onKeyDown = (event: KeyboardEvent): void => {
     // 输入法选字时的回车不算提交
     if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
     event.preventDefault()
-    void startTopic()
+    begin()
   }
   return (
     <section className="dt2-home-new">
@@ -96,9 +108,10 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           </p>
         )}
         <div className="dt2-composer-ask">
-          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : articles ? paper.article.topic : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
-          <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
+          <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : articles ? paper.article.topic : draft.kind === 'review' ? paper.scope : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
+          <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting} title={lacks}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
+        {told && lacks && <p className="dt2-composer-lacks" role="status">{lacks}</p>}
         <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
         <MaterialFinder topic={draft.topic} kind={draft.kind} gaps={gaps} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
@@ -113,6 +126,8 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         {over && <DropHere />}
       </form>
       {startError !== null && <p className="dt2-error" role="alert">{{ 'no-workspace': copy.noWorkspace, 'model-gone': copy.model.startGone, 'material-gone': copy.startGone, slow: copy.startSlow, failed: copy.startFailed, ...sharedText(locale).trouble }[startError]}{startError === 'failed' && startWhy && <small>{copy.startWhy(startWhy)}</small>}</p>}
+      {/* 没上过课的人先看见试听：不用等，也不用想题目。听过了就让给现成的主题 */}
+      {first && !sampled && <SampleCard quiet />}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>
@@ -123,7 +138,6 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           ))}
         </div>
       )}
-      {first && <SampleCard quiet />}
     </section>
   )
 }
@@ -155,7 +169,7 @@ let leftAt = 0
 /** `openable`：对话还在不在。归档或删掉的打不开，不列出来。 */
 export function Home({ openable = () => true }: { readonly openable?: (sessionId: string) => boolean }): ReactNode {
   const copy = useStudyText()
-  const { topics, order, failed, draft } = useStudy()
+  const { topics, order, failed, draft, sampled } = useStudy()
   const root = useRef<HTMLDivElement | null>(null)
   const { over, catches } = useDropping((file) => { void takeCourse(file) })
   const busy = trayState(useTray()) !== 'none'
@@ -202,7 +216,7 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         {settled && !newcomer && composer}
         {/* 只有一门课时上面已经有了，整理入口在「接着上次」卡片右边；更早的主题没有课程页，要整理只能在这里 */}
         {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
-        {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
+        {(latest || sampled) && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}
         <p className="dt2-home-credit">{copy.artCredit}</p>
       </div>
