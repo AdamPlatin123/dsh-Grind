@@ -18,6 +18,7 @@ import type { Settled } from './evidence.js'
 import { gaugeDue, isWalk } from './gauge.js'
 import { gaugeHint, gaugeLines, reviewLines, reviewPlanHint, walkBrief, walkMark, walkReady } from './gauge-guide.js'
 import { bookLine, examLines, otherLines, partLines, sheets } from './material-lines.js'
+import { materialGaps } from '../book/materials.js'
 import { isSprint } from './sprint.js'
 import { toldIn } from './level.js'
 import { readerLines } from './reading.js'
@@ -281,6 +282,10 @@ const WRONG = 12
 
 export function courseSummary(view: CourseView, lecture: LectureView | undefined, today: string, ahead?: string, settled: Settled = () => false, leftOf: (lesson: LessonView) => Left | undefined = () => undefined): string {
   const { course, phase, lessons } = view
+  const missing = materialGaps([
+    ...(course.books ?? []).map(({ name, article }) => ({ name, article: article !== undefined })),
+    ...(course.exam?.files ?? []).map(({ name }) => ({ name, exam: true })),
+  ])
   const told = [...(course.basics ?? []), ...course.rounds.flatMap(toldIn)]
   const open = lessons.find(({ id }) => id === course.open)
   const hint = courseHint(view, lecture, ahead)
@@ -328,6 +333,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
     ...(course.intakeSkippedAt ? ['The learner skipped the remaining intake questions. Unanswered skills are unknown. Do not ask another round.'] : []),
     'What the learner told you (self-report, not proof):',
     ...(told.length ? told.map(({ question, answer }) => `- ${question} → ${answer === null ? '(left it to you)' : answer}`) : ['- nothing yet']),
+    ...(missing.length > 0 ? [`The learner has not supplied every standard material (${missing.join(', ')}). They may still start; treat focus, exam emphasis and importance judgments as very uncertain, and do not invent textbook or exam coverage.`] : []),
     ...reviewLines(course),
     ...(course.kind === 'paper' ? readerLines(course) : phase === 'learning' || phase === 'finished' ? [] : gaugeLines(course)),
     ...(phase === 'planning' && examDay(course) ? ['Exam on day ' + examDay(course) + ' if starting today. Finish in time.' + (isNewcomer(course) && !isSprint(course) ? ' Start on day 1 with one prerequisite, a worked example and an independent question before any test.' : '')] : []),

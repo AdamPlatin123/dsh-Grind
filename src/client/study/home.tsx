@@ -3,8 +3,10 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { DropHere, PaperPicker, useDropping } from '../book/picker.js'
+import { MaterialFinder } from '../book/materials.js'
 import { useBookText } from '../book/text.js'
 import { articlesIn, booksIn, examsIn, readAs, trayState, useTray } from '../book/tray.js'
+import { materialGaps } from '../../model/book/materials.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -54,6 +56,8 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const papers = trayState(tray)
   // 带了资料可以不写题目，照着资料学；资料还没读好、章节还没勾，就先不能开始
   const [exams, articles, books] = [examsIn(tray).length > 0, articlesIn(tray).length > 0, booksIn(tray)]
+  const gaps = materialGaps(tray.papers.flatMap(({ book, role, trouble }) => (book && trouble === undefined ? [{ name: book.name, exam: role === 'exam', article: role === 'article' }] : [])))
+    .filter((gap) => !(draft.kind === 'paper' && gap === 'book'))
   /** 选了读论文，手上还没有论文。 */
   const missing = draft.kind === 'paper' && !articles
   const ready = missing ? false : papers === 'none' ? draft.topic.trim() !== '' : papers === 'ready'
@@ -111,6 +115,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         {/* 只有从 `/grind` 过来才有，平时主页不多这一栏 */}
         {draft.brief !== undefined && <textarea className="dt2-composer-brief" name="brief" rows={2} aria-label={copy.requirements} value={draft.brief} placeholder={copy.requirementsPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ brief: event.target.value })} />}
         <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
+        <MaterialFinder topic={draft.topic} kind={draft.kind} gaps={gaps} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
             <label key={kind} className="dt2-kind">
