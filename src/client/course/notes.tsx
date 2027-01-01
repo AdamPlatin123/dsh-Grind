@@ -11,6 +11,7 @@ import { pauseName, saysWhy } from '../lecture/views/pauses.js'
 import { SheetView } from '../lecture/views/sheet.js'
 import { Said } from '../lecture/views/told.js'
 import { ApiError, post, request } from '../request.js'
+import { useTitle } from '../study/title.js'
 import { Cover } from '../ui/cover.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
@@ -89,6 +90,7 @@ function PauseCard({ pause, cover, onLook }: { readonly pause: PauseView; readon
 export function Notes({ view }: { readonly view: CourseView }): ReactNode {
   const copy = useCourseText()
   const { sessionId, topic } = view.course
+  const title = useTitle(view.course)
   const { font } = useBoardPrefs()
   const [reply, setReply] = useState<Reply | null>(null)
   const [failed, setFailed] = useState(false)
@@ -100,9 +102,9 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
   }, [sessionId])
   useEffect(() => { void load() }, [load])
 
-  if (failed) return <Hero topic={topic} say={copy.notesFailed}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void load() }}>{copy.retry}</button></Hero>
+  if (failed) return <Hero topic={topic} title={title} say={copy.notesFailed}><button type="button" className="dt2-btn dt2-btn-accent" onClick={() => { void load() }}>{copy.retry}</button></Hero>
   if (!reply) return null
-  if (reply.notes.length === 0 && !reply.steps?.length) return <Hero topic={topic} say={copy.notesEmpty}><button type="button" className="dt2-btn dt2-btn-accent" onClick={showRoute}>{copy.toRoute}</button></Hero>
+  if (reply.notes.length === 0 && !reply.steps?.length) return <Hero topic={topic} title={title} say={copy.notesEmpty}><button type="button" className="dt2-btn dt2-btn-accent" onClick={showRoute}>{copy.toRoute}</button></Hero>
   const copyAll = async (): Promise<void> => {
     try { await navigator.clipboard.writeText(reply.markdown); setTold(copy.copied) } catch { setTold(copy.copyFailed) }
   }
@@ -117,7 +119,7 @@ export function Notes({ view }: { readonly view: CourseView }): ReactNode {
         <Cover title={topic} draw />
         <div>
           <p className="dt2-route-kind">{copy.notes}</p>
-          <h1><Line text={topic} /></h1>
+          <h1><Line text={title} /></h1>
           <p className="dt2-muted">{covered ? copy.coveredHint : copy.notesHint}</p>
         </div>
       </header>
