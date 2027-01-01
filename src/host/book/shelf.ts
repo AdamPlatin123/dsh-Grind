@@ -18,9 +18,9 @@ import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
 import { BOOK_ID, onlyWords, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
 import type { Book, BookKind, BookPage, Chapter, PageLine, Span } from '../../model/book/types.js'
-import { noEyes } from './eyes.js'
+import { type Eyes, noEyes } from './eyes.js'
 import { move } from './move.js'
-import type { Eyes } from './eyes.js'
+import { renamed } from './rename.js'
 import type { Office, OfficeKind } from './office.js'
 import { textBook } from './notes.js'
 import { jpegSize, photosToPdf } from './photo-pdf.js'
@@ -106,7 +106,7 @@ export class Books {
     const warm = this.read === readPdf && expected && expected <= Math.min(cap, 8 * 1024 ** 2) && /\.pdf$/i.test(name) ? warmReader() : undefined
     return stage(this.dir, input, name, expected, cap, ({ file, type, id }) => this.#once(id, async () => {
       const had = await this.get(id)
-      if (had) return had
+      if (had) return renamed(had, (next) => this.#change(had.id, next))
       if (type !== 'pdf') return this.#add(id, await readFile(file), name)
       return this.#keep(id, file, name, 'pdf', undefined, warm?.read)
     })).finally(warm?.discard)
@@ -148,7 +148,7 @@ export class Books {
 
   async #add(id: string, bytes: Uint8Array, name: string): Promise<Book> {
     const had = await this.get(id)
-    if (had) return had
+    if (had) return renamed(had, (next) => this.#change(had.id, next))
     const type = typeOf(bytes, name)
     if (type === null) throw new BookError('type')
     if (type === 'text') return this.#shelve(textBook(bytes, id, cleaned(name) || id))

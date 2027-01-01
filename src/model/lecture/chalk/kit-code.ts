@@ -128,7 +128,7 @@ export const CODE: readonly Material[] = [
     name: 'array-shift', title: ['数组中间插入和删除', 'Insert or delete in an array'], course: 'data structures',
     cue: /顺序表|数组(?:的)?(?:插入|删除)|插入.{0,6}(?:后移|挪)|array (?:insert|delet)|shift(?:ing)? elements/i,
     shows: 'what has to move when one number is put into or taken out of the middle of an array, one move per step',
-    inputs: { data: LIST('the numbers', 10), how: { value: 'insert', pick: ['insert', 'delete'] }, index: num(2, 0, 10, ['下标', 'index'], { step: 1 }), item: num(9, -999, 999, ['放进去的数', 'new number'], { step: 1, opt: true }) },
+    inputs: { data: LIST('the numbers', 10), how: { value: 'insert', pick: ['insert', 'delete'] }, index: num(2, 0, 10, ['下标', 'index'], { step: 1 }), item: num(9, -999, 999, ['放进去的数', 'new number'], { step: 1, opt: true, is: 'give it for insert', need: ({ how }) => how === 'insert' }) },
     check: ({ data, how, index }) => (index > data.length - (how === 'insert' ? 0 : 1) ? 'the index lies outside the array' : undefined),
     end: ({ data, how, index }) => data.length - index + (how === 'insert' ? 1 : 0),
     parts: ({ data, how, index, item }, z) => {
@@ -150,7 +150,7 @@ export const CODE: readonly Material[] = [
   }),
   material<{ data: number[]; from: number; to: number }>({
     name: 'prefix-sum', title: ['前缀和', 'Prefix sums'], course: 'data structures',
-    cue: /前缀和|区间和|prefix sum|range sum/i,
+    cue: /前缀和(?!主机|后缀|长度|掩码|网络)|区间和|prefix sum|range sum/i,
     shows: 'the row and its running totals underneath: the sum of a stretch is one total minus another',
     inputs: { data: LIST('the numbers', 10), from: num(1, 0, 9, ['从下标', 'from index'], { step: 1 }), to: num(3, 0, 9, ['到下标', 'to index'], { step: 1 }) },
     check: ({ data, from, to }) => (from > to || to >= data.length ? 'from and to have to be indexes of the row, from first' : undefined),

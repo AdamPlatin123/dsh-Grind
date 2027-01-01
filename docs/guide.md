@@ -142,7 +142,7 @@
 
 ### 导师现场画的图
 
-没有现成实验的题，导师会照着你这道题画一张：斜面上的物体受哪几个力，平衡二叉树插进一个数以后怎么转，一段地址怎么切成几个子网。中学数学、高等数学、概率统计、力学、数据结构、操作系统、计算机网络、组成原理备了 81 样素材，导师填上题目的数就能画；别的科目用点、线、曲线、方格和文字现拼。
+没有现成实验的题，导师会照着你这道题画一张：斜面上的物体受哪几个力，平衡二叉树插进一个数以后怎么转，一段地址怎么切成几个子网。从中学数学到高等数学、物理、化学、生物、计算机、电路、机械、材料和地学天文，31 科备了 328 样素材，导师填上题目的数就能画；没有现成素材的知识点，用点、线、曲线、方格和文字现拼。
 
 - 点「自己试试」能拖图上的点、改条件，也能写一句「把 b 改成 6」，图跟着变。
 - 位置和数是程序按式子算的。还没讲到的得数先写「?」，讲到了才露出来。
@@ -248,11 +248,12 @@
 现成的有这些，地址和常用的声音都填好了：
 
 - 国内：小米 MiMo、豆包语音（3.0 和 2.0）、阿里百炼、MiniMax、硅基流动、智谱、阶跃星辰、腾讯云、百度智能云、讯飞（超拟人和在线合成）、有道智云、阿里云智能语音交互、华为云、标贝、出门问问、模力方舟、思必驰。
-- 国外：微软 Azure、OpenRouter、Gemini、Google Cloud、ElevenLabs、Amazon Polly、MiniMax 国际站、Fish Audio、xAI、Mistral、Inworld、Cartesia、Deepgram、Together、DeepInfra、AssemblyAI、Speechify、Murf、Smallest、Soniox、HeyGen、NVIDIA、Naver、IBM、Neuphonic、Gradium、Rime、Groq、Unreal Speech。
-- 装在自己电脑上的：openai-edge-tts、Kokoro、IndexTTS、CosyVoice、Fish Speech、vLLM-Omni、Qwen3-TTS、ChatTTS、VOICEVOX、AivisSpeech、Bert-VITS2、Chatterbox、XTTS、Coqui、Piper、AllTalk、Orpheus、F5-TTS、VoxCPM、LocalAI、Speaches、mlx-audio、Ollama、MaryTTS，还有安卓手机自带的声音。程序要你自己先装好、开着。
+- 国外：微软 Azure、OpenRouter、Gemini、Google Cloud、ElevenLabs、Breeze TTS、Amazon Polly、MiniMax 国际站、Fish Audio、xAI、Mistral、Inworld、Cartesia、Deepgram、Together、DeepInfra、AssemblyAI、Speechify、Murf、Smallest、Soniox、HeyGen、NVIDIA、Naver、IBM、Neuphonic、Gradium、Rime、Groq、Unreal Speech。
+- 装在自己电脑上的：openai-edge-tts、Kokoro、IndexTTS、CosyVoice、Breeze TTS、Fish Speech、vLLM-Omni、Qwen3-TTS、ChatTTS、VOICEVOX、AivisSpeech、Bert-VITS2、Chatterbox、XTTS、Coqui、Piper、AllTalk、Orpheus、F5-TTS、VoxCPM、LocalAI、Speaches、mlx-audio、Ollama、MaryTTS，还有安卓手机自带的声音。程序要你自己先装好、开着。
 
 几件要知道的事：
 
+- 在这里接好的声音，更新插件不会动它。自己改过插件里的文件来换声音的，一更新就会换回原样，请改成在这里接。
 - 现成的声音只列了几个常用的。有「取回全部声音」的，填好 Key 点一下，把那家的声音都取回来挑。没有的，照它文档里的编号自己写一个。
 - 要念外语，先看那个声音会不会说。小米、腾讯、百度、华为只会中文和英语。有「念哪种话」的，最好选定，不然一句话太短时可能认错。
 - **Edge 的声音**没有官方接口。一个办法是填微软 Azure 的 Key，声音是同一批，每个月有免费的字数；另一个是在电脑上装 [openai-edge-tts](https://github.com/travisvn/openai-edge-tts)，它有时会被微软挡回来。

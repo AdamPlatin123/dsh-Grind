@@ -24,11 +24,12 @@ function ticks([low, high]: Range, room: number, least: number): number[] {
   return Array.from({ length: Math.floor(high / step + 1e-9) - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(10)))
 }
 
-/** 两根轴从哪儿画到哪儿。 */
-export function spine({ frame, px, x, y, w, h }: Panel): [Pt[], Pt[]] {
+/** 两根轴从哪儿画到哪儿。`bare: 'x'` 只留横的那根，光轴、板间中线用。 */
+export function spine({ frame, px, x, y, w, h }: Panel): Pt[][] {
   const [x0, x1] = frame.x!, [y0, y1] = frame.y!
   const zero = px({ x: Math.min(x1, Math.max(x0, 0)), y: Math.min(y1, Math.max(y0, 0)) })
-  return [[{ x, y: zero.y }, { x: x + w, y: zero.y }], [{ x: zero.x, y: y + h }, { x: zero.x, y }]]
+  const across = [{ x, y: zero.y }, { x: x + w, y: zero.y }]
+  return frame.bare === 'x' ? [across] : [across, [{ x: zero.x, y: y + h }, { x: zero.x, y }]]
 }
 
 export function axes({ frame, px, x, y, w, h }: Panel, texts: readonly Written[], solid: readonly Box[], ink: readonly Pt[]): Sheet[] {
@@ -57,6 +58,7 @@ export function axes({ frame, px, x, y, w, h }: Panel, texts: readonly Written[]
     }
   }
   const line = { ...base, tone: 'ink' as const, k: 'line' as const, dash: false, w: 1.5, fill: false }
+  if (frame.bare === 'x') return [{ ...line, tone: 'muted', d: 'M' + x.toFixed(1) + ' ' + zero.y.toFixed(1) + 'H' + (x + w).toFixed(1), w: 1.1, heads: [] }]
   out.push({ ...line, d: 'M' + x.toFixed(1) + ' ' + zero.y.toFixed(1) + 'H' + (x + w + 6).toFixed(1), heads: [head({ x: x + w + 12, y: zero.y }, 0, 8)] },
     { ...line, d: 'M' + zero.x.toFixed(1) + ' ' + (y + h).toFixed(1) + 'V' + (y - 4).toFixed(1), heads: [head({ x: zero.x, y: y - 10 }, -Math.PI / 2, 8)] })
   const name = (text: string, at: Pt): void => { if (text) out.push({ ...base, tone: 'ink', k: 'text', ...at, text, size: 13, strong: false, halo: true }) }

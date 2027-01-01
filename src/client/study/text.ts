@@ -31,7 +31,7 @@ const zh = {
   firstTime: '你第一次来学习', firstToday: '今天', firstTodayNote: '今天就是第一天', firstNote: (on: string) => `从${on}开始`,
   noDays: '学一步，这里就亮一格', daysLearned: (count: number) => `一共学了 ${count} 天`, fewer: '少', plenty: '多',
   dayDone: (steps: number, answers: number) => (steps + answers === 0 ? '没有学' : [steps > 0 && `听了 ${steps} 步`, answers > 0 && `答了 ${answers} 题`].filter(Boolean).join('，')),
-  sampleName: '试听课', sampleTitle: '先看看导师怎么上课', sampleHint: '一节一分钟左右的小课，会出声，也有字幕。不用等，点开就讲。', samplePlay: '试听一下', sampleSkip: '不看了', sampleAgain: '再看一遍试听课',
+  sampleName: '试听课', sampleTitle: '先看看导师怎么上课', sampleHint: '第一次来，先花一分钟听一节。有声音，也有字幕。', samplePlay: '试听一下', sampleSkip: '不看了', sampleAgain: '再看一遍试听课',
   ideasLabel: '没想好？点一个就开始', ideas: {
     short: ['CPU 怎么从内存里取数', '为什么天空是蓝的', '导数到底在说什么'],
     long: ['从零开始学 Python', '看懂经济新闻', '英语写作'],
@@ -46,9 +46,9 @@ const zh = {
   recallDone: (right: number, total: number) => `${total} 题里记得 ${right} 题`, recallNone: '今天的都答完了', recallAll: '全都记得，下次隔久一点再问。', recallSome: '没记住的，明天再问一次。', recallWeek: '接下来七天', recallHome: '回主页', recallMore: (count: number) => `再来 ${count} 题`,
   learnReply: '拿去学：照着这段回答上一课', learnFile: '学这份', learnFileHint: '照着这个文件上一课', material: { file: '照着文件学', chat: '照着一段回答学' }, dropMaterial: '不用这份材料',
   topicPlaceholders: { short: '想弄懂什么？比如：CPU 是怎么从内存里取数据的', long: '想学会什么？比如：从零开始学 Python', review: '要考什么？比如：明天考高数，极限和导数', paper: '先把论文放进来，PDF、Word 都行' } satisfies Record<CourseKind, string>,
-  more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
+  more: '多说两句', less: '收起', sayFirst: '先写一句想学什么，再点「开始」。', sayFirstIdeas: '先写一句想学什么。没想好，就点下面现成的。', start: '开始', starting: '正在开始…',
   startFailed: '没有开始成功，写好的内容还在，请再试一次。', startWhy: (why: string) => `还是不行的话，把这一行截图发给我们：${why}`,
-  startSlow: '等了很久没有回应，电脑可能正忙。写好的内容还在，过一会儿再点一次「开始」。', startGone: '带来的资料里，有一份已经不在这台电脑上了。点它右上角的叉去掉，重新放一次再开始。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
+  startSlow: '等了很久没有回应，电脑可能正忙。写好的内容还在，过一会儿再点一次「开始」。', startGone: '带来的资料里，有一份已经不在这台电脑上了。点它右上角的叉去掉，重新放一次再开始。', noWorkspace: '还没有工作区。点左栏「工作区」右边的「添加工作区」，选一个文件夹，再回来点「开始」。',
   pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的', gone: '最近删除' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
   pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来、删除', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
   removing: {
@@ -99,7 +99,7 @@ const en: StudyCopy = {
   firstTime: 'You first came to learn', firstToday: 'Today', firstTodayNote: 'This is day one', firstNote: (on) => `Since ${on}`,
   noDays: 'Every step you take lights up a square', daysLearned: (count) => (count === 1 ? '1 day of learning' : `${count} days of learning`), fewer: 'Less', plenty: 'More',
   dayDone: (steps, answers) => (steps + answers === 0 ? 'nothing yet' : [steps > 0 && `${steps} ${steps === 1 ? 'step' : 'steps'} heard`, answers > 0 && `${answers} answered`].filter(Boolean).join(', ')),
-  sampleName: 'Sample lesson', sampleTitle: 'See how the tutor teaches', sampleHint: 'A small lesson of about a minute, with sound and captions. It plays right away.', samplePlay: 'Play the sample', sampleSkip: 'Close', sampleAgain: 'Watch the sample lesson again',
+  sampleName: 'Sample lesson', sampleTitle: 'See how the tutor teaches', sampleHint: 'New here? Start with this one-minute lesson. It has sound and captions.', samplePlay: 'Play the sample', sampleSkip: 'Close', sampleAgain: 'Watch the sample lesson again',
   ideasLabel: 'Not sure yet? Pick one to start', ideas: {
     short: ['How a CPU reads from memory', 'Why the sky is blue', 'What a derivative really means'],
     long: ['Python from scratch', 'Reading economic news', 'English writing'],
@@ -114,9 +114,9 @@ const en: StudyCopy = {
   recallDone: (right, total) => `You remembered ${right} of ${total}`, recallNone: 'All done for today', recallAll: 'You remembered everything. Next time comes later.', recallSome: 'The ones you missed come back tomorrow.', recallWeek: 'The next seven days', recallHome: 'Home', recallMore: (count) => `${count} more`,
   learnReply: 'Learn this: take a lesson based on this answer', learnFile: 'Learn this', learnFileHint: 'Take a lesson based on this file', material: { file: 'Based on a file', chat: 'Based on an answer' }, dropMaterial: 'Do not use this material',
   topicPlaceholders: { short: 'What do you want to understand? e.g. how a CPU reads data from memory', long: 'What do you want to learn? e.g. Python from scratch', review: 'What is the exam about? e.g. calculus tomorrow: limits and derivatives', paper: 'Add the paper first, as a PDF or Word file' },
-  more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
+  more: 'Add details', less: 'Hide', sayFirst: 'Say what you want to learn, then press Start.', sayFirstIdeas: 'Say what you want to learn, or pick one of the topics below.', start: 'Start', starting: 'Starting…',
   startFailed: 'That did not start. Your text is still here, so please try again.', startWhy: (why) => `If it keeps failing, send us a screenshot of this line: ${why}`,
-  startSlow: 'There was no answer for a long time. The computer may be busy. Your text is still here, so please press Start again in a moment.', startGone: 'One of the materials is no longer on this computer. Remove it with its cross, add it again, then start.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
+  startSlow: 'There was no answer for a long time. The computer may be busy. Your text is still here, so please press Start again in a moment.', startGone: 'One of the materials is no longer on this computer. Remove it with its cross, add it again, then start.', noWorkspace: 'There is no workspace yet. Add a folder as a workspace in the sidebar, then press Start again.',
   pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away', gone: 'Recently deleted' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
   pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename, put away or delete', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
   removing: {

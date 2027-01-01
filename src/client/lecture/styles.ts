@@ -157,7 +157,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-live-note { max-width: 40em; margin: 8px auto 0; color: var(--dt2-muted); font-family: var(--dsw-font-family, system-ui); font-size: 13px; line-height: 1.6; text-align: center; text-wrap: balance; } .dt2-wb-live-note b { color: var(--dt2-text); font-weight: 600; }
 .dt2-wb-shows { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .dt2-wb-show { min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-muted); font: inherit; cursor: pointer; transition: background 160ms, color 160ms; }
-.dt2-wb-show:hover { background: var(--dt2-press); color: var(--dt2-text); } .dt2-wb-show[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; } .dt2-wb-show:active { transform: scale(0.97); }
+.dt2-wb-show:hover { background: var(--dt2-press); color: var(--dt2-text); } .dt2-wb-show[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-wb-atom { --el: #8b93a3; --sym: #ffffff; } .dt2-wb-atom[data-el="O"] { --el: #e2583e; } .dt2-wb-atom[data-el="H"] { --el: #e9edf5; --sym: #46506a; } .dt2-wb-atom[data-el="C"] { --el: #56607a; } .dt2-wb-atom[data-el="N"] { --el: #4a78e0; } .dt2-wb-atom[data-el="S"] { --el: #f2cb3d; --sym: #5a4500; }
 .dt2-wb-atom circle { fill: var(--el); stroke: color-mix(in srgb, var(--el) 78%, #1c2540); stroke-width: 1.4; } .dt2-wb-atom-shade { fill: #1c2540; opacity: 0.11; } .dt2-wb-atom-shine { fill: #ffffff; opacity: 0.55; }
 .dt2-wb-figure .dt2-wb-atom text { text-anchor: middle; fill: var(--sym); font-family: var(--dsw-font-family, system-ui); font-weight: 700; }
@@ -313,7 +313,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-main .dt2-btn-icon { width: 38px; min-height: 38px; border-radius: 50%; corner-shape: round; }
 .dt2-wb-pause { background: var(--dt2-tint-2); color: var(--dt2-accent); }
 .dt2-wb-pause:hover:not(:disabled) { background: var(--dt2-tint-line); }
-/* 试听课讲到举手时，按钮亮三下 */
+/* 试听课讲到哪个按钮，哪个按钮亮三下 */
 .dt2-wb-side .dt2-btn[data-hint] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); animation: dt2-hint 1100ms var(--dt2-inout) 3; }
 @keyframes dt2-hint { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 45% { box-shadow: 0 0 0 5px var(--dt2-tint-line); } }
 .dt2-wb-tune { position: relative; }

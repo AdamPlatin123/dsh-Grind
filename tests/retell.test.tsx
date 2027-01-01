@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { curvesOf } from '../src/client/lecture/circle/spots.js'
+import { beatLines } from '../src/client/lecture/playing.js'
+import { orderBeats } from '../src/client/lecture/order.js'
 import { retellEn, retellZh } from '../src/client/lecture/retell-text.js'
 import { resetRetellForTests, saysAbout } from '../src/client/lecture/views/retell-state.js'
 import { Stage } from '../src/client/lecture/views/stage.js'
@@ -210,6 +212,17 @@ describe('导师听完', () => {
     expect($('[data-dt2-wb-gap="wrong"]').textContent).toContain('停在 20 度，不是 0。')
     expect($('.dt2-wb-tell .dt2-wb-caption').textContent).toBe('最后那里我糊涂了。')
     expect(document.querySelectorAll('.dt2-wb-tell .dt2-btn-accent')).toHaveLength(1)
+  })
+  it('回听复用课堂的分句和整段读音上下文，保留前四个有讲解的步骤', () => {
+    const segment: Segment = { ...lesson, steps: [
+      { say: '亲本是 $Pp$。' },
+      { say: '只有 $pp$ 开白花。看这条曲线。', do: lesson.steps[1]!.do },
+      ...['', '先看左边。', '看中间。', '再看右边。', '这步不再回听。'].map(say => ({ say, do: lesson.steps[2]!.do })),
+    ] }
+    const beats = orderBeats([segment], new Map(), new Set())
+    const heard = saysAbout({ ...view, segments: [segment] }, 's1:1')
+    expect(heard).toEqual(beats.slice(1, 6).flatMap(beat => beatLines(beat, undefined, undefined)))
+    expect(heard.map(line => line.aloud)).toEqual(['只有小 p 小 p 开白花。', '看这条曲线。', '先看左边。', '看中间。', '再看右边。'])
   })
   it('回去听这里：把导师当时讲这一处的几句再念一遍', async () => {
     expect(saysAbout(view, 's1:1')).toEqual([{ text: '掉得最猛。', aloud: '掉得最猛。' }, { text: '看右边这一段，越来越平。', aloud: '看右边这一段，越来越平。' }])

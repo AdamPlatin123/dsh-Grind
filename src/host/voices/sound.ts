@@ -7,11 +7,11 @@ import type { AudioClip } from '../lecture/speech.js'
 const TYPES: readonly (readonly [RegExp, string])[] = [
   [/^RIFF[\s\S]{4}WAVE/, 'audio/wav'], [/^fLaC/, 'audio/flac'], [/^OggS/, 'audio/ogg'], [/^ID3/, 'audio/mpeg'], [/^[\s\S]{4}ftyp/, 'audio/mp4'], [/^\x1aE\xdf\xa3/, 'audio/webm'],
 ]
-/** 看开头几个字节认出是哪种声音。 */
-export function soundType(bytes: Buffer): string | undefined {
+/** 看开头几个字节认出是哪种声音。`bare`：说好了是没有文件头的波形，开头碰巧像 MP3 的不算。 */
+export function soundType(bytes: Buffer, bare = false): string | undefined {
   const head = bytes.toString('latin1', 0, 12)
   const known = TYPES.find(([mark]) => mark.test(head))?.[1]
-  if (known) return known
+  if (known || bare) return known
   if (bytes.length < 4 || bytes[0] !== 0xff) return undefined
   // MP3 和 AAC 的帧头挨得很近，差在第二个字节的「层」
   if ((bytes[1]! & 0xf6) === 0xf0) return 'audio/aac'

@@ -26,6 +26,7 @@ import { listenGrindIntake } from './study/intake.js'
 import { updatingFrom } from './study/update.js'
 import { bindStudyHost, getStudy, showBoard, shownMode, watchStudy } from './study/state.js'
 import { bindHostLocale } from './text.js'
+import { buzzOnTap } from './ui/press.js'
 import { mountBlueprintRow } from './views/blueprint-row.js'
 import { mountQuestionRow } from './views/question-row.js'
 import { mountSaidRow } from './views/said-row.js'
@@ -62,6 +63,7 @@ export function apply(ctx: Context): void {
 
   const studyHost = createStudyHost(ctx, () => layout?.selectPanel(panelRef))
   ctx.effect(() => bindStudyHost(studyHost))
+  ctx.effect(() => buzzOnTap())
   ctx.effect(() => listenGrindIntake(ctx))
   ctx.effect(() => () => studyHost.close())
   ctx.effect(() => relistLost(ctx, { ids: () => getStudy().order ?? [], watch: watchStudy }))
