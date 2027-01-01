@@ -243,7 +243,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [question, running])
 
   const { note: voiceNote, apply: applyVoice, renew, speak } = useStageVoice({ player, want: lecture?.lecture.locale, choice, sound, shared, failed: voiceFailed })
-  const retell = useRetell({ api, act, lecture, running, speak: (text, onEnd) => speak(text, view.rate, onEnd) })
+  const retell = useRetell({ api, act, lecture, running, speak: (text, onEnd, ahead) => speak(text, view.rate, onEnd, ahead) })
   const talking = retell?.on === true && view.phase === 'done' ? retell : undefined
   // 圈东西问、换自己来讲的时候，写写画画先收起来
   useEffect(() => { if (pen || talking) jots.close() }, [pen, talking !== undefined])
