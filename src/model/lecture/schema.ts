@@ -227,6 +227,7 @@ const TellingSchema: z.ZodType<Telling> = z.object({
 })
 export const LectureSchema: z.ZodType<Lecture> = z.object({
   v: z.literal(1), sessionId: Key, topic: z.string().min(1).max(300), background: z.string().max(500).optional(),
+  furthest: CursorSchema.optional(),
   locale: LocaleSchema, cursor: CursorSchema.optional(), rate: z.number().positive().optional(), wokenAfter: z.number().int().optional(), requestedAt: z.string().optional(), finishedAt: z.string().optional(), heardTo: z.number().int().nonnegative().optional(), raised: z.boolean().optional(), hands: z.array(HandSchema).optional(), handCount: z.number().int().nonnegative().optional(), asked: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), point: z.number().int().positive().optional(), mends: z.string().max(40).optional(),
   early: z.boolean().optional(), retells: z.array(RetellSchema).max(KEEP_ROUNDS).optional(), createdAt: z.string(),
   rules: z.number().int().optional(), renewed: z.number().int().optional(), kept: z.number().int().optional(), from: z.number().int().positive().optional(), want: z.string().max(WANT_MAX).optional(), past: z.array(TellingSchema).optional(),

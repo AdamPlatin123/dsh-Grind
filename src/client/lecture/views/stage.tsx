@@ -186,7 +186,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [sound])
   const view = useSyncExternalStore(player.subscribe, player.getView, player.getView)
 
-  const refresh = useCallback(() => { run(() => api.state()).catch(() => setLoadFailed(true)) }, [api, run])
+  const refresh = useCallback(() => { run(() => api.state(player.getView().phase === 'empty')).catch(() => setLoadFailed(true)) }, [api, player, run])
   useEffect(refresh, [refresh, signal, starting])
   const running = reply?.tutorRunning === true
   // 推送是主要途径，轮询只兜底：导师在忙时 3 秒一次，平时 15 秒一次
