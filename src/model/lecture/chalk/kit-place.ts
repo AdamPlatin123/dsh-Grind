@@ -16,13 +16,26 @@ export type Sheet = Base & (
   | { k: 'cross'; x: number; y: number }
   | { k: 'thing'; x: number; y: number; size: number; what: string })
 export interface Panel extends Box { readonly frame: Frame; readonly px: (p: Pt) => Pt; readonly back: (p: Pt) => Pt }
-export interface Paper { readonly w: number; readonly h: number; readonly panels: readonly Panel[]; readonly rules: readonly Sheet[]; readonly items: readonly Sheet[]; readonly clashes: readonly string[] }
+export interface Paper { readonly w: number; readonly h: number; readonly panels: readonly Panel[]; readonly rules: readonly Sheet[]; readonly items: readonly Sheet[]; readonly clashes: readonly string[]
+  /** 框里放不下、挪出去以后压到别的框上的字，还有比整张图还宽的字：只给测试看，不拿去退导师。 */
+  readonly strays: readonly string[] }
 export interface Written { readonly box: Box; readonly text: string }
 
 const SIZE = 14
 const pathOf = (pts: readonly Pt[], closed = false): string => pts.map(({ x, y }, i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join('') + (closed ? 'Z' : '')
 const grown = ({ x, y, w, h }: Box, by: number): Box => ({ x: x - by, y: y - by, w: w + 2 * by, h: h + 2 * by })
 const inside = ({ x, y, w, h }: Box, p: Pt, slack: number): boolean => p.x >= x - slack && p.x <= x + w + slack && p.y >= y - slack && p.y <= y + h + slack
+
+/** 两个框隔多远；挨着、叠着都算 0。 */
+const apart = (a: Box, b: Box): number => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h))
+
+/** 从中间折成两行：英文在空格处折，中文哪两个字之间都行，式子不拆。 */
+function halves(text: string, size: number): readonly string[] | undefined {
+  if (text.includes('$')) return undefined
+  const cuts = [...text.matchAll(/\s+|(?<=[\u4e00-\u9fff，、：])(?=[\u4e00-\u9fff])/g)].map((one) => [text.slice(0, one.index).trim(), text.slice(one.index).trim()]).filter((one) => one.every(Boolean))
+  const wide = (one: readonly string[]): number => Math.max(...one.map((row) => widthOf(row, size)))
+  return cuts.length ? cuts.reduce((a, b) => (wide(b) < wide(a) ? b : a)) : undefined
+}
 
 /** 同一条竖线、同一侧，上下挨得最近的两处字差多少。 */
 function tightest(said: readonly Extract<Mark, { k: 'label' }>[]): number {
@@ -38,7 +51,7 @@ function largest(mine: readonly Mark[]): number {
 
 /** 一样东西横在哪，从那儿往左、往右各伸出去多少像素。 */
 function spread(mark: Mark, narrow: boolean): [number, readonly [number, number]] {
-  const wide = 'text' in mark ? Math.max(...wording(mark.text).split('\n').map((one) => widthOf(one, SIZE))) : 0
+  const full = 'text' in mark ? Math.max(...wording(mark.text).split('\n').map((one) => widthOf(one, SIZE))) : 0, wide = narrow && full > 320 ? full / 2 : full
   if (mark.k === 'label') return [mark.a.x, mark.side === 'left' ? [wide + 12, 0] : mark.side === 'right' ? [0, wide + 12] : mark.side ? [wide / 2, wide / 2] : [wide * 0.7 + 8, wide * 0.7 + 8]]
   if (mark.k === 'box') return [mark.a.x, mark.w === undefined ? [wide / 2 + 14, wide / 2 + 14] : [0, 0]]
   if (mark.k !== 'force') return [mark.k === 'path' ? mark.pts[0]!.x : mark.a.x, [0, 0]]
@@ -89,14 +102,16 @@ function edge(box: Box | undefined, from: Pt, to: Pt): Pt {
   return k >= 1 ? from : { x: cx + dx * k, y: cy + dy * k }
 }
 
-interface Want extends Base { text: string; at: Pt; side?: Side | undefined; size: number; strong: boolean; gap: number; away?: Pt | undefined }
+interface Want extends Base { text: string; at: Pt; side?: Side | undefined; size: number; strong: boolean; gap: number; away?: Pt | undefined; home?: Box | undefined; tight?: Fitted | undefined }
+/** 框里的几行字，要缩成多大才放得下。 */
+interface Fitted { rows: readonly { text: string; size: number; strong: boolean }[]; tall: number; small: number }
 const WAYS: Readonly<Record<Side, readonly [number, number]>> = { center: [0, 0], above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] }
 const ROUND: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0], [0.8, -0.8], [-0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]
 
 export function place(board: Board, w: number, narrow = w < 480): Paper {
   const marks = board.marks.filter(({ off }) => !off)
   const { panels, h } = panelsOf(board.frames, marks, w, narrow)
-  const items: Sheet[] = [], rules: Sheet[] = [], wants: Want[] = [], solid: Box[] = [], ink: Pt[] = [], rails: Pt[] = [], texts: Written[] = [], clashes: string[] = []
+  const items: Sheet[] = [], rules: Sheet[] = [], wants: Want[] = [], solid: Box[] = [], ink: Pt[] = [], rails: Pt[] = [], texts: Written[] = [], clashes: string[] = [], strays: string[] = []
   const boxes = new Map<string, Box>()
   const forces = Math.max(1e-12, ...board.marks.map((mark) => (mark.k === 'force' ? Math.abs(mark.size) : 0)))
 
@@ -134,25 +149,35 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
     items.push({ id: mark.id, owner: mark.owner, tone: mark.tone, k: 'rect', ...box, rx: mark.square ? 2 : 10, fill: mark.fill, dash: mark.dash })
     stroke([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([i, j]) => ({ x: box.x + i! * bw, y: box.y + j! * bh })))
     const one: Base = { id: mark.id, owner: mark.owner, tone: mark.tone === 'blue' ? 'ink' : mark.tone }
-    const rows = [...lines.map((text) => ({ text, size: SIZE, strong: true })), ...(note ? [{ text: note, size: 12, strong: false }] : [])]
-    if (!rows.length) return
-    const small = Math.min(1, (bw - 6) / Math.max(1, ...rows.map(({ text, size }) => widthOf(text, size))))
-    const total = rows.reduce((sum, { size }) => sum + size * 1.28, 0) * small
-    // 字缩到十一号还放不下，就写到框外面去
-    if (small * SIZE < 11 || total > bh) { wants.push({ ...one, text: rows.map(({ text }) => text).join(' '), at, size: SIZE, strong: true, gap: Math.max(bh, 20) / 2 + 9 }); return }
-    let y = at.y - total / 2
+    const fit = (words: readonly string[]): Fitted => {
+      const rows = [...words.map((text) => ({ text, size: SIZE, strong: true })), ...(note ? [{ text: note, size: 12, strong: false }] : [])], tall = rows.reduce((sum, { size }) => sum + size * 1.28, 0)
+      return { rows, tall, small: Math.min(1, (bw - 6) / Math.max(1, ...rows.map(({ text, size }) => widthOf(text, size))), bh / Math.max(1, tall)) }
+    }
+    const whole = fit(lines), cut = whole.small * SIZE < 11 && lines.length === 1 ? halves(lines[0]!, SIZE) : undefined, folded = cut && fit(cut)
+    const best = folded && folded.small > whole.small ? folded : whole
+    if (!best.rows.length) return
+    // 折成两行、缩到十一号还放不下，就写到框外面去
+    if (best.small * SIZE < 11) { wants.push({ ...one, text: whole.rows.map(({ text }) => text).join(' '), at, size: SIZE, strong: true, gap: Math.max(bh, 20) / 2 + 9, home: box, tight: best }); return }
+    stack(one, best, at)
+    solid.push(box)
+  }
+
+  /** 一行行写在框正中。 */
+  function stack(one: Base, { rows, tall, small }: Fitted, at: Pt): void {
+    let y = at.y - tall * small / 2
     for (const row of rows) {
       const size = row.size * small
       write({ ...one, tone: row.strong ? one.tone : 'muted' }, row.text, { x: at.x, y: y + size * 0.64 }, size, row.strong, false)
       y += size * 1.28
     }
-    solid.push(box)
   }
 
   function link(mark: Extract<Mark, { k: 'link' }>, one: Base, { px }: Panel): void {
     const [start, stop] = [px(mark.a), px(mark.b)]
     const mid = { x: (start.x + stop.x) / 2 + (stop.y - start.y) * mark.bend, y: (start.y + stop.y) / 2 - (stop.x - start.x) * mark.bend }
-    const a = edge(boxes.get(mark.from ?? ''), start, mid), b = edge(boxes.get(mark.to ?? ''), stop, mid)
+    // 两个框挨得近时，中点会落在框里：直线就朝对面的框心去，才找得到框边
+    const toward = (id: string | undefined, here: Pt, there: Pt): Pt => { const box = boxes.get(id ?? ''); return edge(box, here, !mark.bend || (box && inside(box, mid, 4)) ? there : mid) }
+    const a = toward(mark.from, start, stop), b = toward(mark.to, stop, start)
     const cut = mark.lost ? 0.62 : 1
     const bow = (t: number): Pt => ({ x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * mid.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * mid.y + t * t * b.y })
     const pts = mark.bend ? Array.from({ length: 25 }, (_, i) => bow(cut * i / 24)) : [a, { x: a.x + (b.x - a.x) * cut, y: a.y + (b.y - a.y) * cut }]
@@ -160,9 +185,10 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
     const way = Math.atan2(tip.y - prior.y, tip.x - prior.x), pointed = mark.arrow !== undefined && !mark.lost
     const tips = pointed ? [head(tip, way), ...(mark.arrow === 'both' ? [head(a, Math.atan2(a.y - second.y, a.x - second.x))] : [])] : []
     const drawn = pointed ? [...pts.slice(0, -1), { x: tip.x - 5 * Math.cos(way), y: tip.y - 5 * Math.sin(way) }] : pts
-    items.push({ ...one, k: 'line', d: pathOf(drawn), dash: mark.dash, w: mark.thick ? 3.4 : 2, fill: false, heads: tips })
+    items.push({ ...one, k: 'line', d: pathOf(drawn), dash: mark.dash, w: mark.thin ? 1.1 : mark.thick ? 3.4 : 2, fill: false, heads: tips })
     if (mark.lost) items.push({ ...one, tone: 'hot', k: 'cross', x: tip.x, y: tip.y })
-    stroke(pts)
+    // 淡细线是衬底：网格、磁场的叉点，字不用躲它
+    if (!mark.thin) stroke(pts)
     // 线比字短，就在逗号处折成两行
     const words = wording(mark.text), length = Math.hypot(tip.x - a.x, tip.y - a.y)
     const text = widthOf(words, 13) > Math.max(90, length * 0.94) ? words.replace(/([,，])\s*/, '$1\n') : words
@@ -175,8 +201,8 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
     if (mark.k === 'link') link(mark, one, panel)
     else if (mark.k === 'path') {
       const pts = mark.pts.map(px), last = pts.at(-1)!, prior = pts.at(-3) ?? pts[0]!, cloth = mark.fill && mark.free
-      items.push({ ...one, k: 'line', d: pathOf(pts, mark.closed), dash: mark.dash, w: cloth ? 0 : mark.thick ? 4 : mark.free ? 2.6 : 2, fill: mark.fill, clip: frame.kind === 'axes' ? frame.id : undefined, heads: mark.arrow ? [head(last, Math.atan2(last.y - prior.y, last.x - prior.x))] : [] })
-      if (!cloth) stroke((mark.closed ? [...pts, pts[0]!] : pts).filter((p) => inside(panel, p, 4)))
+      items.push({ ...one, k: 'line', d: pathOf(pts, mark.closed), dash: mark.dash, w: cloth ? 0 : mark.thin ? 1.1 : mark.thick ? 4 : mark.free ? 2.6 : 2, fill: mark.fill, clip: frame.kind === 'axes' ? frame.id : undefined, heads: mark.arrow ? [head(last, Math.atan2(last.y - prior.y, last.x - prior.x))] : [] })
+      if (!cloth && !mark.thin) stroke((mark.closed ? [...pts, pts[0]!] : pts).filter((p) => inside(panel, p, 4)))
     } else if (mark.k === 'oval') {
       const at = px(mark.a), rx = Math.abs(px({ x: mark.a.x + mark.rx, y: 0 }).x - at.x), ry = Math.abs(px({ x: 0, y: mark.a.y + mark.ry }).y - at.y)
       items.push({ ...one, k: 'oval', ...at, rx, ry, fill: mark.fill, dash: mark.dash })
@@ -214,7 +240,11 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
   }
 
   function settle(want: Want): void {
-    const rows = want.text.split('\n'), tw = Math.max(...rows.map((one) => widthOf(one, want.size))), th = want.size * 1.24 * rows.length
+    const rows = want.text.split('\n').flatMap((one) => (widthOf(one, want.size) > w - 6 ? halves(one, want.size) ?? [one] : [one])), { home } = want
+    // 挪到框外的字别落在别人的框上，也别比自己的框离别人更近，套着自己的大框不算
+    const others = home ? [...boxes.values()].filter((one) => !(one.x <= home.x + 1 && one.y <= home.y + 1 && one.x + one.w >= home.x + home.w - 1 && one.y + one.h >= home.y + home.h - 1)) : []
+    const astray = (box: Box): boolean => home !== undefined && others.some((one) => hit(one, box) > 30 || apart(one, box) + 1 < apart(home, box))
+    const tw = Math.max(...rows.map((one) => widthOf(one, want.size))), th = want.size * 1.24 * rows.length
     const middle = want.side === 'center'
     const look = (ways: readonly (readonly [number, number])[], fars: readonly number[], free: boolean): { box: Box; cost: number; over: number } => {
       let best: { box: Box; cost: number; over: number } | undefined
@@ -223,7 +253,7 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
         const box = { x: Math.min(w - tw - 2, Math.max(2, cx - tw / 2)), y: Math.min(h - th - 1, Math.max(1, cy - th / 2)), w: tw, h: th }
         const over = texts.reduce((sum, one) => sum + hit(grown(one.box, 2), box), 0), flat = middle && !free
         const cost = rank * 1.6 + far * 7 + over * 6 + (flat ? 0 : solid.reduce((sum, one) => sum + hit(one, box), 0) * 0.8 + [ink, rails].reduce((sum, one) => sum + crossed(one, box), 0) * 7)
-          + Math.abs(cx - tw / 2 - box.x) + Math.abs(cy - th / 2 - box.y)
+          + Math.abs(cx - tw / 2 - box.x) + Math.abs(cy - th / 2 - box.y) + others.reduce((sum, one) => sum + hit(one, box), 0) * 0.8 + (astray(box) ? 30 : 0)
         if (!best || cost < best.cost) best = { box, cost, over: Math.max(0, ...texts.map((one) => hit(one.box, box))) }
       }
       return best!
@@ -238,7 +268,10 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
         found = away
       }
     }
+    // 挪出去反而像是别人的名字：字再小一点也留在自己框里
+    if (want.tight && want.tight.small * SIZE >= 7.5 && astray(found.box)) { stack(want, want.tight, want.at); return }
     const { box } = found, over = texts.find((one) => hit(one.box, box) > 14)
+    if (tw > w - 2 || astray(box)) strays.push(want.text)
     if (over) clashes.push('"' + want.text + '" and "' + over.text + '"')
     rows.forEach((row, i) => write(want, row, { x: box.x + tw / 2, y: box.y + want.size * 1.24 * (i + 0.5) }, want.size, want.strong, true))
   }
@@ -255,5 +288,5 @@ export function place(board: Board, w: number, narrow = w < 480): Paper {
   for (const want of wants) if (want.side === 'center') settle(want)
   for (const want of wants) if (want.side !== 'center') settle(want)
   for (const panel of panels) if (panel.frame.kind === 'axes') rules.push(...axes(panel, texts, solid, ink))
-  return { w, h, panels, rules, items, clashes }
+  return { w, h, panels, rules, items, clashes, strays }
 }

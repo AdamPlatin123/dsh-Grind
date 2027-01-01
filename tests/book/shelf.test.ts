@@ -56,6 +56,17 @@ describe('放进来', () => {
     expect((await readdir(dir)).filter((name) => name.startsWith('.'))).toEqual([])
   })
 
+  it('以前把公式当成标题存下来的幻灯片，再放一次就重认目录；认得对的不动', async () => {
+    const slide = (title: string) => ({ ...sheet(line(0.05, title, 0.05), line(0.2, 'L[x^m] ≡ 0', 0.07), line(0.3, '这一段是正文，把上面那条式子的意思说一遍，再举个例子。', 0.03)), w: 1600, h: 900 })
+    const books = new Books(fakeOffice().office, dir, readsAs({ marks: [], pages: [slide('齐次方程'), slide('重根'), slide('欧拉方程')] }))
+    const fresh = await books.add(DOCX, '课件.pptx')
+    expect(fresh.chapters.map(({ title }) => title)).toEqual(['齐次方程', '重根', '欧拉方程'])
+    await writeFile(join(dir, fresh.id, 'book.json'), JSON.stringify({ ...fresh, chapters: [1, 2, 3].map((no) => ({ title: 'L[x^m] ≡ 0', level: 1, from: no, to: no })) }))
+    const again = new Books(fakeOffice().office, dir, readsAs({ marks: [] }))
+    expect((await again.add(DOCX, '课件.pptx')).chapters).toEqual(fresh.chapters)
+    expect((await again.get(fresh.id))?.chapters).toEqual(fresh.chapters)
+  })
+
   it('Word 和 PPT 先变成 PDF；没有工具、转不出来，都说清楚是哪一种', async () => {
     const fake = fakeOffice()
     const books = new Books(fake.office, dir, readsAs({ marks: [] }))

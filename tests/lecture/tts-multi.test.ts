@@ -172,6 +172,23 @@ describe('TtsStore 配置、外部热重载与参考音频管理', () => {
     if (process.platform !== 'win32') expect((await stat(join(dir, copy))).mode & 0o777).toBe(0o600)
   })
 
+  it('一家服务整个认不出来：别的照用，它原样留在文件里，再存也不盖掉；开头多一个看不见的字也读得了', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-store-'))
+    const mine = { id: 'oa-mine', name: 'Breeze', baseUrl: 'http://127.0.0.1:9000', apiKey: 'sk-keep-me', model: 'breeze', responseFormat: 'wav', voices: [{ id: 'v-1', name: '老师', voice: 'teacher' }] }
+    const strange = { ...mine, id: 'oa-odd', baseUrl: 'breeze 那台电脑' }
+    const file = join(dir, 'tts.json')
+    await writeFile(file, '\ufeff' + JSON.stringify({ v: 1, gptsovits: { command: 'run.sh' }, openai: [strange, mine] }))
+    const store = await new TtsStore(dir).open()
+    expect(store.config.openai).toEqual([mine])
+
+    for (const idleMinutes of [5, 6]) {
+      await (await new TtsStore(dir).open()).updateGptSovits({ idleMinutes })
+      expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ gptsovits: { command: 'run.sh', idleMinutes }, openai: [mine, strange] })
+    }
+    // 什么都没丢，就不用另留一份
+    expect(await readdir(dir)).toEqual(['tts.json'])
+  })
+
   it('校验参考音频魔数并支持保存、回读和删音色时清理托管文件', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-audio-'))
     const store = await new TtsStore(dir).open()

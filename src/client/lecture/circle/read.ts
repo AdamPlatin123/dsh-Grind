@@ -15,10 +15,10 @@ import { boundsOf, grid, inBox, middle, regionOfText, shareOf } from './shape.js
 import type { Box, Region } from './shape.js'
 import { along, axisOf, cut, CURVE_DOTS, curvesOf, LONG, readPlace, readThings, rectOf, things } from './spots.js'
 import type { Caught, Names } from './spots.js'
-import { all, holdersOf, readLines, readText, WRITTEN } from './words.js'
+import { all, holdersOf, readLines, readLoose, readText, WRITTEN } from './words.js'
 
 export const readItem = (root: Element, region: Region, names: Names): Caught | null =>
-  (root.querySelector('.dt2-wb-page') ? readPage(root, region, names) : null) ?? readText(root, region, names) ?? readLines(root, region, names) ?? readThings(root, region, names) ?? readPlace(root, region, names)
+  (root.querySelector('.dt2-wb-page') ? readPage(root, region, names) : null) ?? readText(root, region, names) ?? readLines(root, region, names) ?? readThings(root, region, names) ?? readPlace(root, region, names) ?? readLoose(root, region, names)
 
 /** 大圈里除了主要的那一样，最多再带几样；连起来说最多说这么长。 */
 const ALSO = 7

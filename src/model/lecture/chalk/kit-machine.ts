@@ -1,6 +1,6 @@
 /** 操作系统、组成原理、网络第二批。过程都由程序真的走一遍得来。 */
 import { num, p } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 export function headRun(start: number, asks: readonly number[], how: string, way: string, size: number): number[] {
@@ -152,12 +152,12 @@ export const MACHINE: readonly Material[] = [
     cue: /寻址方式|(?:立即|直接|间接|寄存器|变址|基址|相对)寻址|有效地址|addressing mode|effective address/i,
     shows: 'from the address field of an instruction to the operand: right there, in memory, through a second address, or through a register',
     inputs: {
-      how: { value: 'indirect', pick: ['immediate', 'direct', 'indirect', 'register', 'register-indirect', 'indexed'] }, field: num(100, 0, 99999, ['指令里写的 A', 'field A'], { step: 1 }), reg: num(200, 0, 99999, ['寄存器里的数', 'register holds'], { step: 1, opt: true, is: 'register, register-indirect, indexed' }),
-      inner: num(300, 0, 99999, ['A 处存着的地址', 'address kept at A'], { step: 1, opt: true, is: 'indirect only' }), operand: num(42, -99999, 99999, ['操作数', 'operand'], { step: 1, opt: true }),
+      how: { value: 'indirect', pick: ['immediate', 'direct', 'indirect', 'register', 'register-indirect', 'indexed'] }, field: num(100, 0, 99999, ['指令里写的 A', 'field A'], { step: 1 }), reg: num(200, 0, 99999, ['寄存器里的数', 'register holds'], { step: 1, opt: true, is: 'give it for register-indirect and indexed', need: ({ how }) => how === 'register-indirect' || how === 'indexed' }),
+      inner: num(300, 0, 99999, ['A 处存着的地址', 'address kept at A'], { step: 1, opt: true, is: 'give it for indirect', need: ({ how }) => how === 'indirect' }), operand: num(42, -99999, 99999, ['操作数', 'operand'], { step: 1, opt: true, unsaid: NONE }),
     }, end: 2,
-    parts: ({ how, field, reg, inner, operand }, z) => {
-      const kept = how === 'immediate' ? operand : how.startsWith('register') ? 'R' : field, where = how === 'direct' ? field : how === 'indirect' ? inner : how === 'indexed' ? field + reg : reg
-      const inMem = how !== 'immediate' && how !== 'register', cell = (id: string, y: number, at: number, v: number, hot: boolean, show: number): Part[] => [p('box', id, { x: 6, y, w: 1.9, h: 0.9, square: true, text: String(v), fill: hot, tone: hot ? 'hot' : 'violet', show }), p('text', `${id}at`, { x: 7, y, text: String(at), side: 'right', tone: 'muted', show })]
+    parts: ({ how, field, reg, inner, operand: got }, z) => {
+      const operand = has(got) ? got : z('操作数', 'operand'), kept = how === 'immediate' ? operand : how.startsWith('register') ? 'R' : field, where = how === 'direct' ? field : how === 'indirect' ? inner : how === 'indexed' ? field + reg : reg
+      const inMem = how !== 'immediate' && how !== 'register', cell = (id: string, y: number, at: number, v: number | string, hot: boolean, show: number): Part[] => [p('box', id, { x: 6, y, w: 1.9, h: 0.9, square: true, text: String(v), fill: hot, tone: hot ? 'hot' : 'violet', show }), p('text', `${id}at`, { x: 7, y, text: String(at), side: 'right', tone: 'muted', show })]
       const usesReg = how.startsWith('register') || how === 'indexed'
       return [
         p('space', 'sheet', { x: [-1.3, 8.4], y: [-3, 1.5] }), p('box', 'op', { x: 0, y: 0.6, w: 1.6, h: 0.9, square: true, text: z('操作', 'opcode'), tone: 'ink' }), p('box', 'A', { x: 1.7, y: 0.6, w: 1.8, h: 0.9, square: true, text: String(kept), fill: true, tone: how === 'immediate' ? 'hot' : 'blue' }), p('text', 'nI', { x: 0.9, y: 1.1, text: z('指令', 'instruction'), side: 'above', tone: 'ink' }),

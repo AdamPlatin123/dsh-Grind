@@ -11,7 +11,7 @@ import { ReturnButton } from '../src/client/layout/return-button.js'
 import { Home } from '../src/client/study/home.js'
 import { ApiError } from '../src/client/request.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
-import { bindStudyHost, closeSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf, Today } from '../src/client/study/today.js'
@@ -98,12 +98,19 @@ describe('home page', () => {
     const now = new Date()
     expect($(home, 'h1').textContent).toContain(`${now.getMonth() + 1}月${now.getDate()}日`)
     expect(home.querySelector('[data-dt2-action="resume"]')).toBeNull()
-    expect(($(home, '[data-dt2-action="start-topic"]') as HTMLButtonElement).disabled).toBe(true)
+    // 什么都没写就点「开始」：说一声差什么，光标放进输入框，写了就收起来
+    expect(home.querySelector('.dt2-composer-lacks')).toBeNull()
+    await press($(home, '[data-dt2-action="start-topic"]'))
+    expect($(home, '.dt2-composer-lacks').textContent).toBe('先写一句想学什么。没想好，就点下面现成的。')
+    expect([document.activeElement, posts]).toEqual([$(home, 'textarea[name="topic"]'), []])
+    // 第一次来，试听排在现成的主题前面
+    expect($(home, '.dt2-sample').compareDocumentPosition($(home, '.dt2-ideas')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // 每个时刻最多一个蓝色按钮，写了主题才亮
     const blue = (): (string | undefined)[] => [...home.querySelectorAll<HTMLElement>('.dt2-btn-accent')].map((el) => el.dataset.dt2Action)
     expect(blue()).toEqual([])
     await act(async () => { editDraft({ topic: '光合作用' }) })
     expect(blue()).toEqual(['start-topic'])
+    expect(home.querySelector('.dt2-composer-lacks')).toBeNull()
   })
 
   it('starts a ready-made topic with one press, in the way of learning that is chosen', async () => {
@@ -485,7 +492,7 @@ describe('starting a topic', () => {
     expect(($(home, 'textarea[name="topic"]') as HTMLTextAreaElement).value).toBe('HTTP 缓存')
     host({ newSession: vi.fn(async () => { throw new NoWorkspaceError() }) })
     await act(startTopic)
-    expect($(home, '[role="alert"]').textContent).toBe('还没有工作区。先在左栏打开一个文件夹，再回来开始。')
+    expect($(home, '[role="alert"]').textContent).toBe('还没有工作区。点左栏「工作区」右边的「添加工作区」，选一个文件夹，再回来点「开始」。')
     host({ newSession: vi.fn(async () => { throw new ApiError('gone', 'model-gone', []) }) })
     await act(startTopic)
     expect($(home, '[role="alert"]').textContent).toContain('点右上角的「模型」换一个')
@@ -597,6 +604,12 @@ describe('sample lesson', () => {
     expect([it.newSession.mock.calls.length, posts]).toEqual([0, []])
     await press($(at, '[data-dt2-action="leave-sample"]'))
     expect($(at, '[data-dt2-root]').dataset.dt2Root).toBe('home')
+    // 中途退出不抢光标；听完点「换我说一个主题」，回来就能写
+    expect([document.activeElement === $(at, 'textarea[name="topic"]'), getStudy().sampled]).toEqual([false, false])
+    await press($(at, '[data-dt2-action="sample"]'))
+    await act(async () => { finishSample() })
+    expect([at.querySelector('.dt2-sample'), $(at, '[data-dt2-action="sample"]').textContent]).toEqual([null, '再看一遍试听课'])
+    expect([document.activeElement === $(at, 'textarea[name="topic"]'), getStudy().sampled]).toEqual([true, true])
     await act(async () => { resetStudyForTests({ place: 'study' }); openSample(); closeSample() })
     expect(getStudy().place).toBe('study')
   })

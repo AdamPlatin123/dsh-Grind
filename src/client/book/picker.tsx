@@ -24,7 +24,7 @@ import { WebPut, WebRetry } from './web.js'
 import { useWebText } from './web-text.js'
 import { ObsidianPut } from './obsidian.js'
 import { useObsidianText } from './obsidian-text.js'
-import { addFiles, addFolder, addPath, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import { addFiles, addFolder, addPath, addRange, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, dropRange, examsIn, forget, leftOut, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, nextSpan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeBeside, takeKept, tick, tickAll, unpicked, useTray } from './tray.js'
 import type { Paper, PendingFolder } from './tray.js'
 
 /** 目录不长就全摊开，长的先只看每一章。 */
@@ -74,14 +74,31 @@ function Contents({ paper, book, lax }: { readonly paper: Paper; readonly book: 
   )
 }
 
-/** 没有目录的，就说第几页到第几页。印着页码的照印的数。 */
-function Pages({ paper: { key, range }, book: { pages, shift: printed, chapters } }: { readonly paper: Paper; readonly book: Book }): ReactNode {
+/** 没有目录的，就说第几页到第几页，不挨着的可以说几段。印着页码的照印的数。先填的起点比原来的终点大，终点跟着走，不对调。 */
+function Pages({ paper, book: { pages, shift: printed, chapters } }: { readonly paper: Paper; readonly book: Book }): ReactNode {
   const copy = useBookText()
-  const shift = printed && range[0] > printed ? printed : 0
+  const { key } = paper
+  const spans = [paper.range, ...paper.more ?? []]
+  const shift = printed && spans.every(([from]) => from > printed) ? printed : 0
+  // 记下的数没变时框不会重画，所以先把框里的换回原来的数：填出界的也看得到真正记下的是几
   const input = (label: string, value: number, onSet: (value: number) => void): ReactNode => (
-    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={label + '-' + shift + '-' + value} defaultValue={value - shift} onBlur={(event) => onSet(Number(event.target.value) + shift)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
+    <input type="number" className="dt2-input" aria-label={label} min={1} max={pages - shift} key={label + '-' + shift + '-' + value} defaultValue={value - shift} onBlur={(event) => { const typed = Number(event.target.value) + shift; event.target.value = String(value - shift); onSet(typed) }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur() } }} />
   )
-  return <p className="dt2-toc-pages"><span>{printed && !shift ? copy.index.sheet : chapters.length ? copy.index.range : copy.noChapters}</span>{input(copy.from, range[0], (from) => setRange(key, from, range[1]))}<span>{copy.until}</span>{input(copy.to, range[1], (to) => setRange(key, range[0], to))}</p>
+  const lead = printed && !shift ? copy.index.sheet : chapters.length ? copy.index.range : copy.noChapters
+  return (
+    <div className="dt2-toc-spans">
+      {spans.map(([first, last], at) => {
+        const of = (label: string): string => (at === 0 ? label : copy.index.span(at + 1, label))
+        return (
+          <p key={at} className="dt2-toc-pages">
+            <span>{at === 0 ? lead : copy.index.also}</span>{input(of(copy.from), first, (from) => setRange(key, from, Math.max(from, last), at))}<span>{copy.until}</span>{input(of(copy.to), last, (to) => setRange(key, Math.min(first, to), to, at))}
+            {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action="drop-span" aria-label={copy.index.dropSpan(at + 1)} title={copy.index.dropSpan(at + 1)} onClick={() => dropRange(key, at)}><Icon name="close" size={14} /></button>}
+          </p>
+        )
+      })}
+      {nextSpan(paper) !== undefined && <button type="button" className="dt2-btn-link" data-dt2-action="add-span" onClick={() => addRange(key)}>{copy.index.addSpan}</button>}
+    </div>
+  )
 }
 
 /** `busy`：正在照着图认字，有一道光扫过去。 */
@@ -146,7 +163,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
       {book ? <Front book={book} busy={busy} /> : <span className="dt2-paper-front" aria-hidden="true">{trouble !== undefined ? <Icon name="alert" size={22} /> : <><i /><i /><i /></>}</span>}
       <div className="dt2-paper-head">
         <b title={name}>{nameOfPaper(paper)}</b>
-        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? (paper.vault ? obsidian.trouble[trouble] : undefined) ?? copy.trouble[trouble] ?? web.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 ? '' : undefined}>{copy.chosen(count, onlyWords(book.kind) ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
+        <p role={trouble !== undefined ? 'alert' : 'status'}>{trouble !== undefined ? (paper.vault ? obsidian.trouble[trouble] : undefined) ?? copy.trouble[trouble] ?? web.trouble[trouble] ?? copy.trouble.failed : book ? role !== 'book' || unread ? copy.size[book.kind](book.pages) : <>{copy.size[book.kind](book.pages)} · {lax && count === 0 ? (lax === 'exam' ? copy.exam.whole : copy.article.whole) : <span data-none={count === 0 && !leftOut(paper) ? '' : undefined}>{leftOut(paper) ? copy.leftOut : copy.chosen(count, onlyWords(book.kind) ? '段' : book.kind === 'slides' || book.kind === 'photos' ? '张' : '页')}</span>}</> : photos ? copy.developing : copy.reading}</p>
         {book?.index && book.index.state !== 'ready' && <p data-dt2-progress={book.index.state}>
           <span role="status">{firstPick && indexing ? (book.index.through ?? 0) < firstPick ? copy.index.starting(firstPick) : copy.index.picking(book.index.through!) : copy.index[book.index.state](book.index.through ?? book.index.done, book.pages)}</span>{' '}
           <button type="button" className="dt2-btn-link" data-dt2-action="index-book" onClick={() => void bookProgress(key, indexing ? 'paused' : 'reading')}>{indexing ? copy.index.pause : copy.index.go}</button>{' '}
@@ -195,7 +212,7 @@ function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly
       return effective.length < left ? [...effective, id] : effective
     })
   }
-  const skippedNote = folder.skipped > 0 ? ` ${copy.folderPick.skipped(folder.skipped)}` : ''
+  const skippedNote = folder.skipped > 0 ? ` ${copy.skipped(folder.skipped)}` : ''
   return (
     <div ref={box} className="dt2-paper dt2-folder-pick" data-dt2-folder-pick={folder.items.length}>
       <span className="dt2-paper-front dt2-folder-front" aria-hidden="true"><Icon name="folder" size={26} /></span>
@@ -305,10 +322,13 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
   const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
   const left = slotsLeft({ papers })
   const [browsing, setBrowsing] = useState(false)
+  // 只放了一份的，卡上已经写着还没选；放了好几份，要说是哪一份拦着
+  const missing = lax || papers.length < 2 ? [] : unpicked({ papers })
   return (
     <div className="dt2-papers">
       {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard textbook={textbook} key={paper.key} paper={paper} lax={lax} last={paper.key === exams.at(-1)?.key || paper.key === articles.at(-1)?.key} lead={paper.key === waiting} />)}</ul>}
       {pending && <FolderPick key={pending.key} folder={pending} left={left} />}
+      {missing.length > 0 && <p className="dt2-papers-note" role="status" data-dt2-unpicked={missing.length}>{copy.unpicked(missing.map((paper) => shortName(nameOfPaper(paper), 16)))}</p>}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
       {web && <WebPut topic={topic} start />}
       <div className="dt2-papers-put">
@@ -320,7 +340,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
       {browsing && <WorkspacePicker onClose={() => setBrowsing(false)} />}
-      {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}</p>}
+      {folder && <p className="dt2-papers-note" role="status" data-dt2-folder-note="">{copy.folder(folder.added, folder.left, folder.skipped)}{folder.beside && <> {copy.beside(folder.beside.length)}{left > 0 && <>{' '}<button type="button" className="dt2-btn-link" data-dt2-action="take-beside" onClick={() => takeBeside(copy.photos)}>{copy.takeBeside(folder.beside.length)}</button></>}</>}</p>}
       {!web && <WebPut topic={topic} beside={beside} />}
       {/* 选教材那一页自己有入口，这里不再放一个 */}
       {!textbook && <ObsidianPut />}

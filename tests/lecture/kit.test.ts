@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { shelfHint } from '../../src/host/lecture/live-board.js'
 import { drawingNudge } from '../../src/host/lecture/nudge.js'
@@ -30,6 +30,9 @@ const roll = (input: Input, next: () => number): Field => {
   return Math.min(input.max, Number((input.min + Math.round((input.max - input.min) * spread / step) * step).toPrecision(8)))
 }
 
+// 几百条都是一口气算完的。中间让一让，不然慢的机器上测试程序等不到回话，会当成卡死
+afterEach(() => new Promise((done) => { setImmediate(done) }))
+
 describe('算式', () => {
   it('照数学的写法算，省乘号、比较、条件都认', () => {
     const at = (source: string, values: Record<string, number> = {}): number => formula(source)((name) => values[name])
@@ -51,18 +54,30 @@ describe('素材库', () => {
       expect(title.every(Boolean)).toBe(true)
       expect(shows.length).toBeLessThan(230)
       for (const input of Object.values(inputs)) expect(Boolean(input.label ?? input.is ?? input.pick)).toBe(true)
+      // 这几个名字图自己要用：`at` 是现在第几步，条件叫这个就永远读不到
+      for (const name of Object.keys(inputs)) expect(['at', 'kind', 'id', 'of', 'show', 'hide', 'tone', 'pi', 'e']).not.toContain(name)
     }
   })
 
-  it('英文课上不留中文，标签长了也不叠', () => {
-    for (const { name } of materials()) {
-      const made = use(name, {}, { example: true }), { end } = new Kit(made, false, false).board()
-      for (let at = 0; at <= end; at += 1) {
-        const board = new Kit({ ...made, at }, false, false).board()
-        expect(board.marks.flatMap((mark) => ('text' in mark ? [mark.text] : [])).concat(board.reads.map(({ text }) => text)).join(' '), name).not.toMatch(/[\u4e00-\u9fff]/)
-        for (const w of [350, 640]) expect(place(board, w).clashes, name).toEqual([])
-      }
+  it.each(materials().map(({ name }) => name))('%s 英文课上不留中文，标签长了也不叠', (name) => {
+    const made = use(name, {}, { example: true }), { end } = new Kit(made, false, false).board()
+    for (let at = 0; at <= end; at += 1) {
+      const board = new Kit({ ...made, at }, false, false).board()
+      expect(board.marks.flatMap((mark) => ('text' in mark ? [mark.text] : [])).concat(board.reads.map(({ text }) => text)).join(' ')).not.toMatch(/[\u4e00-\u9fff]/)
+      for (const w of [350, 640]) expect(place(board, w).clashes).toEqual([])
+      // 字挤出自己的框以后，不能落到别人的框上：那等于把名字标错了
+      for (const w of [330, 640]) for (const zh of [true, false]) expect(place(new Kit({ ...made, at }, zh, false).board(), w).strays).toEqual([])
     }
+  })
+
+  it('框里放不下的名字先折成两行，实在放不下才挪出去', () => {
+    const row = (text: string, w: number): Chalk => scene([{ id: 's', kind: 'space', x: [0, 10], y: [0, 4] }, ...[0, 1, 2, 3, 4].map((i) => ({ id: 'b' + String(i), kind: 'box', x: 1 + i * 2, y: 2, w, h: 1, text }))])
+    const words = (one: Chalk): string[] => place(new Kit(one, false, false).board(), 350).items.flatMap((item) => (item.k === 'text' ? [item.text] : []))
+    expect(words(row('left atrium', 1.9)).slice(0, 2)).toEqual(['left', 'atrium'])
+    expect(place(new Kit(row('left atrium', 1.9), false, false).board(), 350).strays).toEqual([])
+    // 一排小框挤满了、名字又长：这种就得认出来
+    const packed = scene([{ id: 's', kind: 'space', x: [0, 10], y: [0, 4] }, ...[0, 1, 2, 3].flatMap((j) => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ id: 'b' + String(j) + String(i), kind: 'box', x: 0.5 + i, y: 0.5 + j, w: 0.98, h: 0.98, text: i === 4 && j === 1 ? 'extraordinarily' : '' })))])
+    expect(place(new Kit(packed, false, false).board(), 350).strays).toEqual(['extraordinarily'])
   })
 
   // 条件换来换去都得画得出来：字不叠，每一步都有东西，遮住时不漏答案
@@ -78,6 +93,7 @@ describe('素材库', () => {
       const { facts, end = 0 } = engine.study(made, false)
       expect(facts.join(' '), JSON.stringify(fields)).not.toMatch(/NaN|undefined|Infinity|[\u4e00-\u9fff]/)
       const board = new Kit({ ...made, at: end }, false, true).board()
+      expect(place(new Kit({ ...made, at: end }, false, false).board(), 350).strays, JSON.stringify(fields)).toEqual([])
       const paper = place(board, 640)
       expect(paper.items.every((item) => !('x' in item) || (Number.isFinite(item.x) && Number.isFinite(item.y)))).toBe(true)
     }

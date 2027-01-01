@@ -32,7 +32,7 @@ async function give() {
   await toHome()
   await choose('[data-dt2-form="new-topic"] input[type="file"]', [book])
   await waitFor('[data-dt2-paper="ready"]', '书读好了', 40_000)
-  await click('[data-dt2-action="start-topic"]:not(:disabled)')
+  await click('[data-dt2-form="new-topic"][data-ready="true"] [data-dt2-action="start-topic"]')
   await waitFor('[data-dt2-batch="basics"]', '摸底第一题', 30_000)
   const id = await idHere()
   for (let i = 0; i < 8 && (await $('[data-dt2-batch="basics"]')); i += 1) { await click('[data-dt2-batch="basics"] [data-dt2-action="you-decide"]'); await sleep(400) }

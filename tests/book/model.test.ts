@@ -5,7 +5,7 @@ import { captionOf, charsOf, findChars, findOnPage, onFigure, overFigure, pageTe
 import { linesOf } from '../../src/model/book/lines.js'
 import type { Piece } from '../../src/model/book/lines.js'
 import { blankOf, chaptersOf, isDeck, shiftOf } from '../../src/model/book/outline.js'
-import { allLeaves, branchesOf, onlyChapter, picksOf, tickedOf, toggled } from '../../src/model/book/pick.js'
+import { allLeaves, branchesOf, draftOf, onlyChapter, picksOf, tickedOf, toggled } from '../../src/model/book/pick.js'
 import { BOOK_ID, countPages, mergeSpans, pageName, shortName, within } from '../../src/model/book/types.js'
 import { line, MARKS, PAGES, sheet } from './shelf.js'
 
@@ -211,4 +211,22 @@ describe('勾目录', () => {
   it('书的编号只认自己算出来的那种，路径混不进来', () => {
     expect([BOOK_ID.test('b0123456789'), BOOK_ID.test('../..'), BOOK_ID.test('b0123456789/..'), BOOK_ID.test('other.txt')]).toEqual([true, false, false, false])
   })
+})
+
+it('幻灯片上最大的是公式，不拿它当标题；这一张没有标题的，跟着上一张', () => {
+  const line = (y: number, h: number, text: string) => ({ y, h, runs: [[0.1, 0.8, text]] as [number, number, string][] })
+  const slide = (...lines: ReturnType<typeof line>[]) => ({ w: 1.6, h: 1, lines })
+  const said = '设特征方程有一个实根，它的重数是多少，要看导数'
+  const deck = [
+    slide(line(0.05, 0.05, '高阶齐次方程'), line(0.3, 0.03, said)),
+    slide(line(0.05, 0.05, '重根的情形'), line(0.2, 0.07, 'y(x) = 0, 1, …, k − 1'), line(0.3, 0.07, 'L[x^m e^{λ1 x}] ≡ 0.'), line(0.5, 0.03, said)),
+    slide(line(0.1, 0.07, '∑ c_i e^{λ_i x} = 0'), line(0.3, 0.03, said)),
+    slide(line(0.05, 0.05, '欧拉方程'), line(0.3, 0.03, said)),
+  ]
+  expect(chaptersOf(deck, [], 'slides').map(({ title, from, to }) => [title, from, to])).toEqual([['高阶齐次方程', 1, 1], ['重根的情形', 2, 3], ['欧拉方程', 4, 4]])
+})
+
+it('按页码选的几段，重新排课时都还在', () => {
+  const book = { id: 'b0123456789', name: '书', kind: 'pdf' as const, pages: 60, chapters: [], picks: [[30, 40], [1, 12]] as [number, number][] }
+  expect(draftOf(book)).toEqual({ id: book.id, chosen: [], range: [1, 12], byPage: true, more: [[30, 40]] })
 })
