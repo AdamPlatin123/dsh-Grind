@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { shelfHint } from '../../src/host/lecture/live-board.js'
 import { drawingNudge } from '../../src/host/lecture/nudge.js'
@@ -30,6 +30,9 @@ const roll = (input: Input, next: () => number): Field => {
   return Math.min(input.max, Number((input.min + Math.round((input.max - input.min) * spread / step) * step).toPrecision(8)))
 }
 
+// 几百条都是一口气算完的。中间让一让，不然慢的机器上测试程序等不到回话，会当成卡死
+afterEach(() => new Promise((done) => { setImmediate(done) }))
+
 describe('算式', () => {
   it('照数学的写法算，省乘号、比较、条件都认', () => {
     const at = (source: string, values: Record<string, number> = {}): number => formula(source)((name) => values[name])
@@ -56,16 +59,14 @@ describe('素材库', () => {
     }
   })
 
-  it('英文课上不留中文，标签长了也不叠', () => {
-    for (const { name } of materials()) {
-      const made = use(name, {}, { example: true }), { end } = new Kit(made, false, false).board()
-      for (let at = 0; at <= end; at += 1) {
-        const board = new Kit({ ...made, at }, false, false).board()
-        expect(board.marks.flatMap((mark) => ('text' in mark ? [mark.text] : [])).concat(board.reads.map(({ text }) => text)).join(' '), name).not.toMatch(/[\u4e00-\u9fff]/)
-        for (const w of [350, 640]) expect(place(board, w).clashes, name).toEqual([])
-        // 字挤出自己的框以后，不能落到别人的框上：那等于把名字标错了
-        for (const w of [330, 640]) for (const zh of [true, false]) expect(place(new Kit({ ...made, at }, zh, false).board(), w).strays, name).toEqual([])
-      }
+  it.each(materials().map(({ name }) => name))('%s 英文课上不留中文，标签长了也不叠', (name) => {
+    const made = use(name, {}, { example: true }), { end } = new Kit(made, false, false).board()
+    for (let at = 0; at <= end; at += 1) {
+      const board = new Kit({ ...made, at }, false, false).board()
+      expect(board.marks.flatMap((mark) => ('text' in mark ? [mark.text] : [])).concat(board.reads.map(({ text }) => text)).join(' ')).not.toMatch(/[\u4e00-\u9fff]/)
+      for (const w of [350, 640]) expect(place(board, w).clashes).toEqual([])
+      // 字挤出自己的框以后，不能落到别人的框上：那等于把名字标错了
+      for (const w of [330, 640]) for (const zh of [true, false]) expect(place(new Kit({ ...made, at }, zh, false).board(), w).strays).toEqual([])
     }
   })
 

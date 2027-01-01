@@ -2,7 +2,7 @@ import { type Material } from './kit-types.js';
 type C = [number, number];
 /** 从根写出多项式，高次在前。 */
 export declare const fromRoots: (roots: readonly number[]) => number[];
-/** 多项式的全部根（同时迭代）。 */
+/** 多项式的全部根（同时迭代，算准了就停）。 */
 export declare function rootsOf(poly: readonly number[]): C[];
 /** 闭环刚好稳不住的 K：没有就是 undefined。 */
 export declare function lastK(poles: readonly number[], zeros: readonly number[]): number | undefined;
