@@ -2,6 +2,7 @@
 import { COMMANDS, HALF, halves, healed, nearest, unbroken, unswallowed } from './heal.js'
 import { aboutCircuits, lowerNames } from './quantity-names.js'
 import { formulaRun, upright } from './stretch.js'
+import { full, unmarked } from './unmarked.js'
 
 const SYMBOL = '[a-zA-Zα-ωΑ-Ω]'
 const DOWN = '_(?:\\{[^{}$]*\\}|[+\\-−](?![\\w+\\-−.])|(?:\\d{1,3}|[a-zA-Z][a-zA-Z\\d]{0,5})(?![a-zA-Z\\d]))'
@@ -140,10 +141,7 @@ const latex = (text: string): string => eachPlain(text, (part) => part.replace(E
     return isLatex(tex) ? `${before}$${lowered(tex)}$${after}` : run
   }))).join('')
 
-const TINY: Readonly<Record<string, string>> = Object.fromEntries([...'₀₁₂₃₄₅₆₇₈₉₊₋₌ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'].map((ch, i) => [ch, '0123456789+-=aehijklmnoprstuvx'[i]!])
-  .concat([...'⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼ᵃᵇᶜᵈᵉᵏᵐⁿᵖᵗˣᵀ'].map((ch, i) => [ch, '0123456789+-=abcdekmnptxT'[i]!])))
 const LIMITS = new RegExp(`([∫∬∮∑∏])([₀-₉₊₋₌ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+)([⁰¹²³⁴-⁹⁺⁻⁼ᵃᵇᶜᵈᵉᵏᵐⁿᵖᵗˣᵀ]+)?`, 'g')
-const full = (tiny: string): string => Array.from(tiny, (ch) => TINY[ch] ?? ch).join('')
 /** `∫ₐᵇ`、`∑ᵢ₌₁ⁿ` 的上下限写成了现成的小字符，大小不一，也不在积分号的上下。换回真的上下标，整条按公式排。 */
 const limits = (text: string): string => (LIMITS.test(text) ? text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`)/).map((piece, i) => (i % 2 === 1 ? piece
   : piece.replace(LIMITS, (_, sign: string, low: string, high: string | undefined) => `${sign}_{${full(low)}}${high ? `^{${full(high)}}` : ''}`))).join('') : text)
@@ -157,7 +155,7 @@ export const dollared = (source: string): string => dollaredIn(source, source)
 export function dollaredIn(source: string, around: string): string {
   const text = limits(unslashed(source))
   const circuit = aboutCircuits(around)
-  const whole = eachPlain(repaired(text), (piece) => (piece.includes('$') ? piece : lowerNames(piece, circuit, (head, low) => `$${lowered(`${head}_${low}`)}$`)))
+  const whole = unmarked(eachPlain(repaired(text), (piece) => (piece.includes('$') ? piece : lowerNames(piece, circuit, (head, low) => `$${lowered(`${head}_${low}`)}$`))), around)
   if (!/[_^\\]/.test(whole)) return whole
   const known = eachPlain(whole.includes('\\') ? latex(eachPlain(eachPlain(whole, delimited), (part) => part.replace(STRETCH, halved))) : whole, upright)
   return mendedMath(eachPlain(equations(known), (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? oneByOne(run))))
@@ -176,11 +174,14 @@ const equations = (text: string): string => (/[=≈≤≥≠∝]/.test(text) ? t
   const left = run.includes('$') ? run.replace(/\$[^$]*\$/g, '') : oneByOne(run).replace(/\$[^$]*\$/g, '')
   if (!/[_^]/.test(bare) || bare.includes('\\') || !/[=≈≤≥≠∝]/.test(left) || !/[a-zA-Zα-ωΑ-Ω]/.test(left) || MEASURED.test(bare)) return run
   const whole = formulaRun(bare)
-  // 英文句子里冠词 a 挨着式子，分不清是不是一个量
-  return whole === undefined || /[=≈≤≥≠∝]/.test(whole.replace(/\$[^$]*\$/g, '')) || /\$[aAI]\\,/.test(whole) ? run : whole
+  // 英文句子里冠词 a 挨着式子，分不清是不是一个量。紧挨着还有字母没排进去的，是从中间切断了
+  return whole === undefined || /[\w(]\uE000|\uE000[\w(]/.test(whole.replace(/\$[^$]*\$/g, '\uE000')) || /[=≈≤≥≠∝]/.test(whole.replace(/\$[^$]*\$/g, '')) || /\$[aAI]\\,/.test(whole) ? run : whole
 }))).join('') : text)
 const oneByOne = (run: string): string => run.replace(LOOSE, (one) => `$${lowered(one.replace(/−/g, '-')).replace(/\^(-\d+|\d{2,})/g, '^{$1}')}$`)
 /** 逐个认完还露着记号的，是带括号、连着乘的一整条。「(n−1)x^n」不露，但只排后半截，前后字体不一样，也算。 */
 const wholeRun = (run: string): string | undefined => (run.includes('√') || /\)[a-zα-ω][_^]/i.test(run) || /[_^]/.test(oneByOne(run).replace(/\$[^$]*\$/g, '')) ? formulaRun(run) : undefined)
 /** 只包一整条的，单个的 `x^2` 留着。字幕和念的都要先做这一步，不然「(1+1/x)^x 等于 e」「v_t=v_0+at」会从中间拆开。 */
-export const wholeRuns = (text: string): string => (/[_^＿]/.test(text) ? eachPlain(equations(unslashed(text)), (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? run)) : text)
+export const wholeRuns = (source: string): string => {
+  const text = unmarked(source)
+  return /[_^＿]/.test(text) ? eachPlain(equations(unslashed(text)), (piece) => piece.replace(STRETCH, (run) => wholeRun(run) ?? run)) : text
+}

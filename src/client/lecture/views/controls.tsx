@@ -270,7 +270,7 @@ export function Controls(props: ControlsProps): ReactNode {
   const comparing = beat?.step.do?.type === 'physics' && player.guessAt(view.active) && (view.comparingMark || !view.caption)
   const guide = props.locale === 'zh' ? '把你标的橙色记号和结果对照一下。' : 'Compare your orange mark with the result.'
   const caption = own ? beat?.step.say ?? '' : asking ? { typing: copy.listening, sent: copy.thinking, unanswered: copy.inChat }[question]
-    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? copy.preparingNext : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide
+    : phase === 'asking' ? (beat?.step.do?.type === 'ask' && !beat.step.do.options?.length ? copy.askOpen : copy.askFirst) : phase === 'guessing' ? copy.turnFirst : reading ? (view.hasNext ? copy.readingYours : copy.readingOnly) : waitingNext ? (props.waitingAnswer ? copy.thinking : copy.preparingNext) : more ? copy.moreComing : phase === 'paused' && view.answerNext ? copy.answerReady : comparing ? guide
     // 马上回的那句已经写在板上的气泡里了，这里只说对不对
     : beat?.segment.instant ? splitVerdict(beat.segment.steps[0]?.say ?? '').verdict ?? copy.saidAbove : view.caption
   /** 自己读的时候，讲的话都在板上了，下面不再放一遍。 */

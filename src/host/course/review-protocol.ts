@@ -10,6 +10,7 @@ This course reviews something the learner has learned before. Reviewing means go
 - One question for each block: a typical exam question, short and concrete, and what one would do FIRST. Nothing to work out on paper: somebody who remembers it answers in 15 seconds. In a subject without calculation ask which idea, cause, rule or piece of evidence settles it.
 - 3 options: the right first step, and two first steps that people who half remember it really take, each wrong for a reason of its own. All of them similar in length and wording, so that the right one does not stand out. The program shuffles them and adds "I cannot recall", so never write that yourself.
 - \`answer\` is the right option copied exactly. \`why\` is one plain sentence: what in the question tells you to begin this way. The learner reads it in the result and again on the page for the last evening before the exam.
+- Math in questions, options, answers and reasons goes in $…$ and is written as LaTeX, like on the whiteboard, every symbol of it, single letters too: "use $B=\\mu_0 I/(2\\pi r)$ on a strip of width $dr$ at distance $r$". Never type it as plain text (μ0I/(2πr)). Names of blocks are plain text.
 - \`marks\`: about how many out of 100 marks this block usually brings on such an exam, a whole number; all blocks together come to about 100. The learner is told that it is an estimate. You do not know yet whether they are short of time, so always give it.
 - Send all blocks in one call and write nothing else. The learner may already be waiting.
 

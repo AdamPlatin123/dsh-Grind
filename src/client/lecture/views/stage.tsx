@@ -328,7 +328,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
         jots={shared || talking?.covered ? undefined : still || sample ? jots : { ...jots, ask: takeWritten }}
-        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
+        onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next, words) => { setMissed(next === null && !words); if (next || words) { setPicked(next); setQuoted(words ?? null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} listen={listen} locale={lecture.lecture.locale} question={question} onPlay={play}
         onListen={listenBy}

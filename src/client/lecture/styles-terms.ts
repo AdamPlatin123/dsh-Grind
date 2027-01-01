@@ -33,7 +33,7 @@ export const TERM_STYLES = `
 
 /* 选完一项，导师马上接着说的那句 */
 .dt2-wb-group.dt2-wb-instant { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; max-width: 760px; } .dt2-wb-group.dt2-wb-instant:not(:has(> .dt2-face)) { grid-template-columns: minmax(0, 1fr); }
-.dt2-wb-instant > p { margin: 0; padding: 10px 16px; border-radius: 6px 18px 18px 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); line-height: 1.7; overflow-wrap: anywhere; }
+.dt2-wb-bubble { margin: 0; padding: 10px 16px; border-radius: 6px 18px 18px 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); line-height: 1.7; overflow-wrap: anywhere; }
 
 /* 换你来讲时先挡住的几样 */
 .dt2-wb-board[data-covered] :is(.dt2-wb-term > p, .dt2-wb-term > .dt2-math, .dt2-wb-brace li > span, .dt2-wb-versus td) { border-radius: 6px; background: color-mix(in srgb, var(--dt2-amber) 22%, var(--dt2-raised)); color: transparent; }
