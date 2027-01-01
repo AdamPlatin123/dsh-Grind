@@ -263,7 +263,12 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
     else if (still > 0 && audio.paused) audio.play().catch(() => undefined)
   }, 1_000)
   const over = (then: () => void) => () => { if (live) { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause(); then() } }
-  audio.onplaying = () => { if (live) { heard(); onStart(); follow() } }
+  // 缓冲或暂停后恢复会再触发 playing，同一句只启动一次进度跟踪。
+  audio.onplaying = () => {
+    if (!live) return
+    audio.onplaying = null
+    heard(); onStart(); follow()
+  }
   audio.onended = over(onEnd)
   audio.onerror = over(fail)
   const begin = (): void => { if (live) audio.play().catch(over(fail)) }
