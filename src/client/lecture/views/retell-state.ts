@@ -6,7 +6,7 @@ import { gapsOf, lastHeard, openRetell, TELL_LENGTH, TELL_LINES } from '../../..
 import type { Gap, HeardRetell } from '../../../model/lecture/retell.js'
 import { aloudOf, shownOf } from '../../../model/lecture/said.js'
 import type { Sentence } from '../../../model/lecture/said.js'
-import { stepKey } from '../../../model/lecture/types.js'
+import { stepActions, stepKey } from '../../../model/lecture/types.js'
 import type { Circled, LectureView, Retell, ToldLine } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import type { Picked, Ring } from './pen.js'
@@ -69,24 +69,31 @@ export interface RetellSide {
 
 /** 导师讲这样东西时说过的话：画它的那一步，和后来在它身上动的几步。 */
 export function saysAbout({ segments }: LectureView, at: string): Sentence[] {
-  const [id, step] = at.split(':')
+  const [id, step, side] = at.split(':')
   const segment = segments.find((one) => one.id === id)
   const made = segment?.steps[Number(step)]
   if (!segment || !made) return []
-  const target = made.do && 'id' in made.do ? made.do.id : undefined
+  const start = side === 'v' ? made.beside : made.do
+  const target = start && 'id' in start ? start.id : undefined
   const more = target === undefined ? [] : segment.steps.slice(Number(step) + 1).filter(({ do: action }) => action && 'target' in action && action.target === target)
   return [made, ...more].map(({ say }) => ({ text: shownOf(say), aloud: aloudOf(say) })).filter(({ text }) => text).slice(0, 4)
 }
 /** 换他来讲时，白板先翻到第一张图那里：指着图讲最好讲。导师讲错了、整张划掉的不算。 */
 function firstPicture({ segments }: LectureView): string | undefined {
   const crossed = new Set(segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => (action?.type === 'cross' && action.snippet === undefined ? [action.target] : [])))))
-  const all = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped).flatMap(({ id, steps }) => steps.flatMap(({ do: action }, i) => (action && 'id' in action && !crossed.has(action.id) ? [{ key: stepKey(id, i), picture: action.type !== 'write' && action.type !== 'derive' }] : [])))
+  const all = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped).flatMap(({ id, steps }) => steps.flatMap((step, i) =>
+    stepActions(step).flatMap(action => 'id' in action && !crossed.has(action.id)
+      ? [{ key: stepKey(id, i) + (action === step.beside ? ':v' : ''), picture: action.type !== 'write' && action.type !== 'derive' }] : [])))
   return (all.find(({ picture }) => picture) ?? all[0])?.key
 }
 
 /** 说的是整张图。圈太大，只在看它的时候画。 */
 const whole = ({ spots }: Circled): boolean => spots.length === 1 && spots[0] === 'r0,0,1,1'
 const EMPTY: Draft = { text: '' }
+/** 测试用。 */
+export const resetRetellForTests = (): void => halves.clear()
+/** 讲到一半去看小测、回了主页：讲过的先记着，回来接着讲。交了就不留。 */
+const halves = new Map<string, { readonly lines: readonly TellLine[]; readonly draft: Draft; readonly typing: boolean }>()
 const ringId = (circled: Circled, n: number | string): string => [n, circled.at, ...circled.spots].join('|')
 const sameSpot = (a: Circled, b: Circled): boolean => ringId(a, '') === ringId(b, '')
 /** 指着同一处一直讲，讲到这么长就另起一段，导师好一段段标。 */
@@ -161,6 +168,8 @@ export function useRetell({ api, act, lecture, running, speak }: {
   const before = lecture && last ? lastHeard(lecture.lecture, last.no) : undefined
   const gaps = useMemo(() => (last ? gapsOf(last) : []), [last])
   const stage = telling ? 'tell' : open ? 'wait' : last ? 'heard' : 'tell'
+  const slot = lecture ? `${lecture.lecture.sessionId} ${lecture.lecture.createdAt} ${last?.no ?? 0}` : ''
+  useEffect(() => { if (telling) { if (lines.length > 0 || draft.text.trim()) halves.set(slot, { lines, draft, typing }); else halves.delete(slot) } }, [telling, slot, lines, draft, typing])
 
   const turn = (at: string | undefined, ring?: string): void => { if (at !== undefined) setGoto((was) => ({ at, ring, n: (was?.n ?? 0) + 1 })) }
   const hush = (): void => { quiet.current(); quiet.current = () => undefined; setHearing(null) }
@@ -177,7 +186,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
 
   const ringOf = (gap: Gap): string | undefined => gap.shown && ringId(gap.shown, gap.id)
   const pick = (gap: Gap): void => { setPicked(gap.id); turn(gap.shown?.at, ringOf(gap)) }
-  // 标好了：把听完的感想念出来，先翻到第一处没讲清的
+  // 标好了：把听完的感想念出来，先翻到第一处没讲清的；都讲清了，就停在刚才指着讲的那张图上，不跳回最前面
   const heardNo = on && stage === 'heard' ? last?.no : undefined
   const seen = useRef<number | undefined>(undefined)
   useEffect(() => {
@@ -185,6 +194,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
     seen.current = heardNo
     hush()
     if (gaps[0]) pick(gaps[0])
+    if (!gaps[0]?.shown) turn(last.lines.findLast(({ circled }) => circled)?.circled?.at ?? firstPicture(lecture!))
     quiet.current = speak(aloudOf(last.back.say), () => undefined)
   }, [heardNo])
 
@@ -196,7 +206,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
   const send = async (all: readonly TellLine[]): Promise<void> => {
     setBusy(true)
     const said = all.map(({ text, circled, spoken }): ToldLine => ({ text, ...(circled ? { circled } : {}), ...(spoken ? { spoken } : {}) }))
-    try { if (await act(() => tell(said))) { setTelling(false); setDraft(EMPTY); setPicked(null) } } finally { setBusy(false) }
+    try { if (await act(() => tell(said))) { halves.delete(slot); setTelling(false); setDraft(EMPTY); setPicked(null) } } finally { setBusy(false) }
   }
   /** 写好的这一句放进去：新的排最后，改的还在原来的位置。 */
   const settled = (): readonly TellLine[] => {
@@ -206,6 +216,19 @@ export function useRetell({ api, act, lecture, running, speak }: {
     const next: TellLine = { text, ...(draft.spot ? { circled: draft.spot.circled } : {}) }
     // 改听错的字，还是他说的话
     return draft.at === undefined ? [...all, next].slice(0, TELL_LINES) : all.map((line, i) => (i === draft.at ? { ...next, ...(line.spoken ? { spoken: true } : {}) } : line))
+  }
+  /** 有讲到一半的就接着讲，没有返回 false。 */
+  const resume = (): boolean => {
+    const half = halves.get(slot)
+    if (!half) return false
+    // 收起来过，还在原来那儿
+    if (telling) { setOn(true); turn(firstPicture(lecture)); return true }
+    const { at, spot } = half.draft
+    begin(half.lines.map(({ visit: _visit, ...line }) => line))
+    setDraft(half.draft)
+    setTyping(half.typing)
+    if (at === undefined) aim(spot)
+    return true
   }
   const again = last?.lines ?? []
   const aloud = again.some(({ spoken }) => spoken)
@@ -223,12 +246,12 @@ export function useRetell({ api, act, lecture, running, speak }: {
 
   return {
     on, stage, busy, talk, typing, lines, draft, missed, covered: on && stage === 'tell' && covered, open, last, before, gaps, picked, hearing, rings, goto, lost, declined, rounds: last?.no ?? 0,
-    start: () => { setDeclined(false); if (lines.length > 0 && telling) { setOn(true); turn(firstPicture(lecture)) } else begin([]) },
+    start: () => { setDeclined(false); if (!resume()) begin([]) },
     show: () => { setOn(true); if (gaps[0]) pick(gaps[0]) },
     close: () => { hush(); void talk.stop(); setOn(false); if (stage !== 'tell') setTelling(false) },
     decline: () => setDeclined(true),
     // 上一遍是开口讲的，就再从头讲一遍；打字的，在上一遍上改
-    again: () => begin(aloud ? [] : again, firstGap),
+    again: () => { if (!resume()) begin(aloud ? [] : again, firstGap) },
     reuse: aloud && lines.length === 0 ? () => { put(again); setTyping(true) } : undefined,
     type: (next) => {
       back.current = false

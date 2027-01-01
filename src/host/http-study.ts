@@ -2,11 +2,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import { PickedSchema } from '../model/course/schema.js'
 import { localDay } from '../model/course/types.js'
 import { ChoiceSchema } from '../model/own-model.js'
 import { SAFE_KEY } from '../model/schema.js'
 import { ArrangeSchema, StudyModeSchema } from '../model/study.js'
 import type { WebServerLike } from './http.js'
+import { takeGrindIntake } from './grind-command.js'
 import { ModelGoneError } from './own-model.js'
 import type { OwnModels } from './own-model.js'
 import type { Recall } from './recall.js'
@@ -19,7 +21,7 @@ const MAX_BODY = 4 * 1024
 const Session = z.object({ sessionId: z.string().regex(SAFE_KEY) })
 const Room = z.object({ workspaceId: z.string().min(1).max(200) })
 const Open = Session.extend({ mode: StudyModeSchema.optional() })
-const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: z.number().int().nonnegative().nullable() })
+const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: PickedSchema.nullable() })
 /** 空的就是改回跟着 DSH。 */
 const Picked = z.object({ own: ChoiceSchema.nullable() }).strict()
 const Arranged = Session.extend(ArrangeSchema.shape)
@@ -54,6 +56,11 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
       await moved?.()
       await study.sweep()
       return send(res, 200, { ok: true, topics: study.topics() })
+    }
+    if (route === 'POST /intake') {
+      const parsed = Session.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId}')
+      return send(res, 200, { ok: true, intake: takeGrindIntake(parsed.data.sessionId) ?? null })
     }
     if (updates && route === 'GET /update') return send(res, 200, { ok: true, ...await updates.view() })
     if (updates && route === 'POST /update') return send(res, 200, { ok: true, ...await updates.start() })

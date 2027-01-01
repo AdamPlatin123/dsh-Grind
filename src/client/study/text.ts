@@ -8,7 +8,7 @@ import type { Subject } from '../ui/cover.js'
 const zh = {
   home: '主页', trail: '现在在哪', backTo: (where: string) => `回到「${where}」`, sampleFrom: '刚才的主题', switchLabel: '怎么学', returnToBoard: '回到白板', returnToBoardHint: '回到刚才学的地方', show: { board: '看白板', chat: '看对话' }, openChat: '打开对话', closeChat: '收起对话',
   about: {
-    open: '关于和交流', close: '关闭', group: '微信群「DSH-Grind（2 群）」', codeAlt: '微信群「DSH-Grind（2 群）」的二维码', scan: '用微信扫一扫进群，问问题、说想法都行。', until: '微信群码 7 天一换，这张在 2027 年 1 月 5 日前有效。',
+    open: '关于和交流', close: '关闭', group: '微信群「DSH-Grind（3 群）」', codeAlt: '微信群「DSH-Grind（3 群）」的二维码', scan: '用微信扫一扫进群，问问题、说想法都行。', until: '微信群码 7 天一换，这张在 2027 年 1 月 7 日前有效。',
     ended: '这一版带的群码过期了。最新的放在 GitHub 上。', newCode: '看最新的群码', trouble: '碰到毛病', troubleNote: '群里消息容易被冲走，要修的毛病写在 GitHub 上，能带张截图最好。', issue: '反馈问题', changes: '更新记录',
     fresh: (version: string) => `有新版 ${version}`, updateNow: '更新', updateAgain: '再试一次', reload: '重新打开页面', howTo: '看更新步骤',
     updated: (version: string) => `已经更新到 ${version}`, updateNote: '先上完这节课再更新。更新时页面会短暂关闭，按提示重新打开 DSH。课程保存在本机。', updateByHand: '你的 DSH 不能在这里直接更新，要到「插件」页装新的。',
@@ -19,8 +19,8 @@ const zh = {
     follow: '模型：跟着 DSH', using: (name: string) => `模型：${name}`, title: '上课用哪个模型', which: '模型', effort: '排课和备课的推理等级', effortDefault: '用这个模型的默认等级', answers: '平时回答的推理等级', answersSame: '和排课、备课一样',
     answersNote: '等级高，想得久；等级低，回得快。平时回答包括举手提问、圈着问、你写的答案，还有「换你来讲」。', apart: '想让排课和平时回答用不同的推理等级，先在上面单独选一个模型。',
     followNow: (name: string | undefined) => `跟着 DSH${name === undefined ? '' : `（现在是 ${name}）`}`, missing: (name: string) => `${name}（现在用不了）`,
-    note: '以后新开的课都用它，认扫描的课本也用它。已经在上的课不变，想换就在那门课的对话里换。',
-    noteApart: '模型和排课备课的等级，管以后新开的课；认扫描的课本也用这个模型。平时回答的等级马上生效，在上的课用的是这个模型也算。在上的课想换模型，去那门课的对话里换。',
+    note: '新开的课和在上的课都用它，认扫描的课本也用它。在上的课，从导师下一次备课或回答起换。只想给其中一门换，去那门课的对话里换。',
+    noteFollow: '在 DSH 里换了模型，新开的课和在上的课都跟着换，认扫描的课本也一样。',
     says: { loading: '正在看有哪些模型…', unread: '没读到有哪些模型。', idle: '', saving: '正在保存…', saved: '已经换好了。', gone: '选的这个现在用不了，请换一个，或者改回跟着 DSH。', failed: '没存上，请再选一次。' },
     startGone: '给 DSH-Grind 选的模型现在用不了。点右上角的「模型」换一个，再来开始，写好的内容还在。',
   },
@@ -40,20 +40,21 @@ const zh = {
   } as Record<CourseKind, readonly string[]>,
   modes: { teach: '教学', review: '复习考试', course: '课程' } satisfies Record<StudyMode, string>,
   resume: { teach: '接着听', start: '开始听', again: '再看一遍', answer: '去答题', route: '看学习路线', textbooks: '接着选书', asking: '接着答', picking: '去挑考点', gauging: '接着答', planning: '看看排好没', draft: '看看排课', lesson: (no: number) => `去上第 ${no} 节`, go: '接着上', quiz: '去做小测', midQuiz: '接着做小测', finished: '回看' },
-  newHeading: '今天想学点什么？', topic: '想学什么',
+  newHeading: '今天想学点什么？', topic: '想学什么', requirements: '要求（选填）', requirementsPlaceholder: '比如：我零基础，想这周每天学半小时，能认出校园里的常见植物',
   recall: '今天的回顾', recallHint: (count: number) => `以前小测里的 ${count} 题，看看还记得吗`, recallGo: '开始回顾', recallNext: (days: number, count: number) => `今天没有要回顾的。${days <= 1 ? '明天' : `${days} 天后`}有 ${count} 题`,
   recallAgain: '刚才没答对，再试一次', recallDue: (days: number) => (days <= 1 ? '明天再问你' : `${days} 天后再问你`), recallOver: '这题记牢了，不再问了', recallLesson: '回到那一节',
   recallDone: (right: number, total: number) => `${total} 题里记得 ${right} 题`, recallNone: '今天的都答完了', recallAll: '全都记得，下次隔久一点再问。', recallSome: '没记住的，明天再问一次。', recallWeek: '接下来七天', recallHome: '回主页', recallMore: (count: number) => `再来 ${count} 题`,
   learnReply: '拿去学：照着这段回答上一课', learnFile: '学这份', learnFileHint: '照着这个文件上一课', material: { file: '照着文件学', chat: '照着一段回答学' }, dropMaterial: '不用这份材料',
   topicPlaceholders: { short: '想弄懂什么？比如：CPU 是怎么从内存里取数据的', long: '想学会什么？比如：从零开始学 Python', review: '要考什么？比如：明天考高数，极限和导数', paper: '先把论文放进来，PDF、Word 都行' } satisfies Record<CourseKind, string>,
   more: '多说两句', less: '收起', start: '开始', starting: '正在开始…',
-  startFailed: '没有开始成功，写好的内容还在，请再试一次。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
+  startFailed: '没有开始成功，写好的内容还在，请再试一次。', startWhy: (why: string) => `还是不行的话，把这一行截图发给我们：${why}`,
+  startSlow: '等了很久没有回应，电脑可能正忙。写好的内容还在，过一会儿再点一次「开始」。', startGone: '带来的资料里，有一份已经不在这台电脑上了。点它右上角的叉去掉，重新放一次再开始。', noWorkspace: '还没有工作区。先在左栏打开一个文件夹，再回来开始。',
   pastHeading: '以前学过的', shelfFilter: '看哪些', shelfKinds: { all: '全部', open: '没学完', done: '学完了', away: '收起来的', gone: '最近删除' }, search: '找一个主题', notFound: (words: string) => `没有找到「${words}」。`, allAway: '都收起来了。',
   pinned: '置顶', topicCount: (count: number) => `${count} 个主题`, showMore: (count: number) => `还有 ${count} 个`, arrange: (title: string) => `整理「${title}」`, arrangeHint: '置顶、改名、收起来、删除', pin: '置顶', unpin: '取消置顶', rename: '改名', putAway: '收起来', putBack: '放回来',
   removing: {
     here: '删除这门课', ask: (title: string) => `删除「${title}」？`, note: (mode: StudyMode) => `${mode === 'course' ? '每节课、课后笔记和小测' : mode === 'teach' ? '这堂课和板书' : '答过的题和学习路线'}都会删掉。30 天内能在主页的「最近删除」里放回来。`,
     askForever: (title: string) => `彻底删掉「${title}」？`, foreverNote: '课、笔记和小测删了就再也找不回来。和导师的聊天记录归 DSH 保管，它不提供删除，会留在这台电脑上。', yes: '删除', yesForever: '彻底删掉', foreverOf: (title: string) => `彻底删掉「${title}」`, no: '先留着', failed: '没有删成，请再试一次。',
-    done: (title: string) => `删掉了「${title}」`, undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。和导师的聊天记录归 DSH 保管，不会跟着删。', empty: '这里没有别的了。',
+    done: (title: string) => `删掉了「${title}」`, unsaved: '刚才改的没存上，还是原来的样子。请再试一次。', undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。和导师的聊天记录归 DSH 保管，不会跟着删。', empty: '这里没有别的了。',
     goneBoard: (title: string, days: number) => `「${title}」已经删掉了，还能放回来，留 ${days} 天。`,
   },
   subjects: {
@@ -75,7 +76,7 @@ type StudyCopy = typeof zh
 const en: StudyCopy = {
   home: 'Home', trail: 'Where you are', backTo: (where) => `Back to ${where}`, sampleFrom: 'Your topic', switchLabel: 'How to learn', returnToBoard: 'Back to the board', returnToBoardHint: 'Back to where you were', show: { board: 'Board', chat: 'Chat' }, openChat: 'Show chat', closeChat: 'Hide chat',
   about: {
-    open: 'About and community', close: 'Close', group: 'WeChat group “DSH-Grind” (group 2)', codeAlt: 'QR code of the WeChat group “DSH-Grind” (group 2)', scan: 'Scan it in WeChat to join. The chat is mostly in Chinese.', until: 'WeChat replaces group codes every 7 days. This one works until January 5, 2027.',
+    open: 'About and community', close: 'Close', group: 'WeChat group “DSH-Grind” (group 3)', codeAlt: 'QR code of the WeChat group “DSH-Grind” (group 3)', scan: 'Scan it in WeChat to join. The chat is mostly in Chinese.', until: 'WeChat replaces group codes every 7 days. This one works until January 7, 2027.',
     ended: 'The group code in this version has expired. The latest one is on GitHub.', newCode: 'See the latest code', trouble: 'Something wrong?', troubleNote: 'Chat messages get buried, so please report problems on GitHub, with a screenshot if you can.', issue: 'Report a problem', changes: 'Change log',
     fresh: (version) => `Version ${version} is out`, updateNow: 'Update', updateAgain: 'Try again', reload: 'Reload', howTo: 'How to update',
     updated: (version) => `Updated to ${version}`, updateNote: 'Finish your lesson first. This page may close briefly. Restart DSH if asked. Your courses stay on this device.', updateByHand: 'Your DSH can’t update it from here. Install the new version on the Plugins page.',
@@ -86,8 +87,8 @@ const en: StudyCopy = {
     follow: 'Model: same as DSH', using: (name) => `Model: ${name}`, title: 'Model for your courses', which: 'Model', effort: 'Reasoning effort for planning and preparing lessons', effortDefault: 'This model’s default', answers: 'Reasoning effort for replies', answersSame: 'Same as planning and preparing',
     answersNote: 'Higher thinks longer; lower replies sooner. Replies cover raised hands, circled questions, your written answers, and explaining it back.', apart: 'To use different reasoning efforts for planning and for replies, choose a model above first.',
     followNow: (name) => `Same as DSH${name === undefined ? '' : ` (now ${name})`}`, missing: (name) => `${name} (not available now)`,
-    note: 'New courses will use it, and so will reading scanned books. Courses you have already started stay as they are; to change one, switch the model in its own chat.',
-    noteApart: 'The model and the effort for planning apply to new courses; scanned books are read with this model too. The effort for replies applies right away, including to courses you have already started with this model. To change the model of a course you have started, switch it in its own chat.',
+    note: 'New courses, courses you have already started, and reading scanned books all use it. A course you have started switches the next time the tutor prepares or replies. To change just one course, switch the model in its own chat.',
+    noteFollow: 'When you change the model in DSH, new courses, courses you have already started, and reading scanned books all change with it.',
     says: { loading: 'Looking up your models…', unread: 'Could not load your models.', idle: '', saving: 'Saving…', saved: 'Done.', gone: 'This choice is not available now. Choose another one, or go back to the same as DSH.', failed: 'That was not saved. Please choose again.' },
     startGone: 'The model you chose for DSH-Grind is not available now. Choose another one under “Model” at the top right, then start again. Your text is still here.',
   },
@@ -107,20 +108,21 @@ const en: StudyCopy = {
   },
   modes: { teach: 'Teach', review: 'Review', course: 'Course' },
   resume: { teach: 'Keep listening', start: 'Start listening', again: 'Watch again', answer: 'Answer questions', route: 'See your route', textbooks: 'Choose a textbook', asking: 'Keep answering', picking: 'Choose topics', gauging: 'Keep answering', planning: 'Check the plan', draft: 'See the plan', lesson: (no) => `Go to lesson ${no}`, go: 'Continue', quiz: 'Take the quiz', midQuiz: 'Continue the quiz', finished: 'Look back' },
-  newHeading: 'What do you want to learn today?', topic: 'What to learn',
+  newHeading: 'What do you want to learn today?', topic: 'What to learn', requirements: 'Requirements (optional)', requirementsPlaceholder: 'e.g. I am a beginner, can study 30 minutes a day this week, and want to identify common campus plants',
   recall: 'Today’s recall', recallHint: (count) => `${count} ${count === 1 ? 'question' : 'questions'} from earlier quizzes. Still remember?`, recallGo: 'Start', recallNext: (days, count) => `Nothing to recall today. ${count} ${days <= 1 ? 'tomorrow' : `in ${days} days`}`,
   recallAgain: 'You missed this one, try again', recallDue: (days) => (days <= 1 ? 'Asking again tomorrow' : `Asking again in ${days} days`), recallOver: 'You know this one, no more asking', recallLesson: 'Back to that lesson',
   recallDone: (right, total) => `You remembered ${right} of ${total}`, recallNone: 'All done for today', recallAll: 'You remembered everything. Next time comes later.', recallSome: 'The ones you missed come back tomorrow.', recallWeek: 'The next seven days', recallHome: 'Home', recallMore: (count) => `${count} more`,
   learnReply: 'Learn this: take a lesson based on this answer', learnFile: 'Learn this', learnFileHint: 'Take a lesson based on this file', material: { file: 'Based on a file', chat: 'Based on an answer' }, dropMaterial: 'Do not use this material',
   topicPlaceholders: { short: 'What do you want to understand? e.g. how a CPU reads data from memory', long: 'What do you want to learn? e.g. Python from scratch', review: 'What is the exam about? e.g. calculus tomorrow: limits and derivatives', paper: 'Add the paper first, as a PDF or Word file' },
   more: 'Add details', less: 'Hide', start: 'Start', starting: 'Starting…',
-  startFailed: 'That did not start. Your text is still here, so please try again.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
+  startFailed: 'That did not start. Your text is still here, so please try again.', startWhy: (why) => `If it keeps failing, send us a screenshot of this line: ${why}`,
+  startSlow: 'There was no answer for a long time. The computer may be busy. Your text is still here, so please press Start again in a moment.', startGone: 'One of the materials is no longer on this computer. Remove it with its cross, add it again, then start.', noWorkspace: 'There is no workspace yet. Open a folder in the sidebar first.',
   pastHeading: 'Earlier topics', shelfFilter: 'Which ones', shelfKinds: { all: 'All', open: 'In progress', done: 'Finished', away: 'Put away', gone: 'Recently deleted' }, search: 'Find a topic', notFound: (words) => `Nothing matches “${words}”.`, allAway: 'Everything is put away.',
   pinned: 'Pinned', topicCount: (count) => (count === 1 ? '1 topic' : `${count} topics`), showMore: (count) => `${count} more`, arrange: (title) => `Organize ${title}`, arrangeHint: 'Pin, rename, put away or delete', pin: 'Pin', unpin: 'Unpin', rename: 'Rename', putAway: 'Put away', putBack: 'Put back',
   removing: {
     here: 'Delete this course', ask: (title) => `Delete “${title}”?`, note: (mode) => `This deletes ${mode === 'course' ? 'its lessons, notes and quizzes' : mode === 'teach' ? 'the lesson and its board' : 'your answers and the route'}. For 30 days you can put it back from “Recently deleted” on the home page.`,
     askForever: (title) => `Delete “${title}” for good?`, foreverNote: 'The lessons, notes and quizzes cannot be brought back. DSH keeps the chat with your tutor and has no way to delete it, so that stays on this computer.', yes: 'Delete', yesForever: 'Delete for good', foreverOf: (title) => `Delete ${title} for good`, no: 'Keep it', failed: 'That was not deleted. Please try again.',
-    done: (title) => `Deleted “${title}”`, undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. DSH keeps the chats with your tutor; those are not deleted.', empty: 'Nothing else here.',
+    done: (title) => `Deleted “${title}”`, unsaved: 'That change was not saved, so nothing is different. Please try again.', undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. DSH keeps the chats with your tutor; those are not deleted.', empty: 'Nothing else here.',
     goneBoard: (title, days) => `“${title}” was deleted. You can still put it back for ${days === 1 ? '1 day' : `${days} days`}.`,
   },
   subjects: {
@@ -184,5 +186,6 @@ export function whenText(copy: StudyCopy, locale: Locale, iso: string, now = new
   if (daysAgo === 0 || daysAgo === 1) {
     return `${daysAgo === 0 ? copy.today : copy.yesterday} ${date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit', hour12: false })}`
   }
-  return date.toLocaleDateString(tag, { month: 'long', day: 'numeric', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
+  const year = date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }
+  return date.toLocaleDateString(tag, { month: locale === 'zh' ? 'long' : 'short', day: 'numeric', ...year })
 }

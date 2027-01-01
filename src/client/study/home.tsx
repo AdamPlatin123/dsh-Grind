@@ -1,4 +1,4 @@
-/** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
+/** 主页：先看今天，再接着上次学或者说一个新主题；以前学过的摆在下面。第一次来的，先说想学什么，日历在它下面。每次只有一个蓝色按钮，指着最该做的那件事。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -16,11 +16,12 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { About } from './about.js'
 import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
 import { SampleCard } from './sample-lesson.js'
-import { nameOf, Shelf } from './shelf.js'
+import { Menu, nameOf, RenameInput, Shelf } from './shelf.js'
 import { editDraft, getStudy, homeShown, loadTopics, openSample, openTopic, startIdea, startTopic, takeCourse, useStudy } from './state.js'
 import { STUDY_STYLES } from './styles.js'
 import { progressText, resumeText, useStudyText, whenText } from './text.js'
@@ -47,7 +48,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
   const copy = useStudyText()
   const course = useCourseText()
   const locale = useLocale()
-  const { draft, starting, startError } = useStudy()
+  const { draft, starting, startError, startWhy } = useStudy()
   const paper = useBookText()
   const tray = useTray()
   const papers = trayState(tray)
@@ -94,6 +95,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
           <textarea className="dt2-composer-text" name="topic" rows={1} aria-label={copy.topic} value={draft.topic} placeholder={papers === 'none' ? copy.topicPlaceholders[draft.kind] : exams ? paper.exam.topic : articles ? paper.article.topic : paper.topic} maxLength={300} disabled={starting} onChange={(event) => editDraft({ topic: event.target.value.replace(/\n/g, ' ') })} onKeyDown={onKeyDown} />
           <button type="submit" className={ready ? 'dt2-btn dt2-btn-accent dt2-composer-go' : 'dt2-btn dt2-composer-go'} data-dt2-action="start-topic" disabled={starting || !ready} title={papers === 'folder' ? paper.folderFirst : papers === 'wait' ? paper.wait : papers === 'scan' ? paper.scan.first : papers === 'pick' ? paper.pick : missing ? (papers === 'none' ? paper.article.first : paper.article.which) : undefined}>{starting ? copy.starting : papers === 'wait' ? paper.wait : copy.start}</button>
         </div>
+        <textarea className="dt2-composer-brief" name="brief" rows={2} aria-label={copy.requirements} value={draft.brief ?? ''} placeholder={copy.requirementsPlaceholder} maxLength={300} disabled={starting} onChange={(event) => editDraft({ brief: event.target.value })} />
         <PaperPicker want={missing && papers !== 'wait'} topic={draft.topic} beside={papers === 'none' && <TakeCourse />} />
         <fieldset className="dt2-kinds" aria-label={copy.switchLabel} disabled={starting}>
           {COURSE_KINDS.map((kind) => (
@@ -106,7 +108,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{startError === 'no-workspace' ? copy.noWorkspace : startError === 'model-gone' ? copy.model.startGone : startError === 'failed' ? copy.startFailed : sharedText(locale).trouble[startError]}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{{ 'no-workspace': copy.noWorkspace, 'model-gone': copy.model.startGone, 'material-gone': copy.startGone, slow: copy.startSlow, failed: copy.startFailed, ...sharedText(locale).trouble }[startError]}{startError === 'failed' && startWhy && <small>{copy.startWhy(startWhy)}</small>}</p>}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (
         <div className="dt2-ideas" role="group" aria-label={copy.ideasLabel}>
           <p className="dt2-ideas-h">{copy.ideasLabel}</p>
@@ -126,6 +128,8 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
 function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: boolean }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
+  const [naming, setNaming] = useState(false)
+  if (naming) return <section className="dt2-resume" data-dt2-latest={topic.sessionId}><RenameInput topic={topic} onClose={() => setNaming(false)} /></section>
   return (
     <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
       <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
@@ -133,7 +137,10 @@ function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: 
         <span className="dt2-resume-name"><Line text={topic.title} /></span>
         <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
       </button>
-      <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
+      <div className="dt2-resume-actions">
+        <button type="button" className={quiet ? 'dt2-btn' : 'dt2-btn dt2-btn-accent'} data-dt2-action="resume" onClick={() => openTopic(topic.sessionId, topic.course?.phase === 'learning' ? 'next' : 'route')}>{resumeText(copy, topic)}</button>
+        <Menu topic={topic} onRename={() => setNaming(true)} />
+      </div>
     </section>
   )
 }
@@ -149,6 +156,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const { over, catches } = useDropping((file) => { void takeCourse(file) })
   const busy = trayState(useTray()) !== 'none'
   useEffect(() => { void loadTopics(); return homeShown() }, [])
+  // 换了一天，整页重画：日期、「昨天」这些字都跟着变
+  useToday()
   useLayoutEffect(() => {
     const el = root.current
     if (el) el.scrollTop = leftAt
@@ -167,23 +176,27 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
     const timer = setInterval(() => { void loadTopics() }, 4000)
     return () => clearInterval(timer)
   }, [planning])
+  // 读到有没有旧主题之前先不画，免得表单出现后又被顶下去
+  const settled = order !== null || failed
+  const newcomer = order !== null && known.length === 0
+  const composer = <Composer first={known.length === 0} over={over} />
   return (
     <div ref={root} className="dt2-home" data-dt2-root="home" {...catches}>
       <Backdrop /><style>{STYLES + BOARD_STYLES + STUDY_STYLES}</style>
+      <div data-window-drag="" />
       <div className="dt2-home-body" data-first={known.length === 0}>
         <About />
-        <Today />
+        <Today log={settled}>{newcomer && composer}</Today>
         {failed && (
           <div className="dt2-home-failed" role="alert">
             <span>{copy.loadFailed}</span>
             <button type="button" className="dt2-btn" onClick={() => { void loadTopics() }}>{copy.retry}</button>
           </div>
         )}
-        {latest && <Resume topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
+        {latest && <Resume key={latest.sessionId} topic={latest} quiet={busy || draft.topic.trim() !== ''} />}
         <RecallTeaser openable={openable} />
-        {/* 读到有没有旧主题之前先不画，免得表单出现后又被顶下去 */}
-        {(order !== null || failed) && <Composer first={known.length === 0} over={over} />}
-        {/* 只有一门课时上面已经有了；更早的主题没有课程页，要整理只能在这里 */}
+        {settled && !newcomer && composer}
+        {/* 只有一门课时上面已经有了，整理入口在「接着上次」卡片右边；更早的主题没有课程页，要整理只能在这里 */}
         {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
         {/* 画是二次创作，授权要求写上原作者 */}

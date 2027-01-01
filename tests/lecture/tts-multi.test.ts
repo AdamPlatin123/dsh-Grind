@@ -2,7 +2,7 @@
 import type { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -54,14 +54,19 @@ describe('模型与安全校验', () => {
   it('正确解析多种来源的音色选择并校验偏好格式', () => {
     expect(parseVoiceChoice('')).toEqual({ provider: 'system' })
     expect(parseVoiceChoice('system:Tingting')).toEqual({ provider: 'system', name: 'Tingting' })
+    expect(parseVoiceChoice('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toEqual({ provider: 'sapi', name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)' })
     expect(parseVoiceChoice('deepseek:stella')).toEqual({ provider: 'deepseek', voice: 'stella' })
     expect(parseVoiceChoice('gptsovits:gs-abc123')).toEqual({ provider: 'gptsovits', voiceId: 'gs-abc123' })
     expect(parseVoiceChoice('openai:oa-1:v-2')).toEqual({ provider: 'openai', endpointId: 'oa-1', voiceId: 'v-2' })
     expect(parseVoiceChoice('gptsovits:../bad')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice('sapi:   ')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice(`sapi:${'x'.repeat(161)}`)).toEqual({ provider: 'system' })
 
     expect(VOICE_PREF_RE.test('gptsovits:gs-abc123')).toBe(true)
     expect(VOICE_PREF_RE.test('openai:oa-1:v-2')).toBe(true)
+    expect(VOICE_PREF_RE.test('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toBe(true)
     expect(VOICE_PREF_RE.test('gptsovits:../bad')).toBe(false)
+    expect(VOICE_PREF_RE.test('sapi:')).toBe(false)
 
     expect(inferVoiceVersion({ sovitsWeights: '/w/s2Gv2Pro.pth' }, 'v5turbo')).toBe('v2Pro')
     expect(inferVoiceVersion({ sovitsWeights: '/m/v4/ami_e10.pth' }, 'v5turbo')).toBe('v4')
@@ -119,6 +124,52 @@ describe('TtsStore 配置、外部热重载与参考音频管理', () => {
     await store.reload()
     expect(store.config.gptsovits.enabled).toBe(true)
     expect(store.config.gptsovits.command).toContain('api_v2.py')
+  })
+
+  it('tts.json 里有一两处写得不对：重开以后只少那一处，再存一次，别的 Key 和声音还在，原来那份也留着', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-flawed-'))
+    const before = await new TtsStore(dir).open()
+    const kept = await before.upsertOpenAiEndpoint({ name: '旧服务', baseUrl: 'https://old.example/v1', apiKey: 'fake-old-key', model: 'm', responseFormat: 'wav', voices: [{ name: '甲', voice: 'a' }, { name: '乙', voice: 'b' }] })
+    await before.upsertGptSovitsVoice({ name: '小明', refAudio: '/voices/ming.wav', promptText: '你好', promptLang: 'zh', textLang: 'auto' })
+    await before.updateGptSovits({ installDir: '/opt/gpt-sovits' })
+    const voices = [expect.objectContaining({ name: '小明', refAudio: '/voices/ming.wav', promptText: '你好' })]
+    // 装语音的 DSH 会话写回来的：设备照 GPT-SoVITS 的写法带了编号，没有的写成 null，有一个声音少了名字
+    const raw = JSON.parse(await readFile(before.configPath, 'utf8')) as { gptsovits: Record<string, unknown>; openai: { voices: Record<string, unknown>[] }[] }
+    Object.assign(raw.gptsovits, { enabled: true, device: 'cuda:0', apiKey: null })
+    delete raw.openai[0]!.voices[1]!.name
+    const written = JSON.stringify(raw)
+    await writeFile(before.configPath, written)
+
+    const store = await new TtsStore(dir).open()
+    expect(store.config.gptsovits).toMatchObject({ enabled: true, device: 'auto', installDir: '/opt/gpt-sovits', voices })
+    expect(store.config.openai).toEqual([{ ...kept, voices: [kept.voices[0]] }])
+
+    await store.upsertOpenAiEndpoint({ name: '新服务', baseUrl: 'https://new.example/v1', apiKey: 'fake-new-key', model: 'm', responseFormat: 'wav', voices: [{ name: '丙', voice: 'c' }] })
+    const after = await new TtsStore(dir).open()
+    expect(after.config.openai.map(({ name, apiKey }) => [name, apiKey])).toEqual([['旧服务', 'fake-old-key'], ['新服务', 'fake-new-key']])
+    expect(after.config.gptsovits.voices).toEqual(voices)
+    const copies = (await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))
+    expect(copies).toHaveLength(1)
+    expect(await readFile(join(dir, copies[0]!), 'utf8')).toBe(written)
+    // 存过一次就是好的了，不再一份份留
+    await after.updateGptSovits({ idleMinutes: 5 })
+    expect((await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))).toHaveLength(1)
+  })
+
+  it('tts.json 整份读不懂：照样能重新设置，原来那份留一个只有自己能读的副本；头一次用、没有这个文件的不留', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-broken-'))
+    const fresh = await new TtsStore(dir).open()
+    await fresh.updateGptSovits({ idleMinutes: 5 })
+    expect((await readdir(dir))).toEqual(['tts.json'])
+    const written = '{ "openai": [{ "apiKey": "fake-old-key" }], // 手写的\n'
+    await writeFile(fresh.configPath, written)
+
+    const store = await new TtsStore(dir).open()
+    await store.updateGptSovits({ idleMinutes: 9 })
+    expect((await new TtsStore(dir).open()).config.gptsovits.idleMinutes).toBe(9)
+    const [copy = ''] = (await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))
+    expect(await readFile(join(dir, copy), 'utf8')).toBe(written)
+    if (process.platform !== 'win32') expect((await stat(join(dir, copy))).mode & 0o777).toBe(0o600)
   })
 
   it('校验参考音频魔数并支持保存、回读和删音色时清理托管文件', async () => {
@@ -299,6 +350,38 @@ describe('多来源 HTTP 路由与合成集成', () => {
     await handler(req as never, res as never, {})
     return res
   }
+
+  it('接好的服务：没重新填 Key 就用存着的去取声音，存的和报错里都看不到 Key', async () => {
+    const store = await new TtsStore(await mkdtemp(join(tmpdir(), 'dt2-tts-own-'))).open()
+    const seen: string[] = []
+    let broken = false
+    const send = vi.fn<typeof fetch>(async (input, init) => {
+      seen.push(new Headers(init?.headers).get('xi-api-key') ?? '')
+      if (broken) return new Response(JSON.stringify({ detail: { message: 'bad key secret-key-123456' } }), { status: 401 })
+      return String(input).includes('/voices') ? new Response(JSON.stringify({ voices: [{ voice_id: 'v1', name: 'Ana' }] })) : new Response(Buffer.from(`ID3${'x'.repeat(200)}`), { headers: { 'content-type': 'audio/mpeg' } })
+    })
+    const speech = new Speech({ ready: async () => false, key: async () => undefined }, send, await mkdtemp(join(tmpdir(), 'dt2-tts-own-')), 0, { store, runtime: new GptSovitsRuntime({ send }) })
+    const handler = createVoiceHandler(speech, { store, runtime: new GptSovitsRuntime({ send }), prompt: () => ({ prompted: true }) })
+    const service = { kind: 'elevenlabs', baseUrl: 'https://api.elevenlabs.io', model: 'eleven_v3', responseFormat: 'mp3', extra: { lang: 'es' } }
+
+    const saved = await invoke(handler, 'POST', '/openai/endpoint', { ...service, name: 'ElevenLabs', apiKey: 'secret-key-123456', voices: [{ name: 'Ana', voice: 'v1' }] })
+    expect(saved.statusCode).toBe(200)
+    expect(String(saved.body)).not.toContain('secret-key-123456')
+    const [endpoint] = (JSON.parse(String(saved.body)) as { openai: { id: string; kind: string; voices: { id: string }[] }[] }).openai
+    expect(endpoint!.kind).toBe('elevenlabs')
+
+    const listed = await invoke(handler, 'POST', '/openai/voices', { ...service, id: endpoint!.id, locale: 'zh' })
+    expect(JSON.parse(String(listed.body))).toEqual({ ok: true, voices: [{ voice: 'v1', name: 'Ana', about: '' }] })
+    const clip = await speech.speakChoice('Hola', `openai:${endpoint!.id}:${endpoint!.voices[0]!.id}`)
+    expect(clip.contentType).toBe('audio/mpeg')
+    expect(seen.filter(Boolean)).toEqual(['secret-key-123456', 'secret-key-123456'])
+
+    broken = true
+    const denied = await invoke(handler, 'POST', '/openai/voices', { ...service, id: endpoint!.id, locale: 'zh' })
+    expect(denied.statusCode).toBe(502)
+    expect(String(denied.body)).toContain('bad key ***')
+    expect(String(denied.body)).not.toContain('secret-key-123456')
+  })
 
   it('支持 OpenAI 兼容与 GPT-SoVITS 配置、上传音频、合成与 DSH 会话提示词触发', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'dt2-tts-http-'))
