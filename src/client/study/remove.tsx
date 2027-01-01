@@ -17,16 +17,16 @@ const settled = async (done: Promise<boolean>): Promise<boolean> => { const ok =
 const putBack = (sessionId: string): void => { void settled(restoreTopic(sessionId)) }
 
 /** 点到外面、按 Esc 就收起来。 */
-export function useDismiss(open: boolean, close: () => void): { current: HTMLDivElement | null } {
+export function useDismiss(open: boolean, close: () => void, onEscape = close): { current: HTMLDivElement | null } {
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!open) return undefined
     const away = (event: PointerEvent): void => { if (!root.current?.contains(event.target as Node)) close() }
-    const escape = (event: KeyboardEvent): void => { if (event.key === 'Escape') close() }
+    const escape = (event: KeyboardEvent): void => { if (event.key === 'Escape') onEscape() }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape) }
-  }, [open])
+  }, [open, close, onEscape])
   return root
 }
 

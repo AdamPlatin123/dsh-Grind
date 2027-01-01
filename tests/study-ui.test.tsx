@@ -296,6 +296,29 @@ describe('home page', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('按 Esc 关闭整理菜单和删除确认时，焦点回到原来的按钮', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    const card = $(home, '.dt2-resume')
+    const trigger = $(card, '[aria-haspopup="menu"]')
+    const escape = async (expected = trigger): Promise<void> => {
+      await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(expected)
+    }
+    await press(trigger)
+    $(card, '[role="menuitem"]').focus()
+    await escape()
+    await manage(card, 'trash')
+    expect(document.activeElement).toBe($(card, '[data-dt2-action="remove-no"]'))
+    await escape()
+    await press(trigger)
+    const outside = $(home, 'textarea[name="topic"]')
+    outside.focus()
+    await escape(outside)
+    expect(posts).toEqual([])
+  })
+
   it('lets the only course be renamed, put away and brought back from the resume card', async () => {
     server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
     const home = await render(<Home />)
@@ -321,9 +344,11 @@ describe('home page', () => {
     const home = await render(<Home />)
     const rows = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((row) => row.dataset.dt2Topic!).sort()
     const askFor = (id: string) => manage($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, 'trash')
+    const trigger = $($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '[aria-haspopup="menu"]')
     await askFor('a')
     expect($(home, '[role="alertdialog"]').textContent).toContain('删除「导数」？')
     await press($(home, '[data-dt2-action="remove-no"]'))
+    expect(document.activeElement).toBe(trigger)
     expect(posts).toEqual([])
     // 没存成：如实说，还在原处
     answers['study/remove'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
