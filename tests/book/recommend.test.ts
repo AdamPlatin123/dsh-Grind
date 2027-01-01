@@ -36,6 +36,30 @@ it('分清主题和背景，按所学的章给正确 PDF，进阶版和译本不
   expect(cards.some((item) => item.access === 'download')).toBe(true)
 })
 
+it.each([
+  ['Explain AI', 'ml'],
+  ['From HTML to ML', 'ml'],
+  ['AIoT 和 ＡＩ', 'ml'],
+  ['macOS and OS.', 'os'],
+])('前面单词里的字母不挡住后面独立的缩写：%s', (text, key) => {
+  expect(topicOf(text)).toBe(key)
+})
+
+it('认出学习目标再选书，没有目标时仍能回到背景', () => {
+  expect(course('Explain AI, I already know Python').textbooks?.cards?.[0]?.id).toBe('iris-ml')
+  expect(topicOf('Philosophy Ph.D., I already know calculus')).toBe('calculus')
+  expect(topicOf('Explain .ai file, I already know computer graphics')).toBe('graphics')
+})
+
+it('补查不抢已有主题，也不把单位、文件名和单词当缩写', () => {
+  expect(topicOf('抽象代数里的代数结构')).toBe('abstract')
+  expect(topicOf('Graph theory Ph.D.')).toBe('discrete')
+  expect(topicOf('CS229 ML')).toBe('ml')
+  for (const text of ['Explain HTML', 'HTML 和 100 ML', 'HTML 里的 mg/ml', 'Explain .AI', 'Explain foo_AI_bar', 'Philosophy Ph.D.', 'Modern ode']) {
+    expect(topicOf(text)).toBeUndefined()
+  }
+})
+
 it('只把固定主题、学段和语言给搜索服务。断网、没有权限、超时都不挡住开课', async () => {
   const target = course('拓扑学，毕业于虚构学校的李某，my-private-file.pdf')
   const { signal } = new AbortController()
