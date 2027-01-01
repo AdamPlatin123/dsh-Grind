@@ -2,7 +2,7 @@
 import type { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { PassThrough } from 'node:stream'
@@ -124,6 +124,52 @@ describe('TtsStore 配置、外部热重载与参考音频管理', () => {
     await store.reload()
     expect(store.config.gptsovits.enabled).toBe(true)
     expect(store.config.gptsovits.command).toContain('api_v2.py')
+  })
+
+  it('tts.json 里有一两处写得不对：重开以后只少那一处，再存一次，别的 Key 和声音还在，原来那份也留着', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-flawed-'))
+    const before = await new TtsStore(dir).open()
+    const kept = await before.upsertOpenAiEndpoint({ name: '旧服务', baseUrl: 'https://old.example/v1', apiKey: 'fake-old-key', model: 'm', responseFormat: 'wav', voices: [{ name: '甲', voice: 'a' }, { name: '乙', voice: 'b' }] })
+    await before.upsertGptSovitsVoice({ name: '小明', refAudio: '/voices/ming.wav', promptText: '你好', promptLang: 'zh', textLang: 'auto' })
+    await before.updateGptSovits({ installDir: '/opt/gpt-sovits' })
+    const voices = [expect.objectContaining({ name: '小明', refAudio: '/voices/ming.wav', promptText: '你好' })]
+    // 装语音的 DSH 会话写回来的：设备照 GPT-SoVITS 的写法带了编号，没有的写成 null，有一个声音少了名字
+    const raw = JSON.parse(await readFile(before.configPath, 'utf8')) as { gptsovits: Record<string, unknown>; openai: { voices: Record<string, unknown>[] }[] }
+    Object.assign(raw.gptsovits, { enabled: true, device: 'cuda:0', apiKey: null })
+    delete raw.openai[0]!.voices[1]!.name
+    const written = JSON.stringify(raw)
+    await writeFile(before.configPath, written)
+
+    const store = await new TtsStore(dir).open()
+    expect(store.config.gptsovits).toMatchObject({ enabled: true, device: 'auto', installDir: '/opt/gpt-sovits', voices })
+    expect(store.config.openai).toEqual([{ ...kept, voices: [kept.voices[0]] }])
+
+    await store.upsertOpenAiEndpoint({ name: '新服务', baseUrl: 'https://new.example/v1', apiKey: 'fake-new-key', model: 'm', responseFormat: 'wav', voices: [{ name: '丙', voice: 'c' }] })
+    const after = await new TtsStore(dir).open()
+    expect(after.config.openai.map(({ name, apiKey }) => [name, apiKey])).toEqual([['旧服务', 'fake-old-key'], ['新服务', 'fake-new-key']])
+    expect(after.config.gptsovits.voices).toEqual(voices)
+    const copies = (await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))
+    expect(copies).toHaveLength(1)
+    expect(await readFile(join(dir, copies[0]!), 'utf8')).toBe(written)
+    // 存过一次就是好的了，不再一份份留
+    await after.updateGptSovits({ idleMinutes: 5 })
+    expect((await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))).toHaveLength(1)
+  })
+
+  it('tts.json 整份读不懂：照样能重新设置，原来那份留一个只有自己能读的副本；头一次用、没有这个文件的不留', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-broken-'))
+    const fresh = await new TtsStore(dir).open()
+    await fresh.updateGptSovits({ idleMinutes: 5 })
+    expect((await readdir(dir))).toEqual(['tts.json'])
+    const written = '{ "openai": [{ "apiKey": "fake-old-key" }], // 手写的\n'
+    await writeFile(fresh.configPath, written)
+
+    const store = await new TtsStore(dir).open()
+    await store.updateGptSovits({ idleMinutes: 9 })
+    expect((await new TtsStore(dir).open()).config.gptsovits.idleMinutes).toBe(9)
+    const [copy = ''] = (await readdir(dir)).filter((name) => name.startsWith('tts.json.bad-'))
+    expect(await readFile(join(dir, copy), 'utf8')).toBe(written)
+    if (process.platform !== 'win32') expect((await stat(join(dir, copy))).mode & 0o777).toBe(0o600)
   })
 
   it('校验参考音频魔数并支持保存、回读和删音色时清理托管文件', async () => {
