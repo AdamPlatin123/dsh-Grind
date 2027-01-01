@@ -393,7 +393,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         {!follow && !talk && !reading && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
         {jots?.on && <JotBar jots={jots} />}
       </div>
-      {gate.item && <AskCover key={gate.item.at} item={gate.item} covered={gate.covered} canCover={gate.canCover} onToggle={gate.toggle} onReply={onReply} scroller={scroller} />}
+      {gate.item && <AskCover key={gate.item.at} item={gate.item} covered={gate.covered} canCover={gate.canCover} away={gate.away} onToggle={gate.toggle} onReply={onReply} scroller={scroller} />}
     </div>
   )
 }

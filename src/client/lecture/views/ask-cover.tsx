@@ -12,6 +12,8 @@ export interface AskCoverState {
   readonly item: AskItem | undefined
   readonly covered: boolean
   readonly canCover: boolean
+  /** 举手去听回答了，题卡先让开；回来还在，写了一半的也在。 */
+  readonly away: boolean
   readonly toggle: () => void
 }
 
@@ -32,13 +34,14 @@ export function useAskCover({ groups, view, closedBook, plain, talk, shared }: {
   const [peekKey, setPeekKey] = useState<string | null>(null)
   const canCover = gated && closedBook && view.phase === 'asking'
   const toggle = (): void => { if (canCover && key !== undefined) setPeekKey((old) => (old === key ? null : key)) }
-  return { item: gated ? open : undefined, covered: canCover && peekKey !== key, canCover, toggle }
+  return { item: gated ? open : undefined, covered: canCover && peekKey !== key, canCover, away: view.phase !== 'asking', toggle }
 }
 
-export function AskCover({ item, covered, canCover, onToggle, onReply, scroller }: {
+export function AskCover({ item, covered, canCover, away, onToggle, onReply, scroller }: {
   readonly item: AskItem
   readonly covered: boolean
   readonly canCover: boolean
+  readonly away: boolean
   readonly onToggle: () => void
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
   readonly scroller: RefObject<HTMLDivElement | null>
@@ -54,9 +57,9 @@ export function AskCover({ item, covered, canCover, onToggle, onReply, scroller 
     return () => { for (const el of siblings) { el.removeAttribute('inert'); el.removeAttribute('aria-hidden') } }
   }, [covered, scroller])
   return (
-    <div ref={gate} className="dt2-wb-closed" role="dialog" aria-label={copy.askCoverLabel} data-dt2-wb-closed="" data-peek={covered ? undefined : ''} tabIndex={-1}>
+    <div ref={gate} className="dt2-wb-closed" role="dialog" aria-label={copy.askCoverLabel} data-dt2-wb-closed="" data-peek={covered ? undefined : ''} hidden={away} tabIndex={-1}>
       <div className="dt2-wb-closed-card">
-        {(covered || canCover) && <p className="dt2-wb-closed-note">{covered ? copy.askCoveredNote : copy.askUncoveredNote}</p>}
+        {covered && <p className="dt2-wb-closed-note">{copy.askCoveredNote}</p>}
         <AskCard item={item} peek={canCover ? { covered, onToggle } : undefined} onReply={onReply} />
       </div>
     </div>
