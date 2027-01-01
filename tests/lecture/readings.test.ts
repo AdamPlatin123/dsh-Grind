@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
+import { asDeepSeekReads, asRead, asTingtingReads } from '../../src/model/lecture/readings.js'
 
 describe('多音字念对', () => {
   it('理科课上常念错的，换成同音的字', () => {
@@ -55,4 +55,31 @@ describe('多音字念对', () => {
 describe('算式里的 2 念「二」，不念「两」', () => {
   it.each([['2 分之 1', '二 分之 1'], ['x 等于 2，', 'x 等于 二，'], ['2 加 2 等于 4', '二 加 二 等于 4'], ['2x 的平方', '二x 的平方']])('%s', (text, read) => { expect(asRead(text)).toBe(read) })
   it.each(['2 个', '2 米', '第 2.1 节', '12 加 3', '2.5 加 1', '2:30', '2 倍'])('%s 不动', (text) => { expect(asRead(text)).toBe(text) })
+})
+
+describe('DeepSeek 云端声音：单字 Unicode 拼音前缀树替换', () => {
+  it('按最长匹配替换实测会念错的理科与文科高频词', () => {
+    const cases: Readonly<Record<string, string>> = {
+      '把光滑曲线画在坐标系里': '把光滑qū线画在坐标系里',
+      '双曲线的渐近线': '双qū线的渐近线',
+      '电机输出转矩与转速': '电机输出zhuàn矩与zhuàn速',
+      '乙二胺与重氮盐反应': '乙二àn与chóng氮盐反应',
+      '高锰酸钾与氯化铵': '高měng酸钾与氯化ǎn',
+      '多肽链与嘌呤碱基': '多tài链与piào呤碱基',
+      '通过光栅测缝距': '通过光shān测fèng距',
+      '诗经的赋比兴': '诗经的赋比xìng',
+      '第 2 条等差数列的公差': '第 二 条等chā数列的公chā',
+      '样本方差、标准差、协方差与残差': '样本方chā、标准chā、协方chā与残chā',
+      '相位差与流体压差': '相位chā与流体压chā',
+    }
+    for (const [text, expected] of Object.entries(cases)) expect(asDeepSeekReads(text), text).toBe(expected)
+  })
+
+  it('不误伤非目标词和普通量词', () => {
+    for (const text of [
+      '听一首老歌曲，看物体重量和下载进度',
+      '效果差一点，今天状态很差',
+      '2 个苹果，第 2.1 节',
+    ]) expect(asDeepSeekReads(text), text).toBe(text)
+  })
 })

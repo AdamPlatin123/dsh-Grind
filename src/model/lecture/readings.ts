@@ -19,12 +19,16 @@ const HEAVY = '体比权加轻超失称自净毛严沉载起承稳着注看尊�
 /** 算式里单独一个 2 念「二」，有的声音念成「两」。「2 个」「2 米」本来就念两，不动。 */
 const TWO = /(?<![\d.:/\-第])2(?![\d.:/\-])(?=\s*(?:分之|次方|的|加|减|乘|除以|等于|不等于|约等于|大于|小于|比(?!如|较|赛)|派|范数|正弦|余弦|正切|余切|根号|[a-zA-Z](?![a-zA-Z])\s*(?:[加减乘等]|的|[，。]|$)|[，。；、？！,;)]|$))/g
 
-const READINGS: readonly (readonly [RegExp, string])[] = [
+const NUMBER_READS: readonly (readonly [RegExp, string])[] = [
   [TWO, '二'],
   // DeepSeek 的声音把「第 2 个」念成「第两个」
   [/(?<=第\s?)2(?!\d|[.:/\-]\d)/g, '二'],
   // 「5 选 2 种选法」会念成「五选两种」
   [/(?<=\d 选 )2(?!\d|\.\d)/g, '二'],
+]
+
+const READINGS: readonly (readonly [RegExp, string])[] = [
+  ...NUMBER_READS,
   // 奇 jī
   [new RegExp('(?<![好新惊神离传出稀猎珍])奇(?=[、和或与]?偶|数(?![学据字目])|函数|次|项|阶|度|部|圈|环|倍|排列|置换|宇称|质数|素数|整数|自然数|约数|因[子数]|延拓|校验|对称|多项式|谐|变偶|顶点|节点|映射|波函数|完全数)', 'g'), '基'],
   [/(?<=非|一|偶|(?<!不足)[为是])奇(?=非|一|时|的|且|则|[，。；、,;]|$)/g, '基'],
@@ -63,3 +67,96 @@ const LONE = /(?<![a-zA-Z])(?<![a-zA-Z]{2} )[aeAE](?![a-zA-Z])(?! [a-zA-Z]{2})/g
  * - 「卷积」念成「倦积」。「锩」少见，别的声音不一定认得，它们本来就念得对。
  */
 export const asTingtingReads = (text: string): string => text.replace(/(?<![试答考问案画])卷(?=积(?![极累攒]))/g, '锩').replace(LONE, (letter) => (/a/i.test(letter) ? '诶' : '伊'))
+
+/** 前缀树节点：按最长匹配单遍 O(L) 扫描，避免每次朗读遍历整张词表。 */
+interface TrieNode {
+  readonly next: Map<string, TrieNode>
+  value?: string
+}
+
+const buildTrie = (entries: readonly (readonly [string, string])[]): { readonly root: TrieNode; readonly first: ReadonlySet<string> } => {
+  const root: TrieNode = { next: new Map() }
+  const first = new Set<string>()
+  for (const [src, dst] of entries) {
+    if (!src) continue
+    first.add(src[0]!)
+    let node = root
+    for (const ch of src) {
+      let child = node.next.get(ch)
+      if (!child) {
+        child = { next: new Map() }
+        node.next.set(ch, child)
+      }
+      node = child
+    }
+    node.value = dst
+  }
+  return { root, first }
+}
+
+const replaceWithTrie = (text: string, trie: { readonly root: TrieNode; readonly first: ReadonlySet<string> }): string => {
+  const n = text.length
+  let out = ''
+  let i = 0
+  while (i < n) {
+    const ch = text[i]!
+    if (!trie.first.has(ch)) {
+      out += ch
+      i += 1
+      continue
+    }
+    let node: TrieNode | undefined = trie.root
+    let bestEnd = -1
+    let bestVal: string | undefined
+    let j = i
+    while (j < n && node) {
+      node = node.next.get(text[j]!)
+      if (!node) break
+      j += 1
+      if (node.value !== undefined) {
+        bestEnd = j
+        bestVal = node.value
+      }
+    }
+    if (bestVal !== undefined) {
+      out += bestVal
+      i = bestEnd
+    } else {
+      out += ch
+      i += 1
+    }
+  }
+  return out
+}
+
+/**
+ * 只给 DeepSeek 云端声音换：把实测会稳定念错的单个字换成带声调 Unicode 拼音（不加空格）。
+ *
+ * - DeepSeek 原生认得带声调的 Unicode 拼音，只换出错的单个字不断句，也不会像同音字替换那样把「方差」改成「方插」反而念错。
+ * - 不用于系统自带声音（如婷婷）或开源小模型，避免被当成英文字母拼读，也不影响系统语音的逐字位置。
+ */
+const DEEPSEEK_PINYIN_READS: readonly (readonly [string, string])[] = [
+  // 数学与统计
+  ['双曲线', '双qū线'], ['曲线', 'qū线'], ['曲面', 'qū面'],
+  ['奇排列', 'jī排列'], ['行空间', 'háng空间'], ['行阶梯', 'háng阶梯'], ['重极点', 'chóng极点'],
+  ['等差数列', '等chā数列'], ['协方差', '协方chā'], ['标准差', '标准chā'],
+  ['方差', '方chā'], ['残差', '残chā'], ['公差', '公chā'], ['差集', 'chā集'], ['差商', 'chā商'],
+  // 物理、电路与光学
+  ['过载', '过zài'], ['载荷', '载hè'], ['转矩', 'zhuàn矩'], ['转速', 'zhuàn速'], ['自转', '自zhuàn'],
+  ['相速度', 'xiàng速度'], ['三相点', '三xiàng点'], ['两相', '两xiàng'], ['位差', '位chā'], ['压差', '压chā'],
+  ['缝距', 'fèng距'], ['光栅', '光shān'],
+  // 化学与生物
+  ['乙二胺', '乙二àn'], ['脂肪胺', '脂肪àn'], ['伯胺', '伯àn'], ['仲胺', '仲àn'], ['叔胺', '叔àn'],
+  ['甲胺', '甲àn'], ['酰胺', '酰àn'], ['亚胺', '亚àn'], ['羟胺', 'qiǎng胺'],
+  ['重氮盐', 'chóng氮盐'], ['重氮化', 'chóng氮化'], ['重铬酸钾', 'chóng铬酸钾'],
+  ['多肽', '多tài'], ['高锰酸钾', '高měng酸钾'], ['氯化铵', '氯化ǎn'], ['硝酸铵', '硝酸ǎn'],
+  ['噻吩', 'sāi吩'], ['吡咯', '吡luò'], ['嘌呤', 'piào呤'],
+  // 文科高频
+  ['赋比兴', '赋比xìng'],
+]
+
+const DEEPSEEK_TRIE = buildTrie(DEEPSEEK_PINYIN_READS)
+
+/** 交给 DeepSeek 云端语音去念的字：数字规则 + 单字 Unicode 拼音前缀树单遍替换。 */
+export const asDeepSeekReads = (text: string): string =>
+  replaceWithTrie(NUMBER_READS.reduce((out, [word, sound]) => out.replace(word, sound), text), DEEPSEEK_TRIE)
