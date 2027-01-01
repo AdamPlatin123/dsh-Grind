@@ -99,12 +99,9 @@ if [ -f "$bundled_pnpm" ]; then
 exec "$node" --expose-internals "$bundled_pnpm" "\$@"
 WRAPPER
 else
-  sys_pnpm=$(command -v pnpm || true)
+  sys_pnpm=${DTUTOR_E2E_PNPM:-$(command -v pnpm || true)}
   [ -x "$sys_pnpm" ] || die '找不到可用的 pnpm（未在宿主包内且 PATH 中无 pnpm）'
-  cat > "$root/bin/pnpm" <<WRAPPER
-#!/bin/sh
-exec "$sys_pnpm" "\$@"
-WRAPPER
+  "$node" "$e2e/lib/resolve-pnpm.mjs" "$node" "$sys_pnpm" > "$root/bin/pnpm"
 fi
 chmod +x "$root/bin/pnpm"
 if [ "${DTUTOR_E2E_SKIP_BUILD:-}" = 1 ]; then

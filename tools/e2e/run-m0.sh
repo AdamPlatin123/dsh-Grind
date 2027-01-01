@@ -80,15 +80,12 @@ if [ -f "$PNPM_MJS" ]; then
 exec "$NODE" --expose-internals "$PNPM_MJS" "\$@"
 EOF
 else
-  SYS_PNPM=$(command -v pnpm || true)
+  SYS_PNPM=${DTUTOR_E2E_PNPM:-$(command -v pnpm || true)}
   if [ ! -x "$SYS_PNPM" ]; then
     echo "找不到可用的 pnpm（未在宿主包内且 PATH 中无 pnpm）" >&2
     exit 2
   fi
-  cat > "$TOOLBIN/pnpm" <<EOF
-#!/bin/sh
-exec "$SYS_PNPM" "\$@"
-EOF
+  "$NODE" "$E2E_DIR/lib/resolve-pnpm.mjs" "$NODE" "$SYS_PNPM" > "$TOOLBIN/pnpm"
 fi
 chmod +x "$TOOLBIN/pnpm"
 cat > "$TOOLBIN/node" <<EOF
