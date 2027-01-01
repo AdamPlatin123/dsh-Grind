@@ -5,6 +5,7 @@
  * - 宿主之外只加四支「马克笔」（珊瑚、琥珀、青、绿），用在板书、封面和知识点状态上，不用在普通按钮上。
  */
 import { WRITE_STYLES } from '../write/styles.js'
+import { PRESS_STYLES } from './press.js'
 
 const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
@@ -96,7 +97,6 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--dt2-hover); color: var(--dt2-text); font: inherit; font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; cursor: pointer; transition: transform 160ms var(--dt2-out), background-color 160ms, color 160ms, box-shadow 200ms; }
 .dt2-btn svg { flex: none; }
 .dt2-btn:hover:not(:disabled) { background: var(--dt2-press); }
-.dt2-btn:active:not(:disabled) { transform: scale(0.97); }
 .dt2-btn:disabled { cursor: default; opacity: 0.45; }
 .dt2-btn-accent { background: var(--dt2-fill); color: var(--dt2-on-fill); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(31, 53, 110, 0.2), 0 6px 16px -6px rgba(58, 110, 224, 0.55); }
 .dt2-btn-accent:hover:not(:disabled) { background: var(--dt2-fill-hover); }
@@ -134,7 +134,6 @@ body[data-ds-dark-theme] .dt2-seg::before { background: var(--dsw-static-neutral
 .dt2-choice[data-near]:not(:disabled, [aria-pressed="true"]) { background: color-mix(in srgb, var(--dt2-text) 7%, var(--dt2-hover)); }
 .dt2-choice[data-near]:not(:disabled, [aria-pressed="true"]) .dt2-choice-key { color: var(--dt2-text); }
 button.dt2-choice .dt2-rich-text code, button.dt2-choice code { padding: 0; background: none; } .dt2-choice :is(b, strong) { font-weight: inherit; }
-.dt2-choice:active:not(:disabled) { transform: scale(0.985); }
 .dt2-choice:disabled { cursor: default; }
 .dt2-choice[data-letter]::after { content: attr(data-letter); flex: none; margin-left: auto; color: var(--dt2-muted); font-size: 13px; font-weight: 650; }
 .dt2-choice:disabled:not([aria-pressed="true"]) { opacity: 0.5; }
@@ -163,7 +162,7 @@ button.dt2-choice .dt2-rich-text code, button.dt2-choice code { padding: 0; back
 .dt2-sym-key:is([data-dt2-symbol="ℱ"], [data-dt2-symbol="ℒ"], [data-dt2-symbol="ℝ"]) { font-size: 23px; } .dt2-sym-key:is([data-dt2-symbol^="∫"], [data-dt2-symbol^="∑"]) { font-size: 19px; }
 body[data-ds-dark-theme] .dt2-sym-key { background: color-mix(in srgb, var(--dt2-text) 9%, var(--dt2-raised)); }
 .dt2-sym-key:hover:not(:disabled) { background: color-mix(in srgb, var(--dt2-accent) 14%, var(--dt2-raised)); color: var(--dt2-accent-ink); }
-.dt2-sym-key:active:not(:disabled) { transform: translateY(1px) scale(0.96); } .dt2-sym-key:disabled { cursor: default; opacity: 0.45; }
+.dt2-sym-key:disabled { cursor: default; opacity: 0.45; }
 .dt2-sym-key :is(sup, sub), .dt2-sym-tip :is(sup, sub) { font-size: 0.66em; line-height: 1; } .dt2-sym-key > span > span { display: inline-flex; flex-direction: column; gap: 3px; margin-left: 1px; vertical-align: middle; } .dt2-sym-key > span > span > :is(sup, sub) { vertical-align: 0; }
 /* 空着等人写的格子 */
 .dt2-sym-key i, .dt2-sym-tip i { display: inline-block; width: 0.62em; height: 0.68em; margin: 0 1px; border: 1px dashed currentColor; border-radius: 2px; opacity: 0.75; }
@@ -295,7 +294,7 @@ body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --d
   .dt2-dc-row { gap: 5px 6px; }
   .dt2-dc .dt2-dc-btn { padding: 6px 8px; min-height: 38px; }
 }
-` + WRITE_STYLES
+` + WRITE_STYLES + PRESS_STYLES
 
 /** 放进宿主自己界面里的小按钮。每段回答下面都有一个，所以单独一小份，只用宿主的变量，和旁边的图标一个样子。 */
 export const LEARN_STYLES = `

@@ -93,8 +93,8 @@ export interface StageProps {
   /** 这个问题是请导师补讲第几个知识点。 */
   readonly askPoint?: number | null
   readonly onAsked?: () => void
-  /** 这就是试听课：打开就讲，讲到 `handStep` 时提示举手，讲完只有一个去处。 */
-  readonly sample?: { readonly handStep: string; readonly from: 'home' | 'study' }
+  /** 这就是试听课：打开就讲，讲到 `hints` 那两步时亮一下说到的按钮，讲完只有一个去处。 */
+  readonly sample?: { readonly hints: { readonly circle: string; readonly hand: string }; readonly from: 'home' | 'study' }
   /** 讲完能存成文件发给别人。这是后台认的编号。 */
   readonly shareKey?: string | undefined
   /** 设置面板里多加的一块。 */
@@ -134,7 +134,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const subject = useContext(SymbolTopic)
   const jots = useJots(api.jots, !still)
   const voiceFailed = useRef<() => void>(() => undefined)
-  const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
+  const { voice: choice, trying, sound: aloud, read: reading, pace, rate: speed } = useBoardPrefs()
   const sound = aloud && !reading
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
   const spoken = useRef(locale)
@@ -178,6 +178,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const offer = trying !== 'listen'
   useEffect(() => player.setOffer(offer), [player, offer])
   useEffect(() => player.setReading(reading), [player, reading])
+  // 每节课都是新的播放器，照学习者上次选的来
+  useEffect(() => player.setPace(pace), [player, pace])
+  useEffect(() => player.setRate(speed), [player, speed])
   useEffect(() => {
     if (!sound) return undefined
     const wake = (): void => { void wakeVoice(spoken.current, choice) }
@@ -337,7 +340,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
         pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, written: written ?? undefined, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
-        onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
+        onChat={onChat} hints={sample?.hints} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
       />}
       {!still && !talking && !pen && !(jots.on && jots.tool !== 'hand') && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
       {!shared && <VoiceSettingsDialog />}
