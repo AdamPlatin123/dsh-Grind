@@ -87,6 +87,10 @@ DTUTOR_E2E_ROOT=/tmp/dtutor-learn node tools/e2e/learn-walk.mjs
 
 主页上 DeepSeek 模型的发布日期写在 `src/client/study/releases.tsx` 的 `RELEASES` 里，出了新模型要手动加一行。
 
+## 发版
+
+推一个和 `package.json` 版本一样的 `v<版本>` 标签，`.github/workflows/release.yml` 会检查、打包，再等维护者在 GitHub 的 Actions 页面点同意，然后发到 npm。npm 那边要先给 `dsh-grind` 加一个 GitHub Actions 的 Trusted Publisher：仓库 `SenmuuuuW/dsh-Grind`，文件 `release.yml`，环境 `npm`，勾上允许 `npm publish`。加好以后 2 天内要成功发一次，过期得删掉重加。
+
 ## 数据
 
 插件在 DSH 的存储里用这几个域：
