@@ -375,8 +375,9 @@ export const asCosyVoice3Reads = makePinyinReader(
 
 /** 按第三方云端语音服务（kind + model）返回实测适配的中文单字拼音转换器；未适配的服务返回 `undefined`，继续沿用原有 `asRead`。 */
 export const readerForService = (kind: string | undefined, model: string | undefined): ((text: string) => string) | undefined => {
-  if (kind === 'doubao') return asDoubao3Reads
-  if (kind === 'doubao2') return asDoubao2Reads
+  if (kind === 'doubao' && model === 'doubao-seed-tts-3.0') return asDoubao3Reads
+  // 同一家的 1.0 和声音复刻没量过，认不认拼音不知道
+  if (kind === 'doubao2' && model === 'seed-tts-2.0') return asDoubao2Reads
   if (kind === 'bailian') {
     if (model === 'qwen-audio-4-tts') return asQwen4Reads
     if (model === 'qwen3-tts-flash') return asQwen3Reads

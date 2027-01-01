@@ -8,7 +8,7 @@ import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
 import { API_BASE } from '../api-base.js'
-import { getTtsState } from '../tts/store.js'
+import { getTtsState, refreshTtsState } from '../tts/store.js'
 import { cloudVoice, remoteVoice } from './cloud-voice.js'
 import type { CloudProblem, RemoteStatus } from './cloud-voice.js'
 import { steady } from './steady.js'
@@ -126,7 +126,9 @@ export async function chosenVoice(locale: Locale, choice: string, onTrouble: (pr
     return alone ? found : steady(found, () => { onTrouble('lost') })
   }
   if (parsed.provider === 'openai' && locale === 'zh') {
-    const ep = getTtsState().openai.find((one) => one.id === parsed.endpointId)
+    // 一打开课就挑声音，这时语音设置可能还没读进来，认不出是哪一家
+    const { openai } = getTtsState().loaded ? getTtsState() : await refreshTtsState()
+    const ep = openai.find((one) => one.id === parsed.endpointId)
     const v = ep?.voices.find((one) => one.id === parsed.voiceId)
     const read = readerForService(ep?.kind, v?.model || ep?.model)
     if (read) {

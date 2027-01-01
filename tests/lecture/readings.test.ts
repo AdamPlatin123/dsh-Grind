@@ -163,6 +163,7 @@ describe('国内 Top 5 流行模型专属单字拼音适配与严格隔离', () 
     expect(readerForService('bailian', 'cosyvoice-v3-plus')).toBe(asCosyVoice3Reads)
     // 严格隔离：开源小模型 / 未实测服务 / 自定义接口均不启用
     expect(readerForService('siliconflow', 'FunAudioLLM/CosyVoice2-0.5B')).toBeUndefined()
+    for (const model of ['seed-tts-1.0', 'seed-icl-2.0', 'seed-icl-1.0']) expect(readerForService('doubao2', model)).toBeUndefined()
     expect(readerForService('minimax', 'speech-2.8-turbo')).toBeUndefined()
     expect(readerForService('openai-like', 'tts-1')).toBeUndefined()
     expect(readerForService('own', '')).toBeUndefined()

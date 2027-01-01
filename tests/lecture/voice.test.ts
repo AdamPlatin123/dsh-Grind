@@ -159,6 +159,23 @@ describe('系统语音', () => {
     expect(spoken[1]!.text).toBe('Plot the 曲线 here.')
     stopEn()
   })
+  it('一打开课语音设置还没读进来：先读，再认是哪一家', async () => {
+    install([local])
+    const sent: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (!init?.body) return new Response(JSON.stringify({ deepseek: { ready: true }, openai: [{ id: 'ep', name: '豆包', kind: 'doubao', baseUrl: 'https://voice.cn-beijing.volces.com', hasKey: true, model: 'doubao-seed-tts-3.0', responseFormat: 'mp3', voices: [{ id: 'v1', name: 'Vivi', voice: 'vv' }] }] }), { status: 200 })
+      sent.push((JSON.parse(String(init.body)) as { text: string }).text)
+      return new Response(JSON.stringify({ error: { code: 'failed', url } }), { status: 500 })
+    }))
+    resetTtsStateForTests()
+    try {
+      const voice = (await chosenVoice('zh', 'openai:ep:v1', () => {}))!
+      const stop = voice.speak('光滑曲线和奇函数。', log().options)
+      await vi.waitFor(() => expect(sent).toEqual(['光滑qū线和jī函数。']))
+      stop()
+    } finally { resetTtsStateForTests() }
+  })
+
   it('已适配的第三方云端服务走专属单字拼音且失败切回系统语音不漏拼音；未适配服务仍走原同音字表', async () => {
     const spoken = install([local])
     const sent: string[] = []
