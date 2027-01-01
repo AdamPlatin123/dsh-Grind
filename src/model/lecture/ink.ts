@@ -7,6 +7,7 @@
 import { struck } from '../text.js'
 import { healed, unswallowed } from './heal.js'
 import { dollared } from './loose.js'
+import { scripts } from './unmarked.js'
 
 export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean }
 export interface MathUnit { readonly kind: 'math'; readonly tex: string; readonly display: boolean }
@@ -98,7 +99,8 @@ export function findSnippet(units: readonly Unit[], snippet: string): { from: nu
   return found(units, plain(snippet), plain) ?? found(units, looser(dollared(snippet)), looser)
 }
 /** 没写 $ 的式子排成公式以后，括号、空格、负号的写法会变。照原话找不到，就不看这些再找一次。 */
-const looser = (text: string): string => plain(text).replace(/\\(?:cdot|times)(?![a-z])/g, (all) => (all === '\\cdot' ? '·' : '×')).replace(/\\,|\\(?=[a-z])|[()]/g, '').replace(/−/g, '-')
+const SIGN: Readonly<Record<string, string>> = { '\\frac{1}{2}': '½', '\\cdot': '·', '\\times': '×', '\\div': '÷', '\\sqrt': '√' }
+const looser = (text: string): string => plain(scripts(text).replace(/\\frac\{1\}\{2\}|\\(?:cdot|times|div|sqrt)(?![a-zA-Z])/g, (all) => SIGN[all]!)).replace(/\\,|\\(?=[a-z])|[()]/g, '').replace(/−/g, '-').replace(/′|″/g, (all) => (all === '′' ? "'" : "''"))
 function found(units: readonly Unit[], needle: string, plain: (text: string) => string): { from: number; to: number } | null {
   if (needle === '') return null
   let hay = ''
