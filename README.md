@@ -224,6 +224,10 @@ Windows 上有人在用，0.2.0 和更早的版本放不进教材和卷子，请
 
 想改代码的看[参与开发](CONTRIBUTING.md)。仓库里的代码有时会比安装包新，差了什么看[更新记录](CHANGELOG.md)。
 
+## 友情链接
+
+- [ds-harness-remote](https://github.com/liguobao/ds-harness-remote)：DSH 的远程访问插件。装上以后，用手机、别的电脑或者浏览器，就能打开你电脑上的 DSH，接着用里面的对话和工作区。你的电脑要开着。
+
 ## 授权和致谢
 
 代码用 [MIT](LICENSE) 授权。
