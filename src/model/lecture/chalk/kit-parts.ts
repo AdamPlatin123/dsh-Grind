@@ -16,6 +16,10 @@ export const neat = (n: number): number => Number(n.toPrecision(7))
 export const during = (k: number, last: number): { show: number; hide?: number } => (k >= last ? { show: k } : { show: k, hide: k + 1 })
 /** 算好的一串点连成线。 */
 export const through = (pts: readonly (readonly [number, number])[]): string[] => pts.map(([x, y]) => String(neat(x)) + ',' + String(neat(y)))
+/** 写进字里的数：负号用真正的减号。 */
+export const said = (v: number | string): string => String(v).replace(/^-/, '−')
+/** 一串字里最宽的有多宽，按图上的格子算。 */
+export const wordWide = (names: readonly string[]): number => Math.max(0, ...names.map((one) => [...one].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? 0.3 : 0.17), 0)))
 /** `"1 2 3"` 一行写成一串数。 */
 export const rowOf = (text: string): number[] => text.split(/[,，\s]+/).filter(Boolean).map((one) => Number(one.replace('−', '-')))
 export const range = (n: number, from = 0): number[] => Array.from({ length: Math.max(0, n) }, (_, i) => from + i)

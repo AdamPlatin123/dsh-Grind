@@ -1,5 +1,5 @@
 /** 细胞、代谢和生态：分裂时数目怎么变、物质过膜、光合速率、光暗反应、能量传递、食物网、代谢路线、脂肪酸氧化、肽链。 */
-import { neat, num, p, range } from './kit-parts.js'
+import { neat, num, p, range, wordWide } from './kit-parts.js'
 import { material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
@@ -10,7 +10,6 @@ const SHIFTS: Readonly<Record<string, readonly [string, string, readonly [number
   'light off': ['突然停止光照', 'light suddenly off', [-1, 1, -1, -1]], 'light up': ['突然加强光照', 'light suddenly stronger', [1, -1, 1, 1]], 'CO2 down': ['CO₂ 突然减少', 'CO₂ suddenly less', [1, -1, 1, -1]], 'CO2 up': ['CO₂ 突然增多', 'CO₂ suddenly more', [-1, 1, -1, 1]],
 }
 /** 脂肪酸、酮体前的活化、每圈的产物，换成 ATP：NADH 2.5，FADH₂ 1.5，乙酰 CoA 10。 */
-const shorten = (names: readonly string[]): number => Math.max(...names.map((one) => [...one].reduce((sum, c) => sum + (c.charCodeAt(0) > 255 ? 0.3 : 0.17), 0)))
 const ACID = { polar: 'blue', nonpolar: 'muted', plus: 'hot', minus: 'violet' } as const
 const SIDE: Readonly<Record<string, keyof typeof ACID>> = { G: 'nonpolar', A: 'nonpolar', V: 'nonpolar', L: 'nonpolar', I: 'nonpolar', P: 'nonpolar', F: 'nonpolar', W: 'nonpolar', M: 'nonpolar', S: 'polar', T: 'polar', C: 'polar', Y: 'polar', N: 'polar', Q: 'polar', D: 'minus', E: 'minus', K: 'plus', R: 'plus', H: 'plus' }
 const THREE: Readonly<Record<string, string>> = { G: 'Gly', A: 'Ala', V: 'Val', L: 'Leu', I: 'Ile', P: 'Pro', F: 'Phe', W: 'Trp', M: 'Met', S: 'Ser', T: 'Thr', C: 'Cys', Y: 'Tyr', N: 'Asn', Q: 'Gln', D: 'Asp', E: 'Glu', K: 'Lys', R: 'Arg', H: 'His' }
@@ -133,7 +132,7 @@ export const CELL: readonly Material[] = [
     inputs: { links: { value: ['草>兔', '草>鼠', '草>虫', '虫>鸟', '鼠>蛇', '兔>鹰', '鸟>蛇', '蛇>鹰'], en: ['grass>rabbit', 'grass>mouse', 'grass>insect', 'insect>bird', 'mouse>snake', 'rabbit>hawk', 'bird>snake', 'snake>hawk'], most: 24, is: 'who is eaten > who eats' }, gone: { value: '', opt: true, is: 'a species that dies out' } }, end: 1,
     check: ({ links, gone }) => { const made = webOf(links); return typeof made === 'string' ? made : gone && !made.names.includes(gone) ? `${gone} is not in the links` : undefined },
     parts: ({ links, gone }, z) => {
-      const { names, eats, level, chains } = webOf(links) as Exclude<ReturnType<typeof webOf>, string>, top = Math.max(...level.values()), rows = range(top + 1).map((k) => names.filter((one) => level.get(one) === k)), w = Math.max(1.05, shorten(names) + 0.35), spot = placeWeb(rows, eats, w + 0.55), x = (one: string): number => spot.get(one)!, edge = [...spot.values()], id = (one: string): string => `s${names.indexOf(one)}`
+      const { names, eats, level, chains } = webOf(links) as Exclude<ReturnType<typeof webOf>, string>, top = Math.max(...level.values()), rows = range(top + 1).map((k) => names.filter((one) => level.get(one) === k)), w = Math.max(1.05, wordWide(names) + 0.35), spot = placeWeb(rows, eats, w + 0.55), x = (one: string): number => spot.get(one)!, edge = [...spot.values()], id = (one: string): string => `s${names.indexOf(one)}`
       const lost = new Set(gone ? [gone] : []); if (gone) for (let more = true; more;) { more = false; for (const one of names) if (!lost.has(one) && level.get(one)! > 0 && eats.filter(([, b]) => b === one).every(([a]) => lost.has(a))) { lost.add(one); more = true } }
       const most = Math.max(...chains.map((one) => one.length))
       return [
@@ -150,7 +149,7 @@ export const CELL: readonly Material[] = [
     end: ({ items, shape }) => items.length - (shape === 'ring' ? 0 : 1),
     check: ({ items, shape }) => (items.length < (shape === 'ring' ? 3 : 2) ? 'give more compounds' : undefined),
     parts: ({ items, by, takes, gives, shape }, z) => {
-      const ring = shape === 'ring', n = items.length, steps = ring ? n : n - 1, w = Math.max(1.5, shorten(items) + 0.4), cell = (i: number): readonly [number, number] => (ring ? [Math.cos(Math.PI / 2 - i * 2 * Math.PI / n) * Math.max(2.5, w * 1.2, n * 0.5) * 1.15, Math.sin(Math.PI / 2 - i * 2 * Math.PI / n) * Math.max(2, n * 0.42)] : [0, -i * 1.5]), pts = range(n).map(cell), xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y), words = (list: readonly string[]): number => (list.some(Boolean) ? shorten(list) : 0), room = ring ? w / 2 + 0.2 : Math.max(w / 2, words(by) + 0.4, Math.max(words(takes), words(gives)) + 0.9) + 0.2
+      const ring = shape === 'ring', n = items.length, steps = ring ? n : n - 1, w = Math.max(1.5, wordWide(items) + 0.4), cell = (i: number): readonly [number, number] => (ring ? [Math.cos(Math.PI / 2 - i * 2 * Math.PI / n) * Math.max(2.5, w * 1.2, n * 0.5) * 1.15, Math.sin(Math.PI / 2 - i * 2 * Math.PI / n) * Math.max(2, n * 0.42)] : [0, -i * 1.5]), pts = range(n).map(cell), xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y), words = (list: readonly string[]): number => (list.some(Boolean) ? wordWide(list) : 0), room = ring ? w / 2 + 0.2 : Math.max(w / 2, words(by) + 0.4, Math.max(words(takes), words(gives)) + 0.9) + 0.2
       const count = (list: readonly string[], what: RegExp): number => list.filter((one) => what.test(one)).length, spent = count(takes, /ATP/) - count(gives, /ATP/)
       return [
         p('space', 'sheet', { x: [Math.min(...xs) - room, Math.max(...xs) + room], y: [Math.min(...ys) - 0.5, Math.max(...ys) + 0.5] }), ...items.map((text, i) => p('box', `b${i}`, { x: neat(pts[i]![0]), y: neat(pts[i]![1]), w, h: 0.66, text, tone: i === 0 ? 'blue' : 'ink', fill: i === 0, show: i })),

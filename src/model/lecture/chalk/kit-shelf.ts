@@ -29,10 +29,14 @@ import { GENES } from './kit-genes.js'
 import { CELL } from './kit-cell.js'
 import { BODY } from './kit-body.js'
 import { DOSE } from './kit-dose.js'
+import { SCRIPT } from './kit-script.js'
+import { LEARN } from './kit-learn.js'
+import { ANALOG } from './kit-analog.js'
+import { DIGITAL } from './kit-digital.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
-  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE])
+  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */

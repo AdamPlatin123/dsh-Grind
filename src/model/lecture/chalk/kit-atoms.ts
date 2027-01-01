@@ -84,21 +84,21 @@ export const ATOMS: readonly Material[] = [
       ]
     },
   }),
-  material<{ what: string; from: number; to: number; at: number }>({
+  material<{ what: string; from: number; to: number; look: number }>({
     name: 'periodic-trend', title: ['元素周期律：一排排看变化', 'Trends along the periodic table'], course: 'chemistry',
     cue: /电离能|电负性|原子半径|元素周期律|周期性变化|同周期.{0,12}(?:递|增|减|变)|ioni[sz]ation energy|electronegativity|atomic radi(?:us|i)|periodic (?:trend|law)/i,
     shows: 'real values for elements 1 to 20 as dots joined by a line, with the element names: the rise across a period and the jump at each new one. Drag the point',
-    inputs: { what: { value: 'ionization', pick: ['ionization', 'radius', 'electronegativity'] }, from: num(3, 1, 19, ['从几号', 'from element'], { step: 1 }), to: num(18, 2, 20, ['到几号', 'to element'], { step: 1 }), at: num(11, 1, 20, ['看哪个', 'look at'], { step: 1, opt: true }) },
+    inputs: { what: { value: 'ionization', pick: ['ionization', 'radius', 'electronegativity'] }, from: num(3, 1, 19, ['从几号', 'from element'], { step: 1 }), to: num(18, 2, 20, ['到几号', 'to element'], { step: 1 }), look: num(11, 1, 20, ['看哪个', 'look at'], { step: 1, opt: true }) },
     check: ({ from, to }) => (to - from < 2 ? 'show at least three elements' : undefined),
-    parts: ({ what, from, to, at }, z) => {
-      const data = what === 'radius' ? RADIUS : what === 'electronegativity' ? PULL : IE, all = range(to - from + 1, from).filter((Z) => Number.isFinite(data[Z - 1]!)), top = Math.max(...all.map((Z) => data[Z - 1]!)), now = all.reduce((best, Z) => (Math.abs(Z - at) < Math.abs(best - at) ? Z : best)), runs: number[][] = []
+    parts: ({ what, from, to, look }, z) => {
+      const data = what === 'radius' ? RADIUS : what === 'electronegativity' ? PULL : IE, all = range(to - from + 1, from).filter((Z) => Number.isFinite(data[Z - 1]!)), top = Math.max(...all.map((Z) => data[Z - 1]!)), now = all.reduce((best, Z) => (Math.abs(Z - look) < Math.abs(best - look) ? Z : best)), runs: number[][] = []
       for (const Z of all) { const last = runs.at(-1); if (last && last.at(-1) === Z - 1) last.push(Z); else runs.push([Z]) }
       const unit = what === 'radius' ? 'pm' : what === 'electronegativity' ? '' : 'kJ/mol'
       return [
         p('axes', 'plane', { x: [from - 0.7, to + 0.7], y: [0, neat(top * 1.22)], xLabel: 'Z', yLabel: what === 'radius' ? z('共价半径 / pm', 'covalent radius / pm') : what === 'electronegativity' ? z('电负性', 'electronegativity') : z('第一电离能 / (kJ/mol)', 'first ionization energy / (kJ/mol)') }),
         ...[2.5, 10.5, 18.5].filter((x) => x > from && x < to).map((x, i) => p('line', `period${i}`, { x, y: 0, x2: x, y2: neat(top * 1.15), tone: 'muted', dash: true, thin: true })),
         ...runs.filter((run) => run.length > 1).map((run, i) => p('poly', `run${i}`, { points: run.map((Z) => `${Z},${data[Z - 1]!}`), open: true, tone: 'blue' })),
-        ...all.map((Z) => p('dot', `d${Z}`, { x: Z, y: data[Z - 1]!, text: ELEMENTS[Z - 1]!, side: 'above', tone: Z === now ? 'hot' : 'blue' })), p('dot', 'here', { x: now, y: data[now - 1]!, tone: 'hot', hollow: true, move: ['at'] }),
+        ...all.map((Z) => p('dot', `d${Z}`, { x: Z, y: data[Z - 1]!, text: ELEMENTS[Z - 1]!, side: 'above', tone: Z === now ? 'hot' : 'blue' })), p('dot', 'here', { x: now, y: data[now - 1]!, tone: 'hot', hollow: true, move: ['look'] }),
         p('read', 'value', { is: data[now - 1]!, text: ELEMENTS[now - 1]!, ...(unit ? { unit } : {}), ask: true }),
       ]
     },

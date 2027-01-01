@@ -51,6 +51,8 @@ describe('素材库', () => {
       expect(title.every(Boolean)).toBe(true)
       expect(shows.length).toBeLessThan(230)
       for (const input of Object.values(inputs)) expect(Boolean(input.label ?? input.is ?? input.pick)).toBe(true)
+      // 这几个名字图自己要用：`at` 是现在第几步，条件叫这个就永远读不到
+      for (const name of Object.keys(inputs)) expect(['at', 'kind', 'id', 'of', 'show', 'hide', 'tone', 'pi', 'e']).not.toContain(name)
     }
   })
 

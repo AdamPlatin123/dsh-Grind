@@ -53,14 +53,14 @@ export const ORGANIC: readonly Material[] = [
       ]
     },
   }),
-  material<{ one: string; two: string; at: number; side: string }>({
+  material<{ one: string; two: string; place: number; side: string }>({
     name: 'chair-flip', title: ['环己烷椅式翻转', 'Ring flip of a cyclohexane chair'], course: 'organic chemistry',
     cue: /椅式|环己烷|直立键|平伏键|环翻转|chair (?:form|conformation|flip)|cyclohexane|\baxial\b|equatorial|ring flip/i,
     shows: 'the same ring in its two chairs: on flipping, every axial group becomes equatorial. The big group crowds the ring when it stands upright, so the chair with it lying flat wins',
-    inputs: { one: { value: 'CH₃', pick: Object.keys(ENDS) }, two: { value: 'none', pick: ['none', ...Object.keys(ENDS)], opt: true }, at: num(4, 2, 4, ['第二个在几号碳', 'second group on carbon'], { step: 1, opt: true }), side: { value: 'cis', pick: ['cis', 'trans'], opt: true } }, end: 1,
-    parts: ({ one, two, at, side }, z) => {
+    inputs: { one: { value: 'CH₃', pick: Object.keys(ENDS) }, two: { value: 'none', pick: ['none', ...Object.keys(ENDS)], opt: true }, place: num(4, 2, 4, ['第二个在几号碳', 'second group on carbon'], { step: 1, opt: true }), side: { value: 'cis', pick: ['cis', 'trans'], opt: true } }, end: 1,
+    parts: ({ one, two, place, side }, z) => {
       const spin = 0, tilt = 20 * Math.PI / 180, angle = (i: number): number => (i * 60 + spin) * Math.PI / 180, flat = (x: number, y: number, h: number): Spot => [x, h * Math.cos(tilt) + y * Math.sin(tilt)], high = (i: number, s: number): number => (i % 2 ? -1 : 1) * s * 0.26
-      const groups = [{ i: 0, up: true, name: one }, ...(two === 'none' ? [] : [{ i: Math.round(at) - 1, up: side === 'cis', name: two }])], upright = (g: { i: number; up: boolean }, s: number): boolean => (high(g.i, s) > 0) === g.up, cost = (s: number): number => groups.reduce((sum, g) => sum + (upright(g, s) ? ENDS[g.name]! : 0), 0)
+      const groups = [{ i: 0, up: true, name: one }, ...(two === 'none' ? [] : [{ i: Math.round(place) - 1, up: side === 'cis', name: two }])], upright = (g: { i: number; up: boolean }, s: number): boolean => (high(g.i, s) > 0) === g.up, cost = (s: number): number => groups.reduce((sum, g) => sum + (upright(g, s) ? ENDS[g.name]! : 0), 0)
       const chair = (s: number, dx: number, id: string, more: More): Part[] => { const at2 = (x: number, y: number, h: number): Spot => { const [X, Y] = flat(x, y, h); return [neat(X + dx), neat(Y)] }, carbon = (i: number): [number, number, number] => [1.15 * Math.cos(angle(i)), 1.15 * Math.sin(angle(i)), high(i, s)]; return [
         p('poly', `${id}ring`, { points: range(6).map((i) => at2(...carbon(i)).join()), tone: 'ink', ...more }),
         ...groups.flatMap((g, k) => { const c = carbon(g.i), a = upright(g, s), lean = g.up ? 1 : -1, out = Math.cos(angle(g.i)), [x, y] = at2(...c), [X, Y] = a ? at2(c[0], c[1], c[2] + lean * 0.85) : at2(c[0] + 0.85 * out, c[1] + 0.85 * Math.sin(angle(g.i)), c[2] + lean * 0.3); return [
