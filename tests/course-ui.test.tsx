@@ -151,6 +151,34 @@ describe('摸底', () => {
     expect($(it, '[data-dt2-course="waiting"]').textContent).toContain('明天')
   })
 
+  it('等排课时走开再回来，等了多久接着数；太久了说一声还在做；导师停过，就从重新叫那一刻数', async () => {
+    course = { ...BASE, sessionId: 'waits', basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }] }
+    running = true
+    const real = Date.now.bind(Date)
+    let ahead = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead)
+    const shown = async (seconds: number): Promise<string> => {
+      ahead = seconds * 1000
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+      return (await board()).textContent ?? ''
+    }
+    try {
+      expect(await shown(0)).not.toContain('已经等了')
+      expect(await shown(75)).toMatch(/已经等了 1:1[5-9]/)
+      const late = await shown(300)
+      expect(late).toMatch(/已经等了 5:0\d/)
+      expect(late).toContain('这次比平时久')
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+      running = false
+      await board()
+      await act(async () => { await new Promise((done) => { setTimeout(done, 2700) }) })
+      running = true
+      resetCourseForTests()
+      expect(await shown(310)).not.toContain('已经等了')
+      expect(await shown(330)).toMatch(/已经等了 0:2\d/)
+    } finally { clock.mockRestore() }
+  })
+
   it('选了几个又自己写了几个字，点「选好了」一起交；只写字也能点', async () => {
     const write = async (it: HTMLElement, text: string): Promise<void> => {
       const field = $(it, 'textarea') as HTMLTextAreaElement

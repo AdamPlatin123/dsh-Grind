@@ -22,7 +22,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-field { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
 
 /* 等导师备课 */
-.dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; }
+.dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 .dt2-wb-waited { font-variant-numeric: tabular-nums; } .dt2-wb-caption .dt2-wb-waited { margin-left: 8px; color: var(--dt2-muted); font-size: 0.86em; }
 .dt2-wb-brief { width: min(520px, 100%); margin: 0 0 22px; text-align: left; font-size: 15px; line-height: 1.65; } .dt2-wb-brief small { display: block; color: var(--dt2-muted); font-size: 13px; } .dt2-wb-brief p, .dt2-wb-brief ul { margin: 0 0 12px; } .dt2-wb-brief ul { padding-left: 1.2em; } .dt2-wb-brief .dt2-wb-brief-ask { font-size: 17px; }
 .dt2-hero > .dt2-row { justify-content: center; }
