@@ -413,6 +413,18 @@ describe('路线', () => {
     expect([...it.querySelectorAll('.dt2-new')].map((tag) => tag.closest('.dt2-line')!.querySelector('b')!.textContent)).toEqual(['课l6'])
   })
 
+  it('想多学没发出去：说一声，写好的那句还在', async () => {
+    course = { ...BASE, basics: [], confirmedAt: at, startOn: '2026-12-24', plan: PLAN }
+    const it = await board()
+    const box = $(it, '.dt2-more-end textarea') as HTMLTextAreaElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, '再讲讲洛必达'); box.dispatchEvent(new Event('input', { bubbles: true })) })
+    broken = true
+    await act(async () => { box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
+    await settle(0)
+    expect($(it, '.dt2-route-trouble [role="alert"]').textContent).toBe('没有成功，请再试一次。')
+    expect(($(it, '.dt2-more-end textarea') as HTMLTextAreaElement).value).toBe('再讲讲洛必达')
+  })
+
   it('改单元的名字，这个单元里的每一节一起改', async () => {
     course = { ...BASE, ...told, plan: long }
     const it = await board()
@@ -439,6 +451,17 @@ describe('小测', () => {
   beforeEach(() => {
     course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }], plan: PLAN, lastLesson: 3, confirmedAt: at, startOn: '2026-12-24', open: 'l3' }
     quizzes = [quiz([])]
+  })
+  it('这一节还没有小测，点了现在出题却没发出去：说一声', async () => {
+    quizzes = []
+    lecture = { lecture: { v: 1, sessionId: 'a--l1', topic: '极限', locale: 'zh', createdAt: at, finishedAt: at, heardTo: 1, cursor: { segmentId: 's1', step: 0 } }, segments: [{ v: 1, id: 's1', sessionId: 'a--l1', seq: 1, kind: 'lesson', title: '极限', steps: [{ say: '讲完了。' }], createdAt: at, last: true }] }
+    course = { ...course, lastLesson: 1, open: 'l1' }
+    const it = await board()
+    await act(async () => { await openLesson(getCourse().reply!.view!.lessons[0]!, 'quiz') })
+    broken = true
+    await press($(it, '[data-dt2-action="ask-quiz"]'))
+    await settle(0)
+    expect($(it, '[role="alert"]').textContent).toBe('没有成功，请再试一次。')
   })
   it('答一题看一题的对错和原因，点了才往下走；最后只报对了几题', async () => {
     const it = await board()

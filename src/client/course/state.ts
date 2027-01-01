@@ -27,8 +27,8 @@ export interface CourseReply {
   readonly choices?: [string, string][]
   readonly searching?: boolean
   readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
-/** `at` 是单元的名字，空的是加在路线最后。 */
-export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
+/** `at` 是单元的名字，空的是加在路线最后。`sent`：真的交到导师那里了。 */
+export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[]; readonly sent?: boolean } }
 /** 导师改路线之前是哪几节课。`going`：还在同一口气里改，再交一版也跟最早的那份比。 */
 export interface Changed { readonly from: readonly LessonView[]; readonly going: boolean }
 /** `check`：只考停下来的那几处；`work`：课后题。 */
@@ -295,7 +295,8 @@ export async function askMore(at: string, text: string): Promise<void> {
   if (!view?.course.plan) return
   const more = { at, asked: { rev: view.course.plan.rev, ids: view.lessons.map(({ id }) => id) } }
   patch({ more, changed: null })
-  if (!(await act('/plan/ask', { request: text })) && state.more === more) patch({ more: { at } })
+  const sent = await act('/plan/ask', { request: text })
+  if (state.more === more) patch({ more: sent ? { at, asked: { ...more.asked, sent } } : { at } })
 }
 export const nudge = (): Promise<boolean> => act('/nudge')
 

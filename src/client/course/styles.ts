@@ -166,7 +166,7 @@ export const COURSE_STYLES = `
 .dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; } .dt2-points > [data-point="unfound"] .dt2-point-dot { box-shadow: inset 0 0 0 2px var(--dt2-coral); color: var(--dt2-coral-ink); }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.dt2-route-foot > .dt2-row { justify-content: flex-end; }
+.dt2-route-foot > .dt2-row { justify-content: flex-end; } .dt2-route-trouble { position: sticky; z-index: 3; bottom: 16px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 16px auto 0; padding: 10px 18px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }
 .dt2-route-foot > .dt2-answer-row { background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-route-foot > .dt2-answer-row:focus-within { box-shadow: 0 0 0 1.5px var(--dt2-accent); }
 .dt2-route-foot-draft { position: sticky; z-index: 2; bottom: 16px; padding: 16px 18px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }

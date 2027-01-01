@@ -45,6 +45,8 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
   const write = useWriteText()
   const input = useRef<HTMLTextAreaElement | null>(null)
   const [desk, setDesk] = useState((brought?.strokes.length ?? 0) > 0)
+  /** 手写板收起来时上面的字，再打开接着写。 */
+  const ink = useRef(brought?.strokes)
   const [given, setGiven] = useState<File>()
   const text = draft.trim()
   const signs = useSymbols(input, { on: symbols, text: draft, off: disabled })
@@ -77,7 +79,7 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
   if (hand === false) return row
   return (
     <div className="dt2-write">
-      {desk && <HandDesk disabled={disabled} start={brought?.strokes} given={given} onLeft={setLeft} nudged={nudged} onText={put} onClose={() => setDesk(false)} />}
+      {desk && <HandDesk disabled={disabled} start={ink.current} onKeep={(strokes) => { ink.current = strokes }} given={given} onLeft={setLeft} nudged={nudged} onText={put} onClose={() => { setGiven(undefined); setDesk(false) }} />}
       {row}
     </div>
   )

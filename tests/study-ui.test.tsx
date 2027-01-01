@@ -268,6 +268,34 @@ describe('home page', () => {
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
+  it('改名没存上：退回原来的名字，说一声', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    answers['study/arrange'] = () => { server.a = topic('a', '导数'); return { status: 500, body: { ok: false, error: { code: 'internal' } } } }
+    await rename($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '期末要考的')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('导数')
+    expect($(home, '[data-dt2-unsaved]').textContent).toContain('没存上')
+    delete answers['study/arrange']
+    await rename($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '期末要考的')
+    expect(home.querySelector('[data-dt2-unsaved]')).toBeNull()
+  })
+
+  it('整夜开着，过了零点：日期、每天学了多少、今天该回顾的都换成新的一天', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 59, 30), toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      server = { a: topic('a', '导数') }
+      const home = await render(<Home />)
+      expect($(home, '[data-dt2-today]').dataset.dt2Today).toBe('2026-12-31')
+      const reads = vi.spyOn(globalThis, 'fetch')
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      expect($(home, '[data-dt2-today]').dataset.dt2Today).toBe('2027-01-01')
+      const asked = reads.mock.calls.map(([url]) => String(url))
+      expect(asked.some((url) => url.includes('study/activity'))).toBe(true)
+      expect(asked.some((url) => url.includes('study/recall'))).toBe(true)
+    } finally { vi.useRealTimers() }
+  })
+
   it('lets the only course be renamed, put away and brought back from the resume card', async () => {
     server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
     const home = await render(<Home />)
