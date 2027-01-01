@@ -71,7 +71,9 @@ const listeners = new Set<() => void>()
 const put = (next: Partial<Tray>): void => { tray = { ...tray, ...next }; for (const listener of [...listeners]) listener() }
 export const traysNow = (): Tray => tray
 export const useTray = (): Tray => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, traysNow, traysNow)
-const change = (key: number, next: Partial<Paper>): void => put({ papers: tray.papers.map((paper) => (paper.key === key ? { ...paper, ...next } : paper)) })
+/** 去别的课里选书时，主页那几份先收在这。还在读、还在认的照样往下走，回来时是读好的样子。 */
+let away: readonly Paper[] = []; const tableOf = (key: number): readonly Paper[] => (away.some((paper) => paper.key === key) ? away : tray.papers)
+const change = (key: number, next: Partial<Paper>): void => { const papers = tableOf(key).map((paper) => (paper.key === key ? { ...paper, ...next } : paper)); if (tableOf(key) === away) away = papers; else put({ papers }) }
 
 /** 卷子和论文整份都要，不算在「选了几页」里。 */
 export const spansOf = ({ book, chosen, range, role, byPage }: Paper): Span[] => (!book || role !== 'book' ? [] : !byPage && book.chapters.length > 0 ? picksOf(book, chosen) : [[range[0], range[1]]])
@@ -130,14 +132,14 @@ export async function loadWays(): Promise<ReadWays> {
 }
 
 /** 刚读好的一份，先替他勾上什么。只认了一部分的，就从认好的那几页里挑。 */
-function fresh(book: Book): Partial<Paper> {
+function fresh(key: number, book: Book): Partial<Paper> {
   const todo = new Set(book.scan?.todo)
   let start = 1
   let end = book.pages
   while (start <= book.pages && todo.has(start)) start++
   while (end >= 1 && todo.has(end)) end--
   const from = Math.max(1 + (book.shift ?? 0), start <= book.pages ? start : 1)
-  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
+  return { book, name: book.name, role: desk && tableOf(key) !== away ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft): Promise<boolean> {
@@ -147,8 +149,8 @@ async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft):
       if (!tray.papers.some((p) => p.book?.id === book.id)) stopIndex(book)
       return false
     }
-    if (tray.papers.some((paper) => paper.key !== key && paper.book?.id === book.id)) { dropPaper(key); return true }
-    const initial = fresh(book)
+    if (tableOf(key).some((paper) => paper.key !== key && paper.book?.id === book.id)) { dropPaper(key); return true }
+    const initial = fresh(key, book)
     if (draft) {
       const selected = new Set(draft.chosen)
       const chosen = allLeaves(book.chapters).filter((i) => selected.has(i))
@@ -166,13 +168,17 @@ async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft):
 /** 点了「先停在这」的，和正隔着一会儿才再问的。 */
 const halting = new Set<number>()
 const waking = new Map<number, () => void>()
+const awhile = (key: number): Promise<void> => new Promise((resolve) => { waking.set(key, resolve); setTimeout(resolve, ASK_EVERY) })
 /** 看着它一页一页地认，到认完、停下、出岔子，或者学习者不带这一份了。`before`：开始认之前的样子。 */
 async function follow(key: number, before: Book, first: () => Promise<Found>): Promise<void> {
-  for (let ask = first; ;) {
+  for (let ask = first, missed = 0; ;) {
     let found: Found
-    try { found = await ask() } catch (error) {
+    try { found = await ask(); missed = 0 } catch (error) {
       const paper = paperOf(key)
       if (!paper?.now) return
+      // 只是这一下没问到，那边还在认：过一会儿再问，别说成没认成
+      if (ask !== first && !(error instanceof ApiError) && (missed += 1) < 5) { await awhile(key); continue }
+      halting.delete(key)
       // 整份认过了，一个字都没有，宿主就不留着了
       if (error instanceof ApiError && error.code === 'not-found') change(key, { trouble: 'faint', book: undefined, now: undefined })
       else change(key, { now: { ...paper.now, trouble: 'failed' } })
@@ -181,8 +187,9 @@ async function follow(key: number, before: Book, first: () => Promise<Found>): P
     if (!paperOf(key)) return
     if (!found.now || found.now.trouble !== undefined) { readUp(key, before, found); return }
     change(key, { book: found.book, now: found.now })
-    if (!halting.has(key)) await new Promise<void>((resolve) => { waking.set(key, resolve); setTimeout(resolve, ASK_EVERY) })
-    ask = () => (halting.delete(key) ? post<Found>('/halt', { id: before.id }, 'book') : request<Found>(`/one?id=${before.id}`, undefined, 'book'))
+    if (!halting.has(key)) await awhile(key)
+    // 「先停在这」没送到的，下一次接着送
+    ask = () => (halting.has(key) ? post<Found>('/halt', { id: before.id }, 'book').then((left) => { halting.delete(key); return left }) : request<Found>(`/one?id=${before.id}`, undefined, 'book'))
   }
 }
 /** 认完了，或者先停在这。原来就能用的那一份，他勾好的不动。 */
@@ -192,7 +199,7 @@ function readUp(key: number, before: Book, { book, now }: Found): void {
   waking.delete(key)
   if (!paper) return
   refreshSheets(book.id)
-  change(key, { ...(!book.index && unreadYet(before) && !unreadYet(book) ? fresh(book) : { book, name: book.name, chosen: book.chapters.length === before.chapters.length ? paper.chosen : [] }), now })
+  change(key, { ...(!book.index && unreadYet(before) && !unreadYet(book) ? fresh(key, book) : { book, name: book.name, chosen: book.chapters.length === before.chapters.length ? paper.chosen : [] }), now })
   void loadKept()
   if (now) void loadWays()
 }
@@ -327,7 +334,7 @@ export function dropPaper(key: number): void {
   const { book, now } = paperOf(key) ?? {}
   if (book) stopIndex(book)
   if (book && now && now.trouble === undefined) void post('/halt', { id: book.id }, 'book').catch(() => undefined)
-  put({ papers: tray.papers.filter((paper) => paper.key !== key) })
+  away = away.filter((paper) => paper.key !== key); put({ papers: tray.papers.filter((paper) => paper.key !== key) })
 }
 /** 从电脑上删掉存着的一份。有课在用的删不掉。 */
 export async function forget(id: string): Promise<void> {
@@ -343,7 +350,7 @@ export function readAs(key: number, role: PaperRole): void {
   if (role !== 'article' || !book || book.article?.likely || (book.article?.parts.length ?? 0) > 0) return
   void request<{ article: FoundArticle }>(`/article?id=${book.id}`, undefined, 'book').then(({ article }) => { const now = paperOf(key)?.book; if (now?.id === book.id) change(key, { book: { ...now, article } }) }, () => undefined)
 }
-const paperOf = (key: number): Paper | undefined => tray.papers.find((paper) => paper.key === key)
+const paperOf = (key: number): Paper | undefined => tableOf(key).find((paper) => paper.key === key)
 export function tick(key: number, at: number): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: toggled(paper.book.chapters, paper.chosen, at) }) }
 export function tickAll(key: number, on: boolean): void { const paper = paperOf(key); if (paper?.book) change(key, { chosen: on ? allLeaves(paper.book.chapters) : [] }) }
 export const chooseByPage = (key: number, byPage: boolean): void => change(key, { byPage })
@@ -374,7 +381,7 @@ export function broughtNow(): { readonly books: { id: string; picks: Span[]; art
   const [good, exams, articles] = [booksIn(tray), examsIn(tray), articlesIn(tray)]
   return {
     books: [...articles.map(({ book }) => ({ id: book.id, picks: [[1, book.pages] as Span], article: true as const })), ...good.map((paper) => ({ id: paper.book.id, picks: pagesIn(paper) === 0 ? [[1, paper.book.pages] as Span] : spansOf(paper) }))],
-    articles: articles.map((paper) => shortName(nameOfPaper(paper), 120)),
+    articles: articles.map((paper) => shortName(nameOfPaper(paper), 120, 120)),
     exams: exams.map(({ book }) => book.id), papers: exams.reduce((sum, { book }) => sum + Math.max(1, book.exam?.papers.length ?? 1), 0),
     names: (good.length > 0 ? good : exams).map(({ book }) => shortName(book.name)), chapter: good.length === 1 && !good[0]!.byPage && exams.length === 0 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined,
   }
@@ -384,7 +391,7 @@ export function clearTray(): void {
   const gone = new Set(tray.papers.flatMap(({ book }) => book?.id ?? []))
   put({ papers: [], folder: undefined, pending: undefined, kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
 }
-export function resetTrayForTests(): void { lately.clear(); tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
+export function resetTrayForTests(): void { lately.clear(); away = []; tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
 
 /** 补书时借用主页的目录和扫描。按课程分桌，本机只暂存书架编号和勾选，不存书页。 */
 let desk: string | undefined
@@ -398,11 +405,9 @@ export function closeDraft(session: string): void {
   try { localStorage.removeItem(draftKey(session)) } catch { /* 存储被禁用 */ }
 }
 export function borrowTray(session: string, savedRows: readonly Draft[] = []): () => void {
-  const home = tray.papers
-  const homeFolder = tray.folder
-  const homePending = tray.pending
+  const { folder: homeFolder, pending: homePending } = tray
   const key = draftKey(session)
-  desk = session
+  desk = session; away = tray.papers
   put({ papers: [], folder: undefined, pending: undefined })
   let drafts = lately.get(session) ?? savedRows
   // 浏览器里仅暂存还没落盘的勾选。宿主重启换端口也能从课程中恢复。
@@ -438,6 +443,7 @@ export function borrowTray(session: string, savedRows: readonly Draft[] = []): (
     listeners.delete(save)
     for (const paper of tray.papers) dropPaper(paper.key)
     desk = undefined
-    put({ papers: home, folder: homeFolder, pending: homePending })
+    const papers = away; away = []
+    put({ papers, folder: homeFolder, pending: homePending })
   }
 }

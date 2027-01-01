@@ -1,5 +1,5 @@
 /** 白板两边的留白、拖着走，和学习者自己写写画画的样式。 */
-import { EDGE } from './jot/pan.js'
+import { CONTENT, EDGE } from './jot/pan.js'
 
 const cursor = (art: string, x: number, y: number, or: string): string => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'>${art}</svg>`)}") ${x} ${y}, ${or}`
 const PEN = cursor("<g transform='rotate(42 4 28)' stroke='white' stroke-width='1.4' stroke-linejoin='round'><path fill='#333' d='M2.8 28 1 22h6l-1.8 6z'/><path fill='#4176e6' d='M0 22.5V3a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v19.5z'/></g>", 4, 28, 'crosshair')
@@ -10,8 +10,8 @@ export const JOT_STYLES = `
 /* 白板是一张比窗口宽的纸，板书摆中间，两边空着写备注。横着不给滚动条，按住空白处拖 */
 .dt2-wb-canvas { box-sizing: border-box; width: calc(100% + ${EDGE * 2}px); padding: 0 ${EDGE}px; }
 .dt2-wb-board:has(> .dt2-wb-canvas) { overflow-x: hidden; touch-action: pan-y pinch-zoom; cursor: grab; }
-.dt2-wb-canvas :is(.dt2-wb-item, .dt2-wb-group-head, .dt2-wb-answer-head, .dt2-wb-instant, .dt2-wb-end, .dt2-wb-desk) { cursor: auto; }
-.dt2-wb-board[data-jotting="hand"] .dt2-wb-canvas :is(.dt2-wb-item, .dt2-wb-group-head, .dt2-wb-answer-head, .dt2-wb-instant, .dt2-wb-end) { cursor: grab; user-select: none; -webkit-user-select: none; }
+.dt2-wb-canvas :where(${CONTENT}, .dt2-wb-desk) { cursor: auto; }
+.dt2-wb-board[data-jotting="hand"] .dt2-wb-canvas :where(${CONTENT}) { cursor: grab; user-select: none; -webkit-user-select: none; }
 .dt2-wb-board.dt2-wb-board[data-panning], .dt2-wb-board.dt2-wb-board[data-panning] .dt2-wb-canvas * { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 
 /* 工具条：浮在控制条上面 */

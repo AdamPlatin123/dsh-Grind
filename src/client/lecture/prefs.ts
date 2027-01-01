@@ -55,9 +55,10 @@ export function familyOf(font: string): string {
 /** 遇到能先猜的图：每次问、总是先试、总是直接听。 */
 export type Trying = 'ask' | 'try' | 'listen'
 export const TRYING: readonly Trying[] = ['ask', 'try', 'listen']
-/** `voice`：空着是自动挑电脑自带的；`system:`、`deepseek:`、`gptsovits:`、`openai:` 是自己选的。 */
+/** `voice`：空着是自动挑电脑自带的；`system:`、`sapi:`、`deepseek:`、`gptsovits:`、`openai:` 是自己选的。 */
 /** `sound`：关了声音，下一节、下次打开都还是关着的。`read`：不听，自己读文字；换回来听时，出不出声还是原来的。 */
 /** `effort`：举手提问用哪一档推理等级。空着是用主页「模型」里给平时回答选的，那里没选就和这门课一样。 */
+/** `closedBook`：随堂题刚出现时先盖住白板；只记在本机，题卡上仍可以看一眼。 */
 export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string; readonly closedBook: boolean }
 const KEY = 'dsh-diagnostic-tutor:board'
 const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '', closedBook: false }

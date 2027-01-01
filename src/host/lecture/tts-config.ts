@@ -3,10 +3,11 @@
  *
  * - 配置文件用 `0o600` 原子写入，只留在本机。
  * - DSH 安装/修复会话可能会直接写 `tts.json`，每次读取前看一眼文件修改时间，变了就自动重新加载。
+ * - 文件里有一处写得不对，只丢那一处，别的 Key 和声音照用；下次存之前，把原来那份抄成 `tts.json.bad-*` 留着。
  * - 回给前端的视图绝不带明文 API Key，只给 `hasKey`。
  */
 import { randomBytes } from 'node:crypto'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve } from 'node:path'
 
@@ -16,6 +17,7 @@ import {
   OpenAiTtsEndpointSchema,
   PIP_MIRROR_URLS,
   TtsConfigSchema,
+  readTtsConfig,
 } from '../../model/tts.js'
 import type {
   GptSovitsConfig,
@@ -61,6 +63,8 @@ export function makeId(prefix: string): string {
 export class TtsStore {
   #config: TtsConfig = TtsConfigSchema.parse({})
   #mtimeMs = -1
+  /** 磁盘上那份没能全部读懂，盖掉它之前要先留一份。 */
+  #flawed = false
 
   constructor(readonly dir = defaultDataDir()) {}
 
@@ -79,10 +83,12 @@ export class TtsStore {
     try {
       const info = await stat(this.configPath)
       if (!force && info.mtimeMs === this.#mtimeMs) return this.#config
-      const parsed = TtsConfigSchema.parse(JSON.parse(await readFile(this.configPath, 'utf8')))
-      this.#config = parsed
+      const { config, flawed } = readTtsConfig(JSON.parse(await readFile(this.configPath, 'utf8')))
+      this.#config = config
+      this.#flawed = flawed
       this.#mtimeMs = info.mtimeMs
-    } catch {
+    } catch (error) {
+      this.#flawed = (error as NodeJS.ErrnoException).code !== 'ENOENT'
       if (force) {
         this.#config = TtsConfigSchema.parse({})
         this.#mtimeMs = -1
@@ -298,8 +304,14 @@ export class TtsStore {
     const valid = TtsConfigSchema.parse(next)
     await mkdir(this.dir, { recursive: true, mode: 0o700 })
     const file = this.configPath
+    if (this.#flawed) {
+      const copy = `${file}.bad-${Date.now()}`
+      await copyFile(file, copy)
+      await chmod(copy, 0o600)
+    }
     await writeFile(`${file}.part`, `${JSON.stringify(valid, null, 2)}\n`, { mode: 0o600 })
     await rename(`${file}.part`, file)
+    this.#flawed = false
     this.#config = valid
     this.#mtimeMs = (await stat(file).catch(() => undefined))?.mtimeMs ?? Date.now()
   }
