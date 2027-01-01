@@ -22,12 +22,17 @@ const TWO = /(?<![\d.:/\-第])2(?![\d.:/\-])(?=\s*(?:分之|次方|的|加|减|�
 /** 差 chā。DeepSeek 不用这条：「方差」写成「方插」，它反而会念错。 */
 const DIFFERENCE: readonly [RegExp, string] = [/(?<=[方残公位压])差(?![点一不劲])|差(?=商|集)/g, '插']
 
-const READINGS: readonly (readonly [RegExp, string])[] = [
+/** 数字 2 念「二」的共享规则：婷婷和 DeepSeek 都需要，「二」无多音字且不改变长度。 */
+const NUMBER_READS: readonly (readonly [RegExp, string])[] = [
   [TWO, '二'],
   // DeepSeek 的声音把「第 2 个」念成「第两个」
   [/(?<=第\s?)2(?!\d|[.:/\-]\d)/g, '二'],
   // 「5 选 2 种选法」会念成「五选两种」
-  [/(?<=\d 选 )2(?!\d|\.\d)/g, '二'],
+  [/(?<=\d\s?选\s?)2(?!\d|\.\d)/g, '二'],
+]
+
+const READINGS: readonly (readonly [RegExp, string])[] = [
+  ...NUMBER_READS,
   // 奇 jī
   [new RegExp('(?<![好新惊神离传出稀猎珍])奇(?=[、和或与]?偶|数(?![学据字目])|函数|次|项|阶|度|部|圈|环|倍|排列|置换|宇称|质数|素数|整数|自然数|约数|因[子数]|延拓|校验|对称|多项式|谐|变偶|顶点|节点|映射|波函数|完全数)', 'g'), '基'],
   [/(?<=非|一|偶|(?<!不足)[为是])奇(?=非|一|时|的|且|则|[，。；、,;]|$)/g, '基'],
@@ -93,14 +98,22 @@ const buildTrie = (entries: readonly (readonly [string, string])[]): { readonly 
   return { root, first }
 }
 
-/** `rest` 和 `text` 一样长：词表没换到的字，从这里拿。 */
-const replaceWithTrie = (text: string, rest: string, trie: { readonly root: TrieNode; readonly first: ReadonlySet<string> }): string => {
+interface Span {
+  readonly start: number
+  readonly end: number
+  readonly dst: string
+}
+
+const STARTS_LATIN = /^\p{Script=Latin}/u
+const ENDS_LATIN = /\p{Script=Latin}$/u
+
+/** 在原始文本上收集所有 Trie 最长匹配区间，不改原串。 */
+const findTrieSpans = (text: string, trie: { readonly root: TrieNode; readonly first: ReadonlySet<string> }): Span[] => {
+  const spans: Span[] = []
   const n = text.length
-  let out = ''
   let i = 0
   while (i < n) {
     if (!trie.first.has(text[i]!)) {
-      out += rest[i]!
       i += 1
       continue
     }
@@ -118,60 +131,111 @@ const replaceWithTrie = (text: string, rest: string, trie: { readonly root: Trie
       }
     }
     if (bestVal !== undefined) {
-      out += bestVal === text.slice(i, bestEnd) ? rest.slice(i, bestEnd) : bestVal
+      spans.push({ start: i, end: bestEnd, dst: bestVal })
       i = bestEnd
     } else {
-      out += rest[i]!
       i += 1
     }
   }
-  return out
+  return spans
 }
 
+const DS_EACH_OTHER = `${EACH_OTHER}成思聚助扑逢守`
+const DS_GOING = `${GOING.replace(/[出现]/g, '')}上下前修风强`
+const DS_HEAVY = `${HEAVY}侧偏负厚危`
+const NOT_CHAA = '(?:不多|一点(?!\\d|[零一二三四五六七八九十])|点|劲|很多|得远|极了|评|生|强人意|了(?=[一二两三四五六七八九十\\d])|[一二两三四五六七八九十\\d]+[分级个块])'
+
 /**
- * 只给 DeepSeek 云端声音换：把实测会稳定念错的单个字换成带声调 Unicode 拼音（不加空格）。
- *
- * - DeepSeek 原生认得带声调的 Unicode 拼音，只换出错的单个字不断句，也不会像同音字替换那样把「方差」改成「方插」反而念错。
- * - 不用于系统自带声音（如婷婷）或开源小模型，避免被当成英文字母拼读，也不影响系统语音的逐字位置。
- * - 这张表不看前后的字。加新词先想想它会不会夹在别的词里，会的话把那个词写进下面的 `DEEPSEEK_LEAVES`。
+ * 只给 DeepSeek 云端声音换（基于 stella + tide 双音色声学实测）：
+ * - 原 `READINGS` 中 DeepSeek 本来就稳定念对的词（如「倒格子/倒序」「累乘」「奇偶性」「行列式」「二重积分」「重构」「双缝」「相位」「固相/液相」等）不再替换。
+ * - 易跨词边界误伤的 2 字多音词与动态句式用上下文正则，不再需要维护反例放行表。
+ * - 所有正则和词表都在原始文本上并行定位区间、单遍合并输出，并在相邻拉丁/拼音边界自动补空格，防止「残chāqū线」黏连或阶段间互相污染。
  */
-const DEEPSEEK_PINYIN_READS: readonly (readonly [string, string])[] = [
-  // 数学与统计
-  ['双曲线', '双qū线'], ['曲线', 'qū线'], ['曲面', 'qū面'],
-  ['奇排列', 'jī排列'], ['行空间', 'háng空间'], ['行阶梯', 'háng阶梯'], ['重极点', 'chóng极点'],
-  ['等差数列', '等chā数列'], ['协方差', '协方chā'], ['标准差', '标准chā'],
-  ['方差', '方chā'], ['残差', '残chā'], ['公差', '公chā'], ['差集', 'chā集'], ['差商', 'chā商'],
-  // 物理、电路与光学
-  ['过载', '过zài'], ['载荷', '载hè'], ['过载荷', '过载hè'], ['转矩', 'zhuàn矩'], ['转速', 'zhuàn速'], ['自转', '自zhuàn'],
-  ['相速度', 'xiàng速度'], ['三相点', '三xiàng点'], ['位差', '位chā'], ['压差', '压chā'],
-  ['两相', '两xiàng'], ['两相交流', '两xiàng交流'], ['两相接地', '两xiàng接地'], ['两相通电', '两xiàng通电'], ['两相信号', '两xiàng信号'], ['两相间', '两xiàng间'],
-  ['缝距', 'fèng距'], ['光栅', '光shān'],
+const DEEPSEEK_REGEX_READS: readonly (readonly [RegExp, string])[] = [
+  // 奇 jī（「奇偶性」实测已稳定念对，不换；放行「正好奇数/恰好奇数/输出奇数」，防「出奇对称/何足为奇/并不为奇/第一奇」）
+  [/(?<![新惊神离传稀猎珍])(?<!(?<![正恰])好)(?<!(?<![输得给取列])出)奇(?=[、和或与]偶|数(?![学据字目])|函数|次|项|阶|度|部|圈|环|倍|排列|置换|宇称|质数|素数|整数|自然数|约数|因[子数]|延拓|校验|对称|多项式|谐|变偶|顶点|节点|映射|波函数|完全数)/gu, 'jī'],
+  [/(?<=非|偶|(?<![足以]|并不)[为是])奇(?=非|一|时|的|且|则|[，。；、,;]|$)|(?<=一)奇(?=一偶)/gu, 'jī'],
+  // 行 háng（仅收录实测错/飘的搭配及动态「第 N 行」；区分「输出行向量/出现行阶梯」与「出行数据/现行指标/第一行为准则」）
+  [new RegExp(`(?<![${DS_GOING}])(?<!(?<!输)出)(?<!(?<!出)现)行(?=向量|阶梯|秩|空间|满秩|最简|等价|指标|下标|数|元素|[和与或、乘]列)|(?<=列[和与或、]|首)行(?![${NOT_ROW}])`, 'gu'), 'háng'],
+  [/(?<=第\s?(?:[\d零一二三四五六七八九十百几]+|(?<!\p{Script=Latin})[a-zA-Z](?:\s*[+-]\s*\d+)?)\s?)行(?!(?:动|走|驶|星|程|进|人|业|政|使|文|径|其|不行|得通|为(?:准则|规范|模式|习惯|方式|表现|艺术|科学)))/gu, 'háng'],
+  // 重 chóng（仅收录实测错/飘的词；「重根/重积分/重构/重置/重载」等双语境 5/5 稳定）
+  [new RegExp(`(?<![${DS_HEAVY}])重(?=零点|极[点限]|特征|本征|因[式子]|边|图|采样|抽样|参数化|标度|投影|铬|氮)`, 'gu'), 'chóng'],
+  // 相 xiàng（仅收录实测错/飘的词；「两相」用正向搭配且排除「两两相」）
+  [/(?<!互)相(?=图|平面|空间|轨|速度|律|界|移|量|平衡|稳定|区(?![别分])|点(?![头击名])|角(?!力))/gu, 'xiàng'],
+  [new RegExp(`(?<=固|油|均|异|反|同|流动|固定|单|双|多|超导|锁|鉴|移)相(?![${DS_EACH_OTHER}])|(?<=三)相(?=点)|(?<!两两)(?<=两)相(?=流|区|共存|混合|之间|交流|接地|通电|信号|间|绕组|电|态|平衡|界|永磁|步进|曲线|转矩|转速|[，。；、]|$)`, 'gu'), 'xiàng'],
+  // 差 chā（区分数学「方差太大/算出方差了/标准差一点五」与日常「出公差/对方差得远/对方差一分/官方差评/座位差极了/品位差强人意」）
+  [new RegExp(`(?<![地各双配药我甲乙官]方)(?<=方)差(?!${NOT_CHAA}|我)|(?<![出办]公)(?<=公)差(?!${NOT_CHAA})|(?<![座段地这车品]位)(?<=位)差(?!${NOT_CHAA})|(?<=[残压])差(?!${NOT_CHAA})|(?<=等)差(?=数列)|(?<![各双]标准)(?<=标准)差(?!${NOT_CHAA})|差(?=商|集)`, 'gu'), 'chā'],
+  // 曲 qū（放行「新曲线/单曲线/极小曲面/著名曲线」，排除「名曲/单曲线上首发/作曲面试/交响曲面对」）
+  [/(?<![歌乐戏词舞金响作])(?<!(?<!著)名)曲(?=线(?!上(?:发布|首发|播放))|面)/gu, 'qū'],
+  // 转 zhuàn（排除「*转矩阵/*转矩形」「*转速度/*转速率」以及「私自转账/源自转录」等）
+  [/转(?=矩(?![阵形]))|(?<![旋翻偏扭运回倒逆])转(?=速(?![度率]))|(?<![各独来亲私擅出源暗]自)(?<=自)转(?![换化移弯身向告学账让发述录念])/gu, 'zhuàn'],
+  // 过载 zài（放行「不过载」，排除「过载荷/载入/载于」）；载荷 hè / 光栅 shān（排除「下载荷花/搭载荷兰/阳光栅栏/灯光栅格」）
+  [/(?<![通经跳]过)(?<=过)载(?![荷入明录于])/gu, 'zài'],
+  [/(?<!下载)(?<=载)荷(?![花兰叶塘])/gu, 'hè'],
+  [/(?<!阳光)(?<=光)栅(?![栏格])/gu, 'shān'],
+  // 倒 dào / 累 lěi（双语境复测中仅「倒易」「累乘」出现飘音；「倒格子/倒代换/倒推/倒序」5/5 稳定）
+  [/倒(?=易)/gu, 'dào'],
+  [/累(?=乘)/gu, 'lěi'],
+  // 缝 fèng（「双缝/多缝/狭缝/缝宽」双语境 5/5 稳定，排除「单缝纫机/单缝合线/缝数针」）
+  [/(?<=[单窄])缝(?![纫合补织])|缝(?=距|间距|数(?![针下]))/gu, 'fèng'],
+  // 薄 bó
+  [/薄(?=膜|层)/gu, 'bó'],
+  // 组分 fèn（排除「三组分工/小组分的/按组分的」）
+  [/(?<=[单双多二三]组)分(?![成析别为给开配布类离解工])|(?<![小按]组)(?<=组)分(?=[的、]|浓度|含量|体系|之间)/gu, 'fèn'],
+  // 伽 gā（同音字「嘎」在 DeepSeek 上会被念成三声 gǎ，拼音 gā 稳定一声）
+  [/伽(?=[马玛])|(?<=欧米)伽/gu, 'gā'],
+  // μ：缪 miù（排除「绸缪/秦缪公/姓缪/缪老师/缪教授/缪斯」）
+  [/(?<![绸秦姓])缪(?![老先女同师公斯教氏])/gu, 'miù'],
+]
+
+/** 无跨词边界歧义的专有名词前缀树，不需要反例放行表。 */
+const DEEPSEEK_PINYIN_TERMS: readonly (readonly [string, string])[] = [
   // 化学与生物
   ['乙二胺', '乙二àn'], ['脂肪胺', '脂肪àn'], ['伯胺', '伯àn'], ['仲胺', '仲àn'], ['叔胺', '叔àn'],
   ['甲胺', '甲àn'], ['酰胺', '酰àn'], ['亚胺', '亚àn'], ['羟胺', 'qiǎng胺'],
-  ['重氮盐', 'chóng氮盐'], ['重氮化', 'chóng氮化'], ['重铬酸钾', 'chóng铬酸钾'],
   ['多肽', '多tài'], ['高锰酸钾', '高měng酸钾'], ['氯化铵', '氯化ǎn'], ['硝酸铵', '硝酸ǎn'],
   ['噻吩', 'sāi吩'], ['吡咯', '吡luò'], ['嘌呤', 'piào呤'],
   // 文科高频
   ['赋比兴', '赋比xìng'],
 ]
 
-/** 看着像上面的词，其实不是：「旋转矩阵」里没有「转矩」，「两两相连」说的是互相。碰到就原样放过去。 */
-const DEEPSEEK_LEAVES: readonly string[] = [
-  // 转 zhuǎn。「反转」「流转」不列：「相反转速」「电流转速」要换
-  '转矩阵', '旋转', '翻转', '偏转', '扭转', '运转', '回转', '倒转', '逆转', '各自转', '独自转', '自转换', '自转化', '自转移',
-  // 相 xiāng
-  '两两相', ...[...EACH_OTHER, ...'垂抵结情'].map((next) => `两相${next}`),
-  // 行 xíng
-  ...[...GOING].flatMap((before) => [`${before}行空间`, `${before}行阶梯`]),
-  // 差 chà。「对方」不列：「对方差求导」要换
-  '地方', '方差不多', '位差不多', '压差不多', '公差不多', '标准差不多', '位差一点', '压差一点',
-  // 曲 qǔ
-  '歌曲', '乐曲', '戏曲',
-]
+const DEEPSEEK_TRIE = buildTrie(DEEPSEEK_PINYIN_TERMS)
 
-// 先放不换的，再放要换的：更长的词优先，「两相通」不换，「两相通电」换
-const DEEPSEEK_TRIE = buildTrie([...DEEPSEEK_LEAVES.map((word) => [word, word] as const), ...DEEPSEEK_PINYIN_READS])
+/** 交给 DeepSeek 云端声音去念的字：彻底与婷婷同音字表解耦，单遍合并区间并处理拉丁边界空格。会变长，只能交出去念，不能拿来数念到第几个字。 */
+export const asDeepSeekReads = (text: string): string => {
+  const base = swap(text, NUMBER_READS)
+  const spans = findTrieSpans(base, DEEPSEEK_TRIE)
+  for (const [re, dst] of DEEPSEEK_REGEX_READS) {
+    re.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = re.exec(base)) !== null) {
+      spans.push({ start: match.index, end: match.index + match[0].length, dst })
+    }
+  }
+  if (spans.length === 0) return base
 
-/** 交给 DeepSeek 去念的字：量过的词换成拼音，别的照 `asRead` 那张单子换。会变长，只能交出去念，不能拿来数念到第几个字。 */
-export const asDeepSeekReads = (text: string): string => replaceWithTrie(text, swap(text, READINGS), DEEPSEEK_TRIE)
+  spans.sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start))
+
+  let out = ''
+  let pos = 0
+  let prevWasPinyin = false
+  for (const span of spans) {
+    if (span.start < pos) continue
+    if (span.start > pos) {
+      const chunk = base.slice(pos, span.start)
+      if (prevWasPinyin && STARTS_LATIN.test(chunk)) out += ' '
+      out += chunk
+      prevWasPinyin = false
+    }
+    if (ENDS_LATIN.test(out) && STARTS_LATIN.test(span.dst)) out += ' '
+    out += span.dst
+    prevWasPinyin = ENDS_LATIN.test(span.dst)
+    pos = span.end
+  }
+  if (pos < base.length) {
+    const tail = base.slice(pos)
+    if (prevWasPinyin && STARTS_LATIN.test(tail)) out += ' '
+    out += tail
+  }
+  return out
+}
