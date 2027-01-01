@@ -58,18 +58,20 @@ function find(text: string): string | undefined {
   return (specific.length ? specific : hits).sort((a, b) => b.end - a.end || a.at - b.at)[0]?.key
 }
 
-function context(course: Course): string {
+/** 挑书要看的那几样。 */
+type Learner = Pick<Course, 'topic' | 'kind' | 'locale' | 'basics' | 'rounds'>
+function context(course: Learner): string {
   const answers = [...(course.basics ?? []).map(({ answer }) => answer), ...course.rounds.flatMap(({ answers }) => answers ?? [])]
   return [course.topic, ...answers].join(' ')
 }
 
-export function wantsBooks(course: Course): boolean {
+export function wantsBooks(course: Learner): boolean {
   const text = context(course)
   return !/不用书|不需要(书|教材)|without a (text)?book|skip the (text)?book/i.test(text) &&
     /无教材|没带(书|教材)|手里没书|没(有)?(合适的|自己的|指定的)?(教材|教科书|课本|书)|帮我(找|选|推荐)(一?本|教材|书)|推荐(教材|一本书)|还没有[，, ]*等你推荐|no (text)?book|don['’]t have (a |any )?(text)?books?|(?:recommend|find) (me )?a (text)?book/i.test(text)
 }
 
-export function profile(course: Course) {
+export function profile(course: Learner) {
   const text = context(course)
   const first = isNewcomer(course) || /零基础|没基础|入门|初学|刚开始|从零|听说过|beginner|heard (of|a little)|first time|from scratch/i.test(text)
   const quick = course.kind === 'short' || /今天|明天|十五分钟|半小时|一两个小时|today|tomorrow|half an hour|an hour or two|15 min/i.test(text)
@@ -83,7 +85,7 @@ export function profile(course: Course) {
   return { level: levels[level], pace, language, first }
 }
 
-export function recommend(course: Course, topic = topicOf(course.topic)): SelectionState {
+export function recommend(course: Learner, topic = topicOf(course.topic)): SelectionState {
   const { level, pace, language, first } = profile(course)
   const text = context(course)
   const score = (book: Title): number => {

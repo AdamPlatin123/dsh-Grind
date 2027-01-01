@@ -12,6 +12,8 @@ import { questionName, questionOf } from '../../model/book/exam.js'
 import type { CourseExam, Cut } from '../../model/book/exam.js'
 import { mergeSpans, onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
+import { hostAsk } from '../ask-model.js'
+import type { Ask } from '../ask-model.js'
 import type { CourseStore } from '../course/store.js'
 import { workspaceDirectory } from '../room.js'
 import { linesOn } from './exam.js'
@@ -23,7 +25,6 @@ import { hostSeer } from './seer.js'
 import { Books } from './shelf.js'
 import { listWorkspaceFiles } from './workspace.js'
 import type { WorkspaceListing } from './workspace.js'
-import { hostMaterialAsk } from '../material-ask.js'
 
 export interface BookSide {
   readonly uploadBytes?: () => number
@@ -36,8 +37,8 @@ export interface BookSide {
   readonly used: (id: string) => boolean
   /** 这个 DSH 工作区里能直接导入的文件；工作区不存在就没有。 */
   readonly workspaceFiles?: (workspaceId: string) => Promise<WorkspaceListing | undefined>
-  /** 找资料时筛候选用的模型。 */
-  readonly materialAsk: ReturnType<typeof hostMaterialAsk>
+  /** 用他平时用的模型问一句。找考纲和往年卷时，请它从搜到的里面挑。 */
+  readonly ask: Ask
 }
 export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), own?: Parameters<typeof hostSeer>[1], eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
@@ -50,7 +51,7 @@ export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice
     const cwd = workspaceDirectory(ctx, workspaceId)
     return cwd === undefined ? undefined : listWorkspaceFiles(cwd)
   },
-  materialAsk: hostMaterialAsk(ctx, own),
+  ask: hostAsk(ctx, own),
 })
 
 /** 开课和补书时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */
