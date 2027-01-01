@@ -257,6 +257,14 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-removed { position: sticky; z-index: 6; bottom: 20px; display: flex; align-items: center; gap: 10px; width: fit-content; max-width: calc(100% - 40px); box-sizing: border-box; margin: 0 auto 20px; padding: 10px 18px; border-radius: 99px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); font-size: 13px; animation: dt2-unfold 200ms var(--dt2-out); } .dt2-removed > svg { flex: none; color: var(--dt2-muted); } .dt2-removed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dt2-removed > .dt2-btn-link { flex: none; }
 .dt2-gone-board { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; padding: 32px; text-align: center; } .dt2-gone-board > p { margin: 0; line-height: 1.7; }
 
+/* 从工作区选教材：只列文件和名字，收起时整块拿掉 */
+.dt2-workspace { margin: 10px 0; padding: 12px 14px; border: 1px solid var(--dt2-line); border-radius: 14px; background: var(--dt2-raised); max-height: 300px; overflow: auto; }
+.dt2-workspace > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.dt2-workspace > p { margin: 6px 0; color: var(--dt2-muted); line-height: 1.55; }
+.dt2-workspace ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dt2-workspace li button { width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dt2-text); font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.dt2-workspace li button:hover, .dt2-workspace li button:focus-visible { background: var(--dt2-hover); outline: none; }
+
 /* 排不下四列就分两行：名字一行，进度和时间在下面，放不下自己折，不切字 */
 @container dt2-home (max-width: 900px) {
   .dt2-topic-open { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 12px; padding-left: 38px; } .dt2-topic-open > svg { position: absolute; left: 12px; top: 11px; }

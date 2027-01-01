@@ -13,6 +13,7 @@ import type { CourseExam, Cut } from '../../model/book/exam.js'
 import { mergeSpans, onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
 import type { CourseStore } from '../course/store.js'
+import { workspaceDirectory } from '../room.js'
 import { linesOn } from './exam.js'
 import { macEyes } from './eyes.js'
 import { hasLooked } from './looked.js'
@@ -20,6 +21,8 @@ import { hostOffice } from './office.js'
 import { Scans } from './scans.js'
 import { hostSeer } from './seer.js'
 import { Books } from './shelf.js'
+import { listWorkspaceFiles } from './workspace.js'
+import type { WorkspaceListing } from './workspace.js'
 
 export interface BookSide {
   readonly uploadBytes?: () => number
@@ -30,6 +33,8 @@ export interface BookSide {
   readonly examOf: (sessionId: string) => CourseExam | undefined
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
+  /** 这个 DSH 工作区里能直接导入的文件；工作区不存在就没有。 */
+  readonly workspaceFiles?: (workspaceId: string) => Promise<WorkspaceListing | undefined>
 }
 export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), own?: Parameters<typeof hostSeer>[1], eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
@@ -38,6 +43,10 @@ export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
   used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []), ...(course?.textbooks?.draft ?? [])].some((one) => one.id === id) }),
+  workspaceFiles: async (workspaceId) => {
+    const cwd = workspaceDirectory(ctx, workspaceId)
+    return cwd === undefined ? undefined : listWorkspaceFiles(cwd)
+  },
 })
 
 /** 开课和补书时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */

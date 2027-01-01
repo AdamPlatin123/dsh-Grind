@@ -23,6 +23,8 @@ import { getLocale } from '../text.js'
 export interface StudyHost {
   /** 「学习」里开着的那段对话，不是宿主主区里的那个。 */
   currentSession(): string | undefined
+  /** 主区当前对话所在的工作区；没有当前对话就用第一个。 */
+  workspaceId?(): string | undefined
   /** 还没说过话的空白对话。 */
   isBlank(sessionId: string): boolean
   /** 还在列表里，没归档也没删。 */
@@ -113,6 +115,12 @@ export function homeShown(): () => void {
 export function bindStudyHost(next: StudyHost): () => void {
   host = next
   return () => { if (host === next) host = undefined }
+}
+/** 等宿主读完工作区列表再选；只读，不新建对话，也不改动学习自己的会话。 */
+export async function currentWorkspaceId(): Promise<string | undefined> {
+  if (!host?.workspaceId) return undefined
+  await host.ready()
+  return host?.workspaceId?.()
 }
 
 /** 打开一个新的普通 DSH 对话（给 GPT-SoVITS 安装/排错用）。 */

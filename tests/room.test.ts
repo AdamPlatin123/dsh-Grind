@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 
-import { NoRoomError, openRoom } from '../src/host/room.js'
+import { NoRoomError, openRoom, workspaceDirectory } from '../src/host/room.js'
 
 const services = (extra: Record<string, unknown> = {}) => {
   const select = vi.fn()
@@ -50,6 +50,14 @@ describe('a course has its own conversation', () => {
     expect(create.mock.calls[0]?.[0]).toMatchObject({ meta: { cwd: '/env/e1', origin: 'side' } })
     await expect(openRoom(ctx, 'gone')).rejects.toThrow(NoRoomError)
     expect(mainDirectory).toHaveBeenCalledOnce()
+  })
+  it('resolves a workspace folder for listing with the same rules as opening a room', () => {
+    const mainDirectory = vi.fn((id: string) => `/env/${id}`)
+    const { ctx } = services({ workspaceRegistry: { get: (id: string) => id === 'w1' ? { path: '/work' } : id === 'w2' ? { defaultEnvironmentId: 'e1' } : undefined, environments: { mainDirectory } } })
+    expect(workspaceDirectory(ctx, 'w2')).toBe('/env/e1')
+    expect(workspaceDirectory(ctx, 'w1')).toBe('/work')
+    expect(workspaceDirectory(ctx, 'gone')).toBeUndefined()
+    expect(mainDirectory.mock.calls).toEqual([['e1']])
   })
   it('teaches in a mode where the tutor can call its tools, whatever DSH defaults to', async () => {
     const used = async (usual: string, has: readonly string[] = ['standard']) => {

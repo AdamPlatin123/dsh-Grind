@@ -11,7 +11,7 @@ import { ReturnButton } from '../src/client/layout/return-button.js'
 import { Home } from '../src/client/study/home.js'
 import { ApiError } from '../src/client/request.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
-import { bindStudyHost, closeSample, finishSample, continueAs, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf, Today } from '../src/client/study/today.js'
@@ -693,6 +693,30 @@ describe('host services', () => {
     expect(await createStudyHost(context({ uiSession, workspaces, sessions: { ...sessions, create: picky } }), () => {}).newSession()).toBe('plain')
     await expect(createStudyHost(context({ uiSession, workspaces }), () => {}).newSession()).rejects.toThrow('cannot create')
     await expect(createStudyHost(context({}), () => {}).newSession()).rejects.toThrow(NoWorkspaceError)
+  })
+  it('gives the picker the workspace of the main conversation, or the first one when there is none', () => {
+    expect(createStudyHost(context({ uiSession, workspaces }), () => {}).workspaceId?.()).toBe('w2')
+    const none = { adapter: { current: list({ key: undefined }) } }
+    expect(createStudyHost(context({ uiSession: none, workspaces }), () => {}).workspaceId?.()).toBe('w1')
+    const elsewhere = { adapter: { current: list({ key: 'not-listed' }) } }
+    expect(createStudyHost(context({ uiSession: elsewhere, workspaces }), () => {}).workspaceId?.()).toBe('w1')
+    const empty = { list: list({ items: [], archivedSessionIds: [] }) }
+    expect(createStudyHost(context({ uiSession, workspaces: empty }), () => {}).workspaceId?.()).toBeUndefined()
+  })
+  it('waits for the workspace list before handing a workspace to the picker', async () => {
+    let open!: () => void
+    const waiting = new Promise<void>((resolve) => { open = resolve })
+    const workspaceId = vi.fn(() => 'w1')
+    host({ workspaceId, ready: vi.fn(() => waiting) })
+    let got: string | undefined | 'pending' = 'pending'
+    const asked = currentWorkspaceId()
+    void asked.then((value) => { got = value })
+    await Promise.resolve()
+    expect(got).toBe('pending')
+    expect(workspaceId).not.toHaveBeenCalled()
+    open()
+    expect(await asked).toBe('w1')
+    expect(got).toBe('w1')
   })
   it('takes the course its own conversation, once the host has listed it', async () => {
     const byId: Record<string, unknown> = {}
