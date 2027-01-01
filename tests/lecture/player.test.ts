@@ -518,6 +518,51 @@ describe('播放器', () => {
     player.play()
     expect(phase()).toBe('asking')
   })
+  it('提问时打断后直接作答或跳过，恢复后不再卡死在等作答', () => {
+    const asks = seg(1, [step('想想。', { type: 'ask', question: '几个？', options: ['三', '四'] })])
+    const two = seg(2, [step('下一段。')], { last: true })
+    const hint = seg(3, [step('提示。')], { kind: 'answer', anchor: 's1:0', question: '给个提示', frame: { segmentId: 's1', step: 0 } })
+    const instant = seg(4, [step('对。')], { kind: 'answer', instant: true, anchor: 's1:0' })
+
+    // 听完提示后直接作答，再点继续：不再卡死在 asking，继续播点评和下一段
+    const a = setup([asks, two])
+    a.player.play(); a.finishStep(); a.player.interrupt(); a.player.asked()
+    a.player.load([asks, two, hint])
+    a.finishStep()
+    expect(a.phase()).toBe('answered')
+    a.player.load([{ ...asks, reply: '四' }, two, hint, instant])
+    a.player.play()
+    expect(a.player.getView()).toMatchObject({ phase: 'paused', answerNext: true })
+    a.player.play()
+    expect(a.voice.said.at(-1)).toBe('对。')
+    a.finishStep()
+    expect(a.phase()).toBe('part-end')
+    a.player.play()
+    expect(a.voice.said.at(-1)).toBe('下一段。')
+
+    // 举手没问直接跳过再点取消：有下一段进 part-end，最后一段进 done
+    const b = setup([asks, two])
+    b.player.play(); b.finishStep(); b.player.interrupt()
+    b.player.load([{ ...asks, reply: null }, two])
+    b.player.resume()
+    expect(b.phase()).toBe('part-end')
+    b.player.play()
+    expect(b.voice.said.at(-1)).toBe('下一段。')
+
+    const lastAsk = { ...asks, last: true }
+    const c = setup([lastAsk])
+    c.player.play(); c.finishStep(); c.player.interrupt()
+    c.player.load([{ ...lastAsk, reply: null }])
+    c.player.resume()
+    expect(c.phase()).toBe('done')
+
+    // 重开恢复在提示末尾后直接作答，再点继续同样不卡死
+    const d = setup([asks, two, hint], { segmentId: 's3', step: 0 })
+    expect(d.phase()).toBe('answered')
+    d.player.load([{ ...asks, reply: '四' }, two, hint, instant])
+    d.player.play()
+    expect(d.player.getView()).toMatchObject({ phase: 'paused', answerNext: true })
+  })
   it('讲了一会儿按上一步是重讲这一步，再按才退回去，并擦掉后面的内容', () => {
     const { player, run, finishStep } = setup([seg(1, [step('甲。', write('a')), step('乙。', write('b')), step('丙。')])])
     player.play(); finishStep()

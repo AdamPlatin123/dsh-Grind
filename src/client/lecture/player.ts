@@ -190,7 +190,7 @@ export class LecturePlayer {
     this.#settle(index); this.#since = at.since
     if (at.experiment) { this.#elapsed = at.experiment.elapsed; this.#duration = at.experiment.duration }
     if (at.finished) {
-      this.#phase = at.phase === 'asking' ? 'asking' : this.#restPhase()
+      this.#phase = this.#restPhase()
       this.#breathe()
     } else {
       this.#finished = false
