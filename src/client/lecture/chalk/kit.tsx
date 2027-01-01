@@ -74,7 +74,7 @@ function other(peer: Chalk | undefined, zh: boolean, mine: readonly Frame[]): Re
 
 const keyOf = ({ of, name }: Dial): string => (of ? of + '.' + name : name)
 
-export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: ChalkViewProps): ReactNode {
+export function View({ scene, peer, zh, narrow, hidden, cover, over, edit, pick }: ChalkViewProps): ReactNode {
   const { host, width } = useWidth(narrow)
   const root = useId().replace(/[^\w-]/g, '')
   const w = Math.max(280, Math.min(680, Math.round(width || (narrow ? 350 : 640))))
@@ -91,6 +91,8 @@ export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: Cha
   // 点名猜哪个读数，不是要点亮图上哪一件
   const focus = (scene.focus ?? []).filter((name) => !board.reads.some(({ id }) => id === name.replace('.', '/')))
 
+  // 没说到的里头，只有正在求的那个挂着「?」
+  const listed = board.reads.filter(({ id, first }) => hidden || !cover?.includes(id) || (first && !over))
   const turn = (values: ReadonlyMap<Dial, number>): void => {
     const vars = scene.vars?.map((knob) => ({ ...knob, value: [...values].find(([dial]) => !dial.of && dial.name === knob.name)?.[1] ?? knob.value }))
     const sets = new Map<string, Record<string, number>>()
@@ -159,7 +161,7 @@ export function View({ scene, peer, zh, narrow, hidden, cover, edit, pick }: Cha
           onPointerUp={() => { held.current = undefined }} onPointerCancel={() => { held.current = undefined }} onKeyDown={(event) => nudge(event, mark, panel)} />
       })}
     </svg>
-    {board.reads.length > 0 && <div className="dt2-kit-reads">{board.reads.map(({ id, text, value, unit, options }) =>
+    {listed.length > 0 && <div className="dt2-kit-reads">{listed.map(({ id, text, value, unit, options }) =>
       <span key={id}><Term text={text} />{' = '}<b>{hidden || cover?.includes(id) ? '?' : options?.[value] ?? shown(value) + (unit ? ' ' + unit : '')}</b></span>)}</div>}
     {edit && own.length > 0 && <div className="dt2-kit-dials">
       {own.slice(0, 3).map(slider)}

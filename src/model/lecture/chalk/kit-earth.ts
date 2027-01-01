@@ -66,7 +66,7 @@ export const EARTH: readonly Material[] = [
   }),
   material<{ how: string }>({
     name: 'folds-and-faults', title: ['褶皱和断层：看地层怎么认', 'Folds and faults'], course: 'earth and sky',
-    cue: /褶皱|(?:背|向)斜|断层|(?:地垒|地堑)|地质构造|岩层.{0,6}(?:弯|新老|倾)|地形倒置|\bfolds?\b.{0,16}(?:rock|layer|strata|anticline)|anticline|syncline|(?:normal|reverse|strike[- ]slip) fault/i,
+    cue: /褶皱|背斜|(?<!方)向斜(?!上|下|面|坡|抛|率)|断层|(?:地垒|地堑)|地质构造|岩层.{0,6}(?:弯|新老|倾)|地形倒置|\bfolds?\b.{0,16}(?:rock|layer|strata|anticline)|anticline|syncline|(?:normal|reverse|strike[- ]slip) fault/i,
     shows: 'flat layers, then bent or broken, then worn down to a level surface: what comes out in the middle — the oldest or the youngest — tells an arch from a trough',
     inputs: { how: { value: 'anticline', pick: ['anticline', 'syncline', 'normal fault', 'reverse fault'] } }, end: ({ how }) => (how.endsWith('fault') ? 1 : 2),
     parts: ({ how }, z) => {

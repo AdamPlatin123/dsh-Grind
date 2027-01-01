@@ -14,7 +14,7 @@ import { playhead } from '../../../model/lecture/chalk/track.js'
 import { whatIf } from '../../../model/lecture/chalk/prepare.js'
 import { changes, Parameter, Prediction, Scrub, Rewrite } from './controls.js'
 import { Track } from './track.js'
-import { coveredReads } from '../../../model/lecture/chalk/kit-said.js'
+import { coveredReads, partOver } from '../../../model/lecture/chalk/kit-said.js'
 import { amplifierDetail, previewOf, unsolvedYet, withholdResult } from './withheld.js'
 import { currentChange } from './current-change.js'
 import { renderers } from './registry.js'
@@ -246,7 +246,7 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   }
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
-  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} guess={proposed}
+  const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} over={partOver(playback.beats,item.beat,playback.active)} guess={proposed}
     previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}

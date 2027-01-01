@@ -50,7 +50,7 @@ export const DIGITAL: readonly Material[] = [
     name: 'decoder-mux', title: ['译码器和数据选择器：地址选中哪一路', 'Decoder and multiplexer'], course: 'digital logic',
     cue: /译码器|数据选择器|多路(?:选择|复用)器|地址(?:端|输入).{0,8}(?:选|译码)|74\s*(?:LS|HC)?\s*(?:138|139|151|153)|decoder|(?:de)?multiplexer|\bMUX\b|select(?:or)? lines?/i,
     shows: 'the block with its address lines and all its numbered lines: a decoder puts a 1 on just the addressed output, a multiplexer passes just the addressed input on',
-    inputs: { how: { value: 'decoder', pick: ['decoder', 'mux'] }, address: { value: '101', is: 'the address bits, highest first, 1 to 3' }, data: { value: '01101001', opt: true, is: 'for a multiplexer: the inputs D0, D1, … in order' } },
+    inputs: { how: { value: 'decoder', pick: ['decoder', 'mux'] }, address: { value: '101', is: 'the address bits, highest first, 1 to 3' }, data: { value: '01101001', opt: true, is: 'give it for a multiplexer: the inputs D0, D1, … in order', need: ({ how }) => how === 'mux' } },
     check: ({ how, address, data }) => (!bitsOk(address, 1, 3) ? 'the address is 1 to 3 bits' : how === 'mux' && !bitsOk(data, 2 ** address.length, 2 ** address.length) ? `data needs ${2 ** address.length} bits for this address` : undefined),
     parts: ({ how, address, data }, z) => {
       const n = address.length, N = 2 ** n, at = parseInt(address, 2), mux = how === 'mux', h = Math.max(2.6, N * 0.62 + 0.2), y = (i: number): number => ((N - 1) / 2 - i) * 0.62, side = mux ? -1 : 1, value = mux ? Number(data[at]) : 1
@@ -66,7 +66,7 @@ export const DIGITAL: readonly Material[] = [
     name: 'flip-wave', title: ['触发器波形：只在时钟沿上变', 'Flip-flop waveforms'], course: 'digital logic',
     cue: /(?:JK|RS|SR|T|D)\s*触发器|触发器.{0,10}(?:波形|时序|次态|状态)|(?:上升|下降)沿触发|次态方程|(?:JK|SR|T|D)[- ]?(?:type )?flip[- ]?flop|(?:rising|falling)[- ]edge|timing diagram/i,
     shows: 'clock, inputs and Q below each other: Q looks at the inputs only at the marked edge of the clock and keeps its value until the next one',
-    inputs: { how: { value: 'JK', pick: ['D', 'T', 'JK', 'SR'] }, a: { value: '1011', is: 'D, T, J or S in each clock period' }, b: { value: '0110', opt: true, is: 'K or R in each clock period' }, start: num(0, 0, 1, ['一开始 Q', 'Q at the start'], { step: 1, opt: true }), edge: { value: 'rising', pick: ['rising', 'falling'], opt: true } }, end: ({ a }) => Math.max(1, a.length),
+    inputs: { how: { value: 'JK', pick: ['D', 'T', 'JK', 'SR'] }, a: { value: '1011', is: 'D, T, J or S in each clock period' }, b: { value: '0110', opt: true, is: 'give it for JK and SR: K or R in each clock period', need: ({ how }) => how === 'JK' || how === 'SR' }, start: num(0, 0, 1, ['一开始 Q', 'Q at the start'], { step: 1, opt: true }), edge: { value: 'rising', pick: ['rising', 'falling'], opt: true } }, end: ({ a }) => Math.max(1, a.length),
     check: ({ how, a, b }) => { const two = how === 'JK' || how === 'SR'; return !bitsOk(a, 2, 10) || (two && (!bitsOk(b, 2, 10) || a.length !== b.length)) ? 'write 2 to 10 bits for each input, the same number for both' : how === 'SR' && [...a].some((bit, i) => bit === '1' && b[i] === '1') ? 'S and R must not be 1 together' : undefined },
     parts: ({ how, a, b, start, edge }, z) => {
       const n = a.length, two = how === 'JK' || how === 'SR', A = [...a].map(Number), B = [...b].map(Number), Q = flipRun(how, A, two ? B : [], Math.round(start)), rise = edge === 'rising', names = ['CP', ...(two ? [...how] : [how]), 'Q'], y = (k: number): number => -k * 1.1, H = 0.62, at = (k: number): number => k + 0.5
@@ -83,7 +83,7 @@ export const DIGITAL: readonly Material[] = [
   }),
   material<{ pattern: string; stream: string; overlap: string }>({
     name: 'sequence-states', title: ['序列检测器的状态图', 'State diagram of a sequence detector'], course: 'digital logic',
-    cue: /序列检测|状态(?:图|转换图|转移图).{0,12}(?:检测|时序|米利|摩尔)|(?:米利|摩尔|Mealy|Moore)\s*(?:型|机)?|检测\s*[01]{3,}|sequence detector|state (?:diagram|machine).{0,20}(?:detect|sequence|mealy|moore)|finite state machine/i,
+    cue: /序列检测|状态(?:图|转换图|转移图).{0,12}(?:检测|时序|米利|摩尔)|(?:米利|摩尔)\s*(?:型(?:电路|时序|状态)?|机)|\b(?:Mealy|Moore)\b|检测\s*[01]{3,}|sequence detector|state (?:diagram|machine).{0,20}(?:detect|sequence|mealy|moore)|finite state machine/i,
     shows: 'one state for each number of bits that already fit, arrows labelled input/output, and the input stream run through it bit by bit',
     inputs: { pattern: { value: '1011', is: 'the bits to look for, 2 to 5' }, stream: { value: '1011011', is: 'the bits that come in' }, overlap: { value: 'yes', pick: ['yes', 'no'], opt: true } }, end: ({ stream }) => Math.max(1, stream.length),
     check: ({ pattern, stream }) => (!bitsOk(pattern, 2, 5) ? 'the pattern is 2 to 5 bits' : !bitsOk(stream, 1, 12) ? 'the stream is 1 to 12 bits' : undefined),

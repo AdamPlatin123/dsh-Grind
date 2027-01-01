@@ -1,6 +1,6 @@
 /** 自动控制：二阶阶跃、稳态误差、根轨迹、伯德图、奈奎斯特图、劳斯表、框图化简。 */
 import { neat, num, p, range, said, through } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
@@ -142,7 +142,7 @@ export const CONTROL: readonly Material[] = [
     name: 'block-reduce', title: ['框图化简：几个框并成一个', 'Reducing a block diagram'], course: 'signals and control',
     cue: /(?:方)?框图.{0,8}(?:化简|等效|变换)|结构图.{0,8}(?:化简|等效)|(?:串联|并联|反馈)(?:环节|连接).{0,8}(?:传递函数|等效)|闭环传递函数|block diagram|(?:closed[- ]loop )?transfer function.{0,16}(?:series|parallel|feedback)/i,
     shows: 'two blocks in series, side by side or in a feedback loop, and below them the single block that does the same: product, sum or G/(1 ± GH)',
-    inputs: { how: { value: 'feedback', pick: ['series', 'parallel', 'feedback', 'positive feedback'] }, G: { value: 'G', is: 'name of the first block' }, H: { value: 'H', is: 'name of the second block' }, g: num(10, -1e6, 1e6, ['G 的数值', 'value of G'], { step: 1, opt: true }), h: num(0.4, -1e6, 1e6, ['H 的数值', 'value of H'], { step: 0.1, opt: true }) }, end: 1,
+    inputs: { how: { value: 'feedback', pick: ['series', 'parallel', 'feedback', 'positive feedback'] }, G: { value: 'G', is: 'name of the first block' }, H: { value: 'H', is: 'name of the second block' }, g: num(10, -1e6, 1e6, ['G 的数值', 'value of G'], { step: 1, opt: true, unsaid: NONE }), h: num(0.4, -1e6, 1e6, ['H 的数值', 'value of H'], { step: 0.1, opt: true, unsaid: NONE }) }, end: 1,
     check: ({ how, g, h }) => (how === 'feedback' && Math.abs(1 + g * h) < 1e-9 ? '1 + GH is zero' : how === 'positive feedback' && Math.abs(1 - g * h) < 1e-9 ? '1 − GH is zero' : undefined),
     parts: ({ how, G, H, g, h }, z) => {
       const back = how.endsWith('feedback'), plus = how === 'positive feedback', whole = how === 'series' ? `${G}·${H}` : how === 'parallel' ? `${G} + ${H}` : `${G} / (1 ${plus ? '−' : '+'} ${G}·${H})`, value = how === 'series' ? g * h : how === 'parallel' ? g + h : g / (1 + (plus ? -1 : 1) * g * h), box = (id: string, x: number, y: number, text: string, tone: string): Part => p('box', id, { x, y, w: 1.3, h: 0.75, square: true, fill: true, tone, text }), go = (id: string, x: number, y: number, x2: number, y2: number): Part => p('arrow', id, { x, y, x2, y2, tone: 'ink' }), line = (id: string, points: string[]): Part => p('poly', id, { points, open: true, tone: 'ink' }), mix = (x: number, y: number): Part[] => [p('circle', 'mix', { x, y, r: 0.24, tone: 'ink' }), p('text', 'sum', { x, y, text: 'Σ', tone: 'ink' })]
@@ -150,7 +150,7 @@ export const CONTROL: readonly Material[] = [
         : [go('a', -3.4, 1.85, -2.16, 1.85), ...mix(-1.9, 1.85), p('text', 'sign', { x: -2.2, y: 1.38, text: plus ? '+' : '−', tone: 'hot', big: true }), go('b', -1.65, 1.85, -0.67, 1.85), box('bG', 0, 1.85, G, 'blue'), go('c', 0.66, 1.85, 3.4, 1.85), line('d', ['2,1.85', '2,0.55']), go('e', 2, 0.55, 0.67, 0.55), box('bH', 0, 0.55, H, 'hot'), line('f', ['-0.66,0.55', '-1.9,0.55']), go('g', -1.9, 0.55, -1.9, 1.59)]
       return [
         p('space', 'sheet', { x: [-3.6, 3.6], y: [-2.1, 2.5] }), ...before, p('text', 'same', { x: 0, y: -0.35, text: z('和这一个框一样', 'the same as one block'), tone: 'muted', show: 1 }), go('in', -3.4, -1.3, -1.67, -1.3), p('box', 'one', { x: 0, y: -1.3, w: 3.3, h: 0.9, square: true, fill: true, tone: 'green', text: whole, show: 1 }), go('out', 1.67, -1.3, 3.4, -1.3),
-        p('read', 'value', { is: neat(value), text: z(`${G} = ${said(g)}，${H} = ${said(h)} 时等于`, `with ${G} = ${said(g)}, ${H} = ${said(h)}`), show: 1, ask: true }), ...(back ? [p('read', 'loop', { is: neat(g * h), text: z('环路增益 GH', 'loop gain GH'), show: 1 })] : []),
+        ...(has(value) ? [p('read', 'value', { is: neat(value), text: z(`${G} = ${said(g)}，${H} = ${said(h)} 时等于`, `with ${G} = ${said(g)}, ${H} = ${said(h)}`), show: 1, ask: true })] : []), ...(back && has(value) ? [p('read', 'loop', { is: neat(g * h), text: z('环路增益 GH', 'loop gain GH'), show: 1 })] : []),
       ]
     },
   }),

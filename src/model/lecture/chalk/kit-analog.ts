@@ -1,6 +1,6 @@
 /** 电路：三要素法、电源等效、最大功率、频率响应、运放、迟滞比较、稳压管、负反馈、直流电源、交越失真。 */
 import { neat, num, p, range, through } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 /** 一个方块电阻，横着或竖着，字写在旁边。 */
@@ -12,7 +12,7 @@ const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
 /** 运放五种接法的输出。 */
 export function opampOut(how: string, a: number, b: number, r: number, f: number, rail: number): { ideal: number; out: number } {
   const g = f / r, ideal = how === 'inverting' ? -g * a : how === 'noninverting' ? (1 + g) * a : how === 'follower' ? a : how === 'summing' ? -g * (a + b) : g * (b - a)
-  return { ideal, out: Math.max(-rail, Math.min(rail, ideal)) }
+  return { ideal, out: has(rail) ? Math.max(-rail, Math.min(rail, ideal)) : ideal }
 }
 
 export const ANALOG: readonly Material[] = [
@@ -71,7 +71,7 @@ export const ANALOG: readonly Material[] = [
       return [
         p('axes', 'gain', { x: [from, to], y: [floor, 8], xLabel: 'lg f', yLabel: 'dB' }), p('curve', 'g', { y: dB('x'), from, to, tone: 'blue', thick: true, in: 'gain' }), p('line', 'c1', { x: neat(mid), y: floor, x2: neat(mid), y2: 0, tone: 'green', dash: true, in: 'gain' }), p('dot', 'corner', { x: neat(mid), y: -3.0103, tone: 'green', in: 'gain' }), p('text', 'n3', { x: neat(mid + (low ? -0.12 : 0.12)), y: neat(floor * 0.3), side: low ? 'left' : 'right', text: '−3 dB', tone: 'green', in: 'gain' }), p('dot', 'here', { x: 'log(f)', y: dB('log(f)'), tone: 'hot', hollow: true, in: 'gain' }),
         p('axes', 'phase', { x: [from, to], y: low ? [-100, 10] : [-10, 100], xLabel: 'lg f', yLabel: '°' }), p('curve', 'h', { y: turn('x'), from, to, tone: 'violet', thick: true, in: 'phase' }), p('line', 'c2', { x: neat(mid), y: low ? -45 : 0, x2: neat(mid), y2: low ? 0 : 45, tone: 'green', dash: true, in: 'phase' }), p('dot', 'there', { x: 'log(f)', y: turn('log(f)'), tone: 'hot', in: 'phase' }),
-        p('read', 'fc', { is: short(corner), text: z('截止频率', 'corner frequency'), unit: 'Hz', ask: true }), p('read', 'A', { is: dB('log(f)'), text: z('这个频率的增益', 'gain at this frequency'), unit: 'dB' }), p('read', 'keep', { is: `100*10^((${dB('log(f)')})/20)`, text: z('幅度剩下', 'amplitude left'), unit: '%' }),
+        p('read', 'fc', { is: short(corner), text: z('截止频率', 'corner frequency'), unit: 'Hz', ask: true }), p('read', 'A', { is: `round(1e9*${dB('log(f)')})/1e9`, text: z('这个频率的增益', 'gain at this frequency'), unit: 'dB' }), p('read', 'keep', { is: `100*10^((${dB('log(f)')})/20)`, text: z('幅度剩下', 'amplitude left'), unit: '%' }),
       ]
     },
   }),
@@ -79,7 +79,7 @@ export const ANALOG: readonly Material[] = [
     name: 'opamp-kinds', title: ['运放几种接法的输出', 'The output of common op-amp circuits'], course: 'circuits',
     cue: /运(?:算)?放(?:大器)?.{0,14}(?:反相|同相|加法|减法|差分|跟随|放大倍数|输出)|反相(?:比例|放大|加法)|同相(?:比例|放大)|电压跟随器|虚短|虚断|op[- ]?amp|(?:non-?)?inverting amplifier|summing amplifier|difference amplifier|voltage follower|virtual (?:short|ground)/i,
     shows: 'the circuit drawn for the kind asked about with its resistors, and the output it gives: the two inputs stay equal, no current goes in, and the supply sets the limit',
-    inputs: { how: { value: 'inverting', pick: ['inverting', 'noninverting', 'follower', 'summing', 'difference'] }, a: num(0.5, -100, 100, ['输入 u₁', 'input u₁'], { step: 0.1, unit: 'V' }), b: num(0.3, -100, 100, ['输入 u₂（加法、减法用）', 'input u₂'], { step: 0.1, unit: 'V', opt: true }), r: num(10, 0.001, 1e6, ['输入电阻', 'input resistor'], { step: 1, unit: 'kΩ' }), f: num(50, 0.001, 1e6, ['反馈电阻', 'feedback resistor'], { step: 1, unit: 'kΩ' }), rail: num(12, 0.1, 1000, ['电源 ±', 'supply ±'], { step: 1, unit: 'V', opt: true }) }, end: 1,
+    inputs: { how: { value: 'inverting', pick: ['inverting', 'noninverting', 'follower', 'summing', 'difference'] }, a: num(0.5, -100, 100, ['输入 u₁', 'input u₁'], { step: 0.1, unit: 'V' }), b: num(0.3, -100, 100, ['输入 u₂（加法、减法用）', 'input u₂'], { step: 0.1, unit: 'V', opt: true, is: 'give it for summing and difference', need: ({ how }) => how === 'summing' || how === 'difference' }), r: num(10, 0.001, 1e6, ['输入电阻', 'input resistor'], { step: 1, unit: 'kΩ' }), f: num(50, 0.001, 1e6, ['反馈电阻', 'feedback resistor'], { step: 1, unit: 'kΩ' }), rail: num(12, 0.1, 1000, ['电源 ±', 'supply ±'], { step: 1, unit: 'V', opt: true, unsaid: NONE }) }, end: 1,
     parts: ({ how, a, b, r, f, rail }, z) => {
       const { ideal, out } = opampOut(how, a, b, r, f, rail), two = how === 'summing' || how === 'difference', plus = how === 'noninverting' || how === 'follower', u1 = 'u₁ = {a} V', u2 = 'u₂ = {b} V', pin = (id: string, x: number, y: number, text: string, tone = 'blue'): Part[] => [p('circle', id, { x, y, r: 0.07, tone }), p('text', `${id}t`, { x: x - 0.12, y, side: 'left', text, tone })]
       return [
@@ -95,7 +95,7 @@ export const ANALOG: readonly Material[] = [
   }),
   material<{ low: number; high: number; A: number; noise: number }>({
     name: 'schmitt', title: ['迟滞比较器：两个阈值挡住抖动', 'A comparator with two thresholds'], course: 'circuits',
-    cue: /迟滞(?:比较器)?|滞回|施密特|(?:单限|双限|窗口)比较器|上(?:限|门限)阈值|回差|schmitt|hysteresis.{0,16}(?:comparator|threshold|trigger)|comparator with/i,
+    cue: /迟滞(?:比较器)?|滞回|施密特(?:触发|电路|反相)|(?:单限|双限|窗口)比较器|上(?:限|门限)阈值|回差|schmitt (?:trigger|inverter)|hysteresis.{0,16}(?:comparator|threshold|trigger)|comparator with/i,
     shows: 'a shaky input with an upper and a lower threshold, and the output that only flips up above the one and back below the other, so small wiggles do nothing',
     inputs: { low: num(-1, -50, 50, ['下阈值', 'lower threshold'], { step: 0.1, unit: 'V' }), high: num(1, -50, 50, ['上阈值', 'upper threshold'], { step: 0.1, unit: 'V' }), A: num(3, 0.1, 100, ['输入幅度', 'input amplitude'], { step: 0.1, unit: 'V' }), noise: num(0.6, 0, 20, ['抖动', 'noise'], { step: 0.1, unit: 'V', opt: true }) },
     check: ({ low, high, A, noise }) => (low >= high ? 'the upper threshold has to be above the lower one' : noise > A ? 'the noise is larger than the signal' : undefined),
@@ -118,7 +118,7 @@ export const ANALOG: readonly Material[] = [
       const knee = Uz * (R + load) / load, on = U > knee, out = on ? Uz : U * load / (R + load), I = (U - out) / R, IL = out / load, wide = neat(Math.max(knee * 2, U * 1.15))
       return [
         p('axes', 'plane', { x: [0, wide], y: [0, neat(Uz * 1.4)], xLabel: z('输入 V', 'input, V'), yLabel: z('输出 V', 'output, V') }), p('curve', 'o', { y: 'min(Uz,x*load/(R+load))', from: 0, to: wide, tone: 'blue', thick: true }), p('line', 'knee', { x: neat(knee), y: 0, x2: neat(knee), y2: 'Uz', tone: 'green', dash: true }), p('text', 'nKnee', { x: neat(knee), y: 'Uz', side: 'above', text: z('从这儿开始稳住', 'steady from here'), tone: 'green' }), p('dot', 'here', { x: 'U', y: 'min(Uz,U*load/(R+load))', tone: 'hot', hollow: true, move: ['U'] }),
-        p('read', 'out', { is: neat(out), text: z('输出', 'output'), unit: 'V' }), p('read', 'Iz', { is: neat(Math.max(0, (I - IL) * 1000)), text: z('稳压管电流', 'Zener current'), unit: 'mA', ask: true }), p('read', 'IL', { is: neat(IL * 1000), text: z('负载电流', 'load current'), unit: 'mA' }),
+        p('read', 'out', { is: neat(out), text: z('输出', 'output'), unit: 'V' }), p('read', 'Iz', { is: neat(I - IL > I * 1e-9 ? (I - IL) * 1000 : 0), text: z('稳压管电流', 'Zener current'), unit: 'mA', ask: true }), p('read', 'IL', { is: neat(IL * 1000), text: z('负载电流', 'load current'), unit: 'mA' }),
       ]
     },
   }),
@@ -141,15 +141,15 @@ export const ANALOG: readonly Material[] = [
     name: 'supply-chain', title: ['直流稳压电源：四步把交流变平', 'From mains to steady DC in four steps'], course: 'circuits',
     cue: /直流(?:稳压)?电源|(?:整流|滤波).{0,8}稳压|桥式整流.{0,10}(?:滤波|输出)|(?:78|79)\d\d|DC power supply|rectif.{0,16}(?:filter|regulat|smooth)|linear regulator/i,
     shows: 'the same voltage after each stage on one pair of axes: from the transformer, after the bridge, after the capacitor and after the regulator, flatter every time',
-    inputs: { U2: num(12, 1, 400, ['变压器次级有效值', 'secondary, rms'], { step: 0.5, unit: 'V' }), ripple: num(3, 0.1, 100, ['纹波高低差', 'ripple, top to bottom'], { step: 0.1, unit: 'V', opt: true }), out: num(9, 0.5, 400, ['稳压输出', 'regulated output'], { step: 0.5, unit: 'V' }) }, end: 3,
+    inputs: { U2: num(12, 1, 400, ['变压器次级有效值', 'secondary, rms'], { step: 0.5, unit: 'V' }), ripple: num(3, 0.1, 100, ['纹波高低差', 'ripple, top to bottom'], { step: 0.1, unit: 'V', opt: true, unsaid: NONE }), out: num(9, 0.5, 400, ['稳压输出', 'regulated output'], { step: 0.5, unit: 'V' }) }, end: 3,
     check: ({ U2, ripple, out }) => { const peak = U2 * Math.SQRT2; return ripple > peak * 0.7 ? 'that ripple is too large for this voltage' : out > peak - ripple ? 'the regulator needs more at its input than it gives; lower the output' : undefined },
     parts: ({ U2, ripple, out }, z) => {
-      const peak = U2 * Math.SQRT2, N = 240, t = range(N + 1).map((i) => i / N * 4 * Math.PI), full = t.map((x) => Math.abs(Math.sin(x)) * peak), fall = Math.log(peak / (peak - ripple)) / (Math.PI * 0.85)
+      const peak = U2 * Math.SQRT2, N = 240, t = range(N + 1).map((i) => i / N * 4 * Math.PI), full = t.map((x) => Math.abs(Math.sin(x)) * peak), fall = Math.log(peak / (peak - (ripple || peak * 0.18))) / (Math.PI * 0.85)
       let held = peak * 0.97
       const flat = full.map((v, i) => (held = Math.max(v, held * Math.exp(-fall * (i ? t[i]! - t[i - 1]! : 0))))), line = (list: readonly number[]): string[] => through(list.map((v, i) => [i / N * 2, v] as const).filter((_, i) => i % 2 === 0)), names = z('变压器出来|整流后|电容滤波后|稳压后', 'after the transformer|after the bridge|after the capacitor|after the regulator').split('|')
       return [
         p('axes', 'plane', { x: [0, 2.17], y: [neat(-peak * 1.15), neat(peak * 1.35)], xLabel: z('时间', 'time'), yLabel: 'V' }), p('poly', 's0', { points: line(t.map((x) => Math.sin(x) * peak)), open: true, tone: 'muted', dash: true }), p('poly', 's1', { points: line(full), open: true, tone: 'blue', thick: true, show: 1, hide: 2 }), p('poly', 's1b', { points: line(full), open: true, tone: 'muted', dash: true, show: 2 }), p('poly', 's2', { points: line(flat), open: true, tone: 'hot', thick: true, show: 2 }), p('line', 's3', { x: 0, y: 'out', x2: 2, y2: 'out', tone: 'green', thick: true, show: 3 }),
-        ...names.map((text, i) => p('text', `n${i}`, { x: 1, y: neat(peak * 1.2), text, tone: ['ink', 'blue', 'hot', 'green'][i]!, show: i, ...(i < 3 ? { hide: i + 1 } : {}) })), p('read', 'peak', { is: neat(peak), text: z('峰值', 'peak'), unit: 'V', show: 1 }), p('read', 'mean', { is: neat(U2 * 2 * Math.SQRT2 / Math.PI), text: z('整流后平均', 'mean after the bridge'), unit: 'V', show: 1, ask: true }), p('read', 'after', { is: neat(peak - ripple / 2), text: z('滤波后大约', 'after the capacitor about'), unit: 'V', show: 2 }), p('read', 'out', { is: 'out', text: z('输出', 'output'), unit: 'V', show: 3 }),
+        ...names.map((text, i) => p('text', `n${i}`, { x: 1, y: neat(peak * 1.2), text, tone: ['ink', 'blue', 'hot', 'green'][i]!, show: i, ...(i < 3 ? { hide: i + 1 } : {}) })), p('read', 'peak', { is: neat(peak), text: z('峰值', 'peak'), unit: 'V', show: 1 }), p('read', 'mean', { is: neat(U2 * 2 * Math.SQRT2 / Math.PI), text: z('整流后平均', 'mean after the bridge'), unit: 'V', show: 1, ask: true }), ...(has(ripple) ? [p('read', 'after', { is: neat(peak - ripple / 2), text: z('滤波后大约', 'after the capacitor about'), unit: 'V', show: 2 })] : []), p('read', 'out', { is: 'out', text: z('输出', 'output'), unit: 'V', show: 3 }),
       ]
     },
   }),

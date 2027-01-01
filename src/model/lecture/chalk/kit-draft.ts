@@ -5,6 +5,9 @@ import type { Part } from './types.js'
 
 const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
 type XY = readonly [number, number]
+/** 粗牙螺距：不写螺距的螺纹就是它。 */
+const COARSE = [[1, 0.25], [1.6, 0.35], [2, 0.4], [2.5, 0.45], [3, 0.5], [4, 0.7], [5, 0.8], [6, 1], [8, 1.25], [10, 1.5], [12, 1.75], [16, 2], [22, 2.5], [27, 3], [33, 3.5], [39, 4], [45, 4.5], [52, 5], [60, 5.5]] as const
+const coarse = (d: number): number => COARSE.find(([size]) => size >= d)?.[1] ?? 6
 const pts = (list: readonly XY[]): string[] => list.map(([x, y]) => `${neat(x)},${neat(y)}`)
 const ring = (cx: number, cy: number, r: number, from = 0, to = 360, n = 60): XY[] => range(n + 1).map((i) => { const a = (from + (to - from) * i / n) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)] })
 /** 剖面线：把一块矩形打上 45° 细线。 */
@@ -63,7 +66,7 @@ export const DRAFT: readonly Material[] = [
   }),
   material<{ d: number[]; l: number[]; bore: number }>({
     name: 'stepped-shaft', title: ['阶梯轴、套筒和剖视', 'A stepped shaft or sleeve'], course: 'engineering drawing',
-    cue: /阶梯轴|轴类零件|套筒|(?:半|全|局部)?剖(?:视|面)图?|剖面线|回转体.{0,6}(?:视图|投影)|stepped shaft|section(?:al|ed)? view|half section|hatching|\bsleeve\b|\bbushing\b/i,
+    cue: /阶梯轴|轴类零件|套筒|(?:半|全|局部)剖|剖视|(?:移出|重合)(?:剖面|断面)|断面图|剖面线|回转体.{0,6}(?:视图|投影)|stepped shaft|section(?:al|ed)? view|half section|hatching|\bsleeve\b|\bbushing\b/i,
     shows: 'the front view with every step at its real size and the end view as circles; with a bore the upper half is cut open and hatched, the lower half stays as seen from outside',
     inputs: { d: { value: [30, 45, 25], most: 6, is: 'diameters of the steps from left to right in mm' }, l: { value: [25, 50, 30], most: 6, is: 'lengths of the steps in mm' }, bore: num(0, 0, 1000, ['内孔直径', 'bore'], { step: 1, unit: 'mm', opt: true }) },
     check: ({ d, l, bore }) => (d.length !== l.length ? 'give one length for each diameter' : [...d, ...l].some((v) => v <= 0) ? 'sizes are positive' : bore >= Math.min(...d) ? 'the bore is wider than the thinnest step' : Math.max(...l, ...d) / Math.min(...l, ...d) > 12 ? 'the sizes differ too much to draw on one sheet' : undefined),
@@ -79,9 +82,9 @@ export const DRAFT: readonly Material[] = [
   }),
   material<{ how: string; d: number; pitch: number }>({
     name: 'thread-lines', title: ['螺纹的画法：粗线和细线各是什么', 'How a thread is drawn'], course: 'engineering drawing',
-    cue: /螺纹|(?:大|小|中)径|螺距|螺(?:栓|钉|母|孔).{0,8}(?:画法|连接|规定)|\bM\d{1,2}\b|screw thread|thread(?:ed)? (?:drawing|hole|pitch)|(?:major|minor) diameter/i,
+    cue: /螺纹|(?:大|小|中)径|螺距|螺(?:栓|钉|母|孔).{0,8}(?:画法|连接|规定)|(?:螺(?:栓|钉|母|纹|孔|柱)|bolt|screw|nut)\s*M\d{1,2}|M\d{1,2}\s*(?:的)?(?:螺|粗牙|细牙|×\s*\d)|screw thread|thread(?:ed)? (?:drawing|hole|pitch)|(?:major|minor) diameter/i,
     shows: 'side and end view: on a bolt the major diameter is thick and the minor thin, in a hole it is the other way round, and where they are screwed together the bolt wins',
-    inputs: { how: { value: 'external', pick: ['external', 'internal', 'joined'] }, d: num(20, 1, 300, ['公称直径', 'nominal diameter'], { step: 1, unit: 'mm' }), pitch: num(2.5, 0.2, 12, ['螺距', 'pitch'], { step: 0.25, unit: 'mm', opt: true }) },
+    inputs: { how: { value: 'external', pick: ['external', 'internal', 'joined'] }, d: num(20, 1, 300, ['公称直径', 'nominal diameter'], { step: 1, unit: 'mm' }), pitch: num(2.5, 0.2, 12, ['螺距', 'pitch'], { step: 0.25, unit: 'mm', opt: true, unsaid: ({ d }) => coarse(d), is: 'the coarse one when left out' }) },
     check: ({ d, pitch }) => (pitch > d / 3 ? 'the pitch is too large for this diameter' : undefined),
     parts: ({ how, d, pitch }, z) => {
       const out = how === 'external', both = how === 'joined', a = 1, b = 0.85, minor = d - 1.0825 * pitch, big = (id: string, x: number, y: number, x2: number, y2: number, thick: boolean, tone: string): Part => p('line', id, { x, y, x2, y2, tone, ...(thick ? { thick: true } : { thin: true }) }), pair = (id: string, x: number, x2: number, bolt: boolean): Part[] => [1, -1].flatMap((s) => [big(`${id}M${s}`, x, s * a, x2, s * a, bolt, bolt ? 'blue' : 'hot'), big(`${id}m${s}`, x, s * b, x2, s * b, !bolt, bolt ? 'blue' : 'hot')]), block = (from: number, to: number, r: number, id: string): Part[] => [...hatch(`${id}u`, from, r, to, 1.7, 0.28, { tone: 'muted' }), ...hatch(`${id}d`, from, -1.7, to, -r, 0.28, { tone: 'muted' })]

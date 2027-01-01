@@ -5,7 +5,7 @@
 import { filled, formula, shown } from './kit-expr.js'
 import { fitted, widened } from './kit-fit.js'
 import { materialLine, materialOf, materials } from './kit-shelf.js'
-import type { Input, Say, Value } from './kit-types.js'
+import { has, type Given, type Input, type Say, type Value } from './kit-types.js'
 import type { Chalk, Field, Knob, Part } from './types.js'
 
 export interface Pt { readonly x: number; readonly y: number }
@@ -36,11 +36,10 @@ export class KitError extends Error {}
 const wrong = (message: string): never => { throw new KitError(message) }
 const listOf = (field: Field | undefined): (string | number)[] => (Array.isArray(field) ? [...field] : typeof field === 'string' ? field.split(/[,，\s]+/).filter(Boolean) : typeof field === 'number' ? [field] : [])
 
-/** 素材的一个条件，导师写了什么就是什么；没写又不是举例，就得说清楚缺哪一个。 */
-function given(use: Part, name: string, input: Input, example: boolean, zh: boolean): Field {
-  const field = use[name]
-  if (field !== undefined) return field
-  if (!input.opt && !example) wrong(`${use.id} (${String(use.of)}) needs ${name}${input.label ? ` (${input.label[1]})` : ''}. If the learner did not give it, say so, or set example:true and say aloud that it is an example. ${materialLine(materialOf(String(use.of))!)}`)
+/** 导师没写的条件：不是举例又少不了，就得说清楚缺哪一个；可以不写的，不拿举例的数去算这道题。`pure`：整张都是举例，一个条件也没给。 */
+function missing(use: Part, name: string, input: Input, example: boolean, zh: boolean, so: Given, pure: boolean): Value {
+  if ((!input.opt || input.need?.(so)) && !example) wrong(`${use.id} (${String(use.of)}) needs ${name}${input.label ? ` (${input.label[1]})` : ''}. If the learner did not give it, say so, or set example:true and say aloud that it is an example. ${materialLine(materialOf(String(use.of))!)}`)
+  if (input.unsaid !== undefined && !pure) return typeof input.unsaid === 'function' ? input.unsaid(so) : input.unsaid
   return zh ? input.value : input.en ?? input.value
 }
 
@@ -67,7 +66,13 @@ export class Kit {
       const odd = Object.keys(use).filter((key) => !known.has(key))
       if (odd.length) wrong(`${use.id} (${material.name}) has no ${odd.join(', ')}. ${materialLine(material)}`)
       const values = new Map<string, Value>()
-      for (const [name, input] of Object.entries(material.inputs)) values.set(name, this.read(use, name, input, given(use, name, input, scene.example === true, zh)))
+      const pure = scene.example === true && !Object.keys(material.inputs).some((name) => use[name] !== undefined)
+      for (const [name, input] of Object.entries(material.inputs)) {
+        const made = use[name] ?? missing(use, name, input, scene.example === true, zh, Object.fromEntries(values), pure)
+        // 没给的不用过范围，也不出旋钮
+        const ours = use[name] === undefined && (typeof made === 'number' ? !has(made) : true)
+        values.set(name, ours ? made as Value : this.read(use, name, input, made))
+      }
       const bad = material.check?.(Object.fromEntries(values) as never, z)
       if (bad) wrong(`${use.id} (${material.name}): ${bad}`)
       const parts = material.parts(Object.fromEntries(values) as never, z)

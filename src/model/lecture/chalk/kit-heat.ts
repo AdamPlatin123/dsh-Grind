@@ -1,6 +1,6 @@
 /** 热学：相图、加热曲线、气体过程、范德瓦尔斯气体、四冲程、热泵、自由膨胀、热胀冷缩、自由度。 */
 import { neat, num, p, range, said } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
@@ -27,12 +27,32 @@ export function phaseAt(of: string, t: number, kPa: number): number {
   return t < m.tc && Math.log10(kPa) > edge(of, t) ? 1 : 2
 }
 /** 加热时间线：几段各吸多少热。m 用 kg，答案用 kJ。 */
-export const STEPS = (m: number, from: number, to: number): { kJ: number; t: number }[] => {
+export const STEPS = (m: number, from: number, to: number, ice = from < 0): { kJ: number; t: number }[] => {
   const out: { kJ: number; t: number }[] = [{ kJ: 0, t: from }], add = (kJ: number, t: number): void => { if (kJ > 1e-9) out.push({ kJ: out.at(-1)!.kJ + kJ, t }) }
-  if (from < 0) { add(2.1 * m * (Math.min(0, to) - from), Math.min(0, to)); if (to > 0) add(334 * m, 0) }
+  if (from < 0) add(2.1 * m * (Math.min(0, to) - from), Math.min(0, to))
+  if (ice && (to > 0 || from === 0)) add(334 * m, 0)
   if (to > 0 && from < 100) add(4.2 * m * (Math.min(100, to) - Math.max(0, from)), Math.min(100, to))
   if (to > 100) { if (from <= 100) add(2260 * m, 100); add(2 * m * (to - Math.max(100, from)), to) }
   return out
+}
+/** 开始时是不是冰：正好 0 ℃ 就看导师说的。 */
+const icy = (from: number, zero: string): boolean => from < 0 || (from === 0 && zero === 'ice')
+type XY = readonly [number, number]
+interface Cold { readonly ice: boolean; readonly m2: number; readonly T2: number; readonly c2: number }
+/** 冷的那个吸了多少热时到几度：拐点列出来，最后一点在 `far`。J 和 g。 */
+function warming({ ice, m2, T2, c2 }: Cold, far: number): XY[] {
+  if (!ice) return [[0, T2], [far, T2 + far / (m2 * c2)]]
+  const a = -T2 * 2.1 * m2, b = a + 334 * m2, all: XY[] = [[0, T2], ...(a > 0 ? [[a, 0] as const] : []), [b, 0], [Math.max(far, b + 1), (Math.max(far, b + 1) - b) / (m2 * 4.2)]]
+  const out = all.filter(([q]) => q < far), next = all[out.length]!, last = out.at(-1)!
+  return [...out, [far, last[1] + (next[1] - last[1]) * (far - last[0]) / (next[0] - last[0])]]
+}
+/** 冷热放在一起：交换了多少热（J）、最后几度、冰还剩几克。 */
+export function meet({ ice, m1, T1, c1, m2, T2, c2 }: Cold & { readonly m1: number; readonly T1: number; readonly c1: number }): { Q: number; T: number; left: number } {
+  if (!ice) { const T = (m1 * c1 * T1 + m2 * c2 * T2) / (m1 * c1 + m2 * c2); return { Q: m1 * c1 * (T1 - T), T, left: 0 } }
+  const warm = -T2 * 2.1 * m2, all = m1 * c1 * T1, over = all - warm - 334 * m2
+  if (over <= 0) return { Q: all, T: 0, left: m2 - (all - warm) / 334 }
+  const T = over / (m1 * c1 + m2 * 4.2)
+  return { Q: m1 * c1 * (T1 - T), T, left: 0 }
 }
 /** 一段气体过程：终点、做功、内能、吸热。kPa·L 就是 J。 */
 export function gasRun(how: string, p1: number, V1: number, V2: number, p2: number, gamma: number): { V: number; P: number; W: number; dU: number; Q: number } {
@@ -57,14 +77,32 @@ export const HEAT: readonly Material[] = [
       ]
     },
   }),
-  material<{ m: number; from: number; to: number }>({
+  material<{ cold: string; m1: number; T1: number; c1: number; m2: number; T2: number; c2: number; names: string[] }>({
+    name: 'mix-heat', title: ['冷热放在一起，最后几度', 'Where hot and cold meet'], course: 'thermal physics',
+    cue: /热平衡(?!态|方程组)|(?:混合|放进|放入|放到|倒进|倒入|投入|加入|加进|兑).{0,24}(?:℃|摄氏度|°C).{0,30}(?:最后|最终|多少度|几度|温度)|(?:℃|摄氏度|°C).{0,24}(?:混合|放进|放入|放到|倒进|倒入|投入|加入|加进|兑).{0,30}(?:最后|最终|多少度|几度|温度)|混合后.{0,6}温度|冰.{0,14}(?:放|加|投|扔|丢|倒).{0,14}水|量热(?:器|法)|thermal equilibrium|calorimet|(?:final|equilibrium) temperature|ice.{0,20}(?:added|dropped|placed|put|mixed).{0,14}water/i,
+    shows: 'temperature against the heat handed over: the hot one comes down, the cold one goes up (ice first melts at 0 ℃ along a flat stretch), and where they meet is the final temperature',
+    inputs: { cold: { value: 'ice', pick: ['ice', 'liquid'], is: 'ice at or below 0 ℃, or anything that only warms up' }, m1: num(200, 0.001, 1e7, ['热的质量', 'mass of the hot one'], { step: 10, unit: 'g' }), T1: num(30, -50, 2000, ['热的温度', 'hot one at'], { step: 1, unit: '℃' }), c1: num(4.2, 0.01, 20, ['热的比热', 'specific heat, hot'], { step: 0.1, unit: 'J/(g·℃)', opt: true }), m2: num(40, 0.001, 1e7, ['冷的质量', 'mass of the cold one'], { step: 5, unit: 'g' }), T2: num(0, -200, 1000, ['冷的温度', 'cold one at'], { step: 1, unit: '℃' }), c2: num(4.2, 0.01, 20, ['冷的比热（冰不用给）', 'specific heat, cold (not for ice)'], { step: 0.1, unit: 'J/(g·℃)', opt: true }), names: { value: ['水', '冰'], en: ['water', 'ice'], most: 2, opt: true, unsaid: [], is: 'what the hot and the cold one are' } }, end: 2,
+    check: ({ cold, T1, T2, m1, c1, m2 }) => (T1 <= T2 ? 'the hot one has to be hotter than the cold one' : cold === 'ice' && T2 > 0 ? 'ice is not warmer than 0 ℃. For water above 0 ℃ use liquid' : cold === 'ice' && T1 <= 0 ? 'the hot one is below 0 ℃ here' : cold === 'ice' && m1 * c1 * T1 < 2.1 * m2 * -T2 ? 'the ice is so cold that the water would freeze too. This picture does not cover that' : undefined),
+    parts: ({ cold, m1, T1, c1, m2, T2, c2, names }, z) => {
+      const ice = cold === 'ice', { Q, T, left } = meet({ ice, m1, T1, c1, m2, T2, c2 }), k = 1000, far = Q * 1.35, warm = warming({ ice, m2, T2, c2 }, far), hot = (q: number): number => T1 - q / (m1 * c1), low = Math.min(T2, hot(far)), high = Math.max(T1, warm.at(-1)![1]), pad = (high - low) * 0.12, xy = (list: readonly XY[]): string[] => list.map(([q, t]) => `${neat(q / k)},${neat(t)}`), before = warm.filter(([q]) => q < Q - 1e-9), flat = ice && left < m2 - 1e-9 ? [-T2 * 2.1 * m2, -T2 * 2.1 * m2 + 334 * (m2 - left)] as const : undefined
+      const [nh, nc] = [names[0] ?? (ice && c1 === 4.2 ? z('水', 'water') : z('热的', 'hot one')), names[1] ?? (ice ? z('冰', 'ice') : z('冷的', 'cold one'))]
+      return [
+        p('axes', 'plane', { x: [0, neat(far * 1.02 / k)], y: [neat(low - pad), neat(high + pad * 1.6)], xLabel: z('交出的热 / kJ', 'heat handed over / kJ'), yLabel: '℃' }), p('dot', 'h0', { x: 0, y: T1, tone: 'hot' }), p('dot', 'c0', { x: 0, y: T2, tone: 'blue' }), p('text', 'nh', { x: neat(far * 0.04 / k), y: neat(T1 + pad * 0.45), side: 'right', text: `${nh} ${m1} g`, tone: 'hot' }), p('text', 'nc', { x: neat(far * 0.04 / k), y: neat(T2 - pad * 0.55), side: 'right', text: `${nc} ${m2} g`, tone: 'blue' }),
+        p('let', 'T', { is: neat(T) }), p('poly', 'down', { points: xy([[0, T1], [Q, T]]), open: true, tone: 'hot', thick: true, show: 1 }), p('poly', 'up', { points: xy([...before, [Q, T]]), open: true, tone: 'blue', thick: true, show: 1 }), p('poly', 'down2', { points: xy([[Q, T], [far, hot(far)]]), open: true, tone: 'hot', dash: true, thin: true, show: 1 }), p('poly', 'up2', { points: xy([[Q, T], ...warm.filter(([q]) => q > Q + 1e-9)]), open: true, tone: 'blue', dash: true, thin: true, show: 1 }),
+        ...(flat && flat[1] - flat[0] > far * 0.15 ? [p('text', 'melting', { x: neat((flat[0] + flat[1]) / 2 / k), y: 0, side: 'below', text: z(`化冰 ${short((flat[1] - flat[0]) / k)} kJ`, `melting ${short((flat[1] - flat[0]) / k)} kJ`), tone: 'green', show: 1 })] : []),
+        p('line', 'over', { x: 0, y: 'T', x2: neat(Q / k), y2: 'T', tone: 'muted', dash: true, show: 2 }), p('dot', 'meet', { x: neat(Q / k), y: 'T', tone: 'green', text: '{T} ℃', side: 'above', show: 2 }),
+        p('read', 'T', { is: 'T', text: z('最后温度', 'final temperature'), unit: '℃', show: 2, ask: true }), p('read', 'Q', { is: short(Q / k), text: z(`${nh}交出的热`, `heat given by the ${nh}`), unit: 'kJ', show: 2 }), ...(ice ? [p('read', 'left', { is: short(left), text: z('还剩的冰', 'ice left'), unit: 'g', show: 2 })] : []),
+      ]
+    },
+  }),
+  material<{ m: number; from: number; to: number; zero: string }>({
     name: 'heating-curve', title: ['水的加热曲线：化和沸时温度不动', 'Heating curve of water'], course: 'thermal physics',
     cue: /(?:加热|熔化|凝固|沸腾|升温)曲线|(?:熔化|汽化|凝固)(?:热|潜热)|潜热|冰.{0,12}(?:变成|熔化|化成).{0,10}水|(?:吸|放)(?:收)?多少热|heating curve|latent heat|heat of (?:fusion|vapori[sz]ation)/i,
     shows: 'temperature against heat added for ice, water and steam: slopes while it warms, flat stretches at 0 ℃ and 100 ℃ where all the heat goes into melting or boiling',
-    inputs: { m: num(0.1, 0.0001, 1000, ['质量', 'mass'], { step: 0.01, unit: 'kg' }), from: num(-20, -100, 150, ['开始', 'from'], { step: 5, unit: '℃' }), to: num(120, -100, 200, ['到', 'to'], { step: 5, unit: '℃' }) }, end: ({ m, from, to }) => Math.max(1, STEPS(m, from, to).length - 1),
-    check: ({ from, to }) => (to <= from ? '"to" has to be warmer than "from"' : undefined),
-    parts: ({ m, from, to }, z) => {
-      const list = STEPS(m, from, to), last = list.length - 1, all = list[last]!.kJ, lo = Math.min(from, 0) - 15, hi = Math.max(to, from < 100 && to >= 100 ? 110 : to) + 22
+    inputs: { m: num(0.1, 0.0001, 1000, ['质量', 'mass'], { step: 0.01, unit: 'kg' }), from: num(-20, -100, 150, ['开始', 'from'], { step: 5, unit: '℃' }), to: num(120, -100, 200, ['到', 'to'], { step: 5, unit: '℃' }), zero: { value: 'ice', pick: ['ice', 'water'], opt: true, is: 'what it is when it starts at 0 ℃' } }, end: ({ m, from, to, zero }) => Math.max(1, STEPS(m, from, to, icy(from, zero)).length - 1),
+    check: ({ from, to, zero }) => (to < from || (to === from && !(from === 0 && zero === 'ice')) ? '"to" has to be warmer than "from"' : undefined),
+    parts: ({ m, from, to, zero }, z) => {
+      const list = STEPS(m, from, to, icy(from, zero)), last = list.length - 1, all = list[last]!.kJ, lo = Math.min(from, 0) - 15, hi = Math.max(to, from < 100 && to >= 100 ? 110 : to) + 22
       return [
         p('axes', 'plane', { x: [0, neat(all * 1.06)], y: [lo, hi], xLabel: 'kJ', yLabel: '℃' }), ...[0, 100].filter((t) => t > lo && t < hi && t !== 0).map((t) => p('line', `g${t}`, { x: 0, y: t, x2: neat(all * 1.04), y2: t, tone: 'muted', dash: true, thin: true })),
         ...list.slice(1).flatMap((one, i) => { const a = list[i]!, flat = a.t === one.t; return [p('line', `s${i}`, { x: neat(a.kJ), y: a.t, x2: neat(one.kJ), y2: one.t, tone: flat ? 'hot' : 'blue', thick: true, show: i + 1 }), ...((one.kJ - a.kJ) / all > 0.09 ? [p('text', `k${i}`, { x: neat((a.kJ + one.kJ) / 2), y: neat((a.t + one.t) / 2 + (hi - lo) * 0.05), side: flat ? 'above' : 'left', text: `${short(one.kJ - a.kJ)} kJ`, tone: flat ? 'hot' : 'blue', show: i + 1 })] : [])] }),
@@ -76,7 +114,7 @@ export const HEAT: readonly Material[] = [
     name: 'gas-process', title: ['气体过程：做功、吸热和内能', 'A gas process: work, heat and internal energy'], course: 'thermal physics',
     cue: /(?:等温|等压|等容|绝热)(?:过程|膨胀|压缩|变化|线)|热力学第一定律|(?:气体|系统).{0,8}(?:对外)?做功|内能.{0,10}(?:变化|增加|减少)|[pP]\s*[-–]?\s*V\s*图|(?:isothermal|isobaric|isochoric|adiabatic)|first law of thermo|p[-–]?V (?:diagram|graph)/i,
     shows: 'the process on a pressure–volume graph with the work as the area under it, and the account beside it: heat in = change of internal energy + work done by the gas',
-    inputs: { how: { value: 'isothermal', pick: ['isothermal', 'adiabatic', 'isobaric', 'isochoric'] }, p1: num(200, 1, 1e5, ['开始压强', 'start pressure'], { step: 10, unit: 'kPa' }), V1: num(2, 0.01, 1e4, ['开始体积', 'start volume'], { step: 0.5, unit: 'L' }), V2: num(4, 0.01, 1e4, ['最后体积', 'end volume'], { step: 0.5, unit: 'L', opt: true }), p2: num(300, 1, 1e5, ['最后压强（等容才用）', 'end pressure, constant volume only'], { step: 10, unit: 'kPa', opt: true }), gamma: num(1.4, 1.05, 2, ['γ', 'γ'], { step: 0.01, opt: true }) }, end: 1,
+    inputs: { how: { value: 'isothermal', pick: ['isothermal', 'adiabatic', 'isobaric', 'isochoric'] }, p1: num(200, 1, 1e5, ['开始压强', 'start pressure'], { step: 10, unit: 'kPa' }), V1: num(2, 0.01, 1e4, ['开始体积', 'start volume'], { step: 0.5, unit: 'L' }), V2: num(4, 0.01, 1e4, ['最后体积', 'end volume'], { step: 0.5, unit: 'L', opt: true, is: 'give it unless the volume is constant', need: ({ how }) => how !== 'isochoric' }), p2: num(300, 1, 1e5, ['最后压强（等容才用）', 'end pressure, constant volume only'], { step: 10, unit: 'kPa', opt: true, is: 'give it for constant volume', need: ({ how }) => how === 'isochoric' }), gamma: num(1.4, 1.05, 2, ['γ', 'γ'], { step: 0.01, opt: true }) }, end: 1,
     check: ({ how, V1, V2, p1, p2 }) => (how === 'isochoric' ? (p1 === p2 ? 'start and end are the same' : undefined) : V1 === V2 ? 'start and end are the same' : Math.max(V1 / V2, V2 / V1) > 12 ? 'the volume changes too much to draw' : undefined),
     parts: ({ how, p1, V1, V2, p2, gamma }, z) => {
       const { V, P, W, dU, Q } = gasRun(how, p1, V1, V2, p2, gamma), wide = neat(Math.max(V1, V) * 1.3), tall = neat(Math.max(p1, P) * 1.28), f = how === 'isobaric' ? 'p1' : how === 'isothermal' ? 'p1*V1/x' : 'p1*(V1/x)^gamma', [a, b] = [Math.min(V1, V), Math.max(V1, V)], mid = (a + b) / 2, big = Math.max(Math.abs(W), Math.abs(dU), Math.abs(Q), 1e-9), names = [['Q', Q, 'hot', z('吸热 Q', 'heat in Q')], ['U', dU, 'green', z('内能变化 ΔU', 'change of ΔU')], ['W', W, 'blue', z('对外做功 W', 'work out W')]] as const
@@ -125,7 +163,7 @@ export const HEAT: readonly Material[] = [
     name: 'heat-machine', title: ['热机、冰箱和热泵：热量和功的账', 'Engines, fridges and heat pumps'], course: 'thermal physics',
     cue: /热泵|制冷(?:机|系数)|(?:冰箱|空调).{0,14}(?:制冷|原理|热量)|热机(?:效率)?|卡诺.{0,6}(?:效率|热机|定理)|高温热源|低温热源|热力学第二定律|heat pump|refrigerator|heat engine|carnot|coefficient of performance|\bCOP\b|second law/i,
     shows: 'the hot and the cold side with the machine between them and arrows as wide as the energy they carry: what comes in goes out again, and the temperatures set the limit',
-    inputs: { how: { value: 'fridge', pick: ['engine', 'fridge', 'heat pump'] }, Qc: num(300, 0.01, 1e9, ['低温那边的热量', 'heat at the cold side'], { step: 10, unit: 'J' }), W: num(100, 0.01, 1e9, ['功', 'work'], { step: 10, unit: 'J' }), hot: num(300, 1, 1e5, ['高温', 'hot side'], { step: 1, unit: 'K', opt: true }), cold: num(260, 1, 1e5, ['低温', 'cold side'], { step: 1, unit: 'K', opt: true }) }, end: 1,
+    inputs: { how: { value: 'fridge', pick: ['engine', 'fridge', 'heat pump'] }, Qc: num(300, 0.01, 1e9, ['低温那边的热量', 'heat at the cold side'], { step: 10, unit: 'J' }), W: num(100, 0.01, 1e9, ['功', 'work'], { step: 10, unit: 'J' }), hot: num(300, 1, 1e5, ['高温', 'hot side'], { step: 1, unit: 'K', opt: true, unsaid: NONE }), cold: num(260, 1, 1e5, ['低温', 'cold side'], { step: 1, unit: 'K', opt: true, unsaid: NONE }) }, end: 1,
     check: ({ how, Qc, W, hot, cold }) => (cold >= hot ? 'the hot side has to be hotter' : how === 'engine' ? (W / (Qc + W) > 1 - cold / hot + 1e-6 ? 'no engine can do that between these temperatures: more than the Carnot efficiency' : undefined) : W / (Qc + W) < 1 - cold / hot - 1e-6 ? 'no machine can do that with so little work between these temperatures' : undefined),
     parts: ({ how, Qc, W, hot, cold }, z) => {
       const engine = how === 'engine', Qh = Qc + W, big = 1.15, w = (v: number): number => Math.max(0.05, v / Qh * big), x0 = -big / 2, colX = neat(x0 + w(Qc) / 2), s = engine ? -1 : 1, head = (x: number, y: number, up: number, width: number): string[] => [`${neat(x - width / 2 - 0.12)},${y}`, `${neat(x + width / 2 + 0.12)},${y}`, `${x},${neat(y + up * 0.38)}`]
@@ -135,7 +173,7 @@ export const HEAT: readonly Material[] = [
         p('box', 'low', { x: 0, y: s > 0 ? -1.52 : -1.1, w: neat(w(Qc)), h: 0.68, square: true, fill: true, tone: 'blue' }), p('poly', 'lowTip', { points: s > 0 ? head(0, -1.18, 1, w(Qc)) : head(0, -1.44, -1, w(Qc)), fill: true, tone: 'blue' }), p('text', 'nC', { x: 0.85, y: -1.25, side: 'right', text: '{Qc} J', tone: 'blue' }),
         p('box', 'side', { x: engine ? -1.25 : -1.6, y: 0, w: 0.8, h: neat(w(W)), square: true, fill: true, tone: 'green' }), p('poly', 'sideTip', { points: [engine ? `-1.65,${neat(w(W) / 2 + 0.12)}` : `-1.2,${neat(w(W) / 2 + 0.12)}`, engine ? `-1.65,${neat(-w(W) / 2 - 0.12)}` : `-1.2,${neat(-w(W) / 2 - 0.12)}`, engine ? '-2.03,0' : '-0.82,0'], fill: true, tone: 'green' }), p('text', 'nW', { x: -1.5, y: neat(w(W) / 2 + 0.2), side: 'above', text: z('功 {W} J', 'work {W} J'), tone: 'green' }),
         p('read', 'Qh', { is: 'Qc+W', text: engine ? z('从高温那边吸热', 'heat from the hot side') : z('放给高温那边', 'heat to the hot side'), unit: 'J', show: 1 }), p('read', 'eff', engine ? { is: 'W/(Qc+W)*100', text: z('效率', 'efficiency'), unit: '%', show: 1, ask: true } : { is: how === 'fridge' ? 'Qc/W' : '(Qc+W)/W', text: how === 'fridge' ? z('制冷系数', 'COP, cooling') : z('制热系数', 'COP, heating'), show: 1, ask: true }),
-        p('read', 'best', { is: short(engine ? (1 - cold / hot) * 100 : how === 'fridge' ? cold / (hot - cold) : hot / (hot - cold)), text: z('最好也只能到', 'the best possible'), unit: engine ? '%' : '', show: 1 }),
+        ...(has(hot + cold) ? [p('read', 'best', { is: short(engine ? (1 - cold / hot) * 100 : how === 'fridge' ? cold / (hot - cold) : hot / (hot - cold)), text: z('最好也只能到', 'the best possible'), unit: engine ? '%' : '', show: 1 })] : []),
       ]
     },
   }),

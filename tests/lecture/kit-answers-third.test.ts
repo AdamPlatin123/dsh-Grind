@@ -14,6 +14,12 @@ const CASES: readonly Case[] = [
   ['phase-map', { matter: 'water', T: 25, P: 101 }, { state: '液态' }],
   ['phase-map', { matter: 'carbon dioxide', T: 25, P: 101 }, { state: '气态' }],
   ['heating-curve', { m: 0.5, from: 20, to: 80 }, { all: 126 }],
+  // 0 ℃ 的冰先要化开；0 ℃ 的水不用
+  ['heating-curve', { m: 0.06, from: 0, to: 1 }, { all: 20.292 }],
+  ['heating-curve', { m: 0.06, from: 0, to: 1, zero: 'water' }, { all: 0.252 }],
+  ['mix-heat', { cold: 'ice', m1: 200, T1: 30, m2: 40, T2: 0 }, { T: 11.746, Q: 15.333, left: 0 }],
+  ['mix-heat', { cold: 'ice', m1: 100, T1: 20, m2: 80, T2: -10 }, { T: 0, Q: 8.4, left: 59.88 }],
+  ['mix-heat', { cold: 'liquid', m1: 100, T1: 100, c1: 0.46, m2: 200, T2: 20 }, { T: 24.153 }],
   ['gas-process', { how: 'isothermal', p1: 200, V1: 2, V2: 4 }, { W: 277.3, U: 0, Q: 277.3 }],
   ['gas-process', { how: 'adiabatic', p1: 200, V1: 2, V2: 4, gamma: 1.4 }, { W: 242.1, U: -242.1, Q: 0 }],
   ['gas-process', { how: 'isobaric', p1: 200, V1: 2, V2: 4, gamma: 1.4 }, { W: 400, U: 1000, Q: 1400 }],

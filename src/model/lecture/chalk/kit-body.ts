@@ -168,7 +168,7 @@ export const BODY: readonly Material[] = [
   }),
   material<{ giver: string; taker: string }>({
     name: 'blood-match', title: ['ABO 血型：谁能输给谁', 'ABO blood groups, who can give to whom'], course: 'physiology',
-    cue: /血型|输血|凝集(?:原|素|反应)?|ABO|交叉配血|blood (?:group|type|transfusion)|agglutinat|cross[- ]?match/i,
+    cue: /血型|输血|凝集(?:原|素|反应)?|\bABO\b|交叉配血|blood (?:group|type|transfusion)|agglutinat|cross[- ]?match/i,
     shows: 'the red cells of the giver with their antigens next to the antibodies in the plasma of the taker, and the whole four by four table with this pair marked',
     inputs: { giver: { value: 'A', pick: TYPES }, taker: { value: 'O', pick: TYPES } }, end: 1,
     parts: ({ giver, taker }, z) => {

@@ -31,7 +31,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ x: number[]; h: number[] }>({
     name: 'convolution-sum', title: ['卷积：每个输入都留下一串回声', 'Convolution as a sum of echoes'], course: 'signals and control',
-    cue: /卷积(?:和|积分|运算|定理)?(?!神经|核|层|窗)|冲激响应|单位(?:脉冲|冲激|样值)响应|线性时不变|\bLTI\b|convol(?!utional)|impulse response|linear time[- ]invariant/i,
+    cue: /卷积(?:和|积分|定理)|(?:信号|序列|响应|输入).{0,10}卷积(?!神经|核|层|窗)|冲激响应|单位(?:脉冲|冲激|样值)响应|线性时不变|\bLTI\b|convol(?!utional)|impulse response|linear time[- ]invariant/i,
     shows: 'every input sample starts its own copy of the impulse response, in its own colour and size; adding the copies column by column gives the output',
     inputs: { x: { value: [1, 2, 1], most: 5, is: 'input samples from n = 0' }, h: { value: [2, 1, 0.5], most: 5, is: 'impulse response from n = 0' } }, end: ({ x }) => x.length + 1,
     parts: ({ x, h }, z) => {
@@ -88,7 +88,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ poles: number[]; side: string }>({
     name: 'z-region', title: ['Z 变换的收敛域', 'Region of convergence of a z-transform'], course: 'signals and control',
-    cue: /收敛域|[zZ]\s*(?:变换|平面|域)|单位圆.{0,10}(?:稳定|极点|收敛)|(?:右|左|双)边序列|region of convergence|\bROC\b|z-?transform|z-plane|unit circle.{0,12}(?:stab|pole)/i,
+    cue: /收敛域|[zZ]\s*(?:变换|平面|域)|单位圆.{0,10}(?:稳定|极点|收敛)|(?:右|左|双)边序列|region of convergence|z-?transform|z-plane|unit circle.{0,12}(?:stab|pole)/i,
     shows: 'the poles and the unit circle with the region of convergence shaded: outside the outermost pole for a right-sided sequence, inside the innermost for a left-sided one, a ring for both',
     inputs: { poles: { value: [0.5, 2], most: 4, is: 'real poles' }, side: { value: 'right', pick: ['right', 'left', 'two-sided'] } },
     check: ({ poles, side }) => { const radii = [...new Set(poles.map((v) => Math.abs(v)))]; return !poles.length || radii.some((v) => v === 0 || v > 20) ? 'give poles between 0 and 20 in size' : side === 'two-sided' && radii.length < 2 ? 'a two-sided sequence needs two poles of different size' : undefined },
@@ -116,7 +116,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ how: string; bits: string }>({
     name: 'keying', title: ['数字调制：0 和 1 用什么波来送', 'Sending bits with a carrier'], course: 'signals and control',
-    cue: /数字调制|(?:幅移|频移|相移)键控|\b[24]?(?:ASK|FSK|B?PSK|QPSK|QAM)\b|星座图|码元|(?:amplitude|frequency|phase)[- ]shift keying|constellation|digital modulation|symbol rate/i,
+    cue: /数字调制|(?:幅移|频移|相移)键控|\b(?:[24]ASK|OOK|[24]?FSK|[248]?B?PSK|QPSK|(?:16|64)?QAM)\b|星座图|码元|(?:amplitude|frequency|phase)[- ]shift keying|constellation|digital modulation|symbol rate/i,
     shows: 'the bits as a square wave and the sent wave under it: ASK switches it on and off, FSK changes how fast it wiggles, PSK turns it upside down',
     inputs: { how: { value: 'PSK', pick: ['ASK', 'FSK', 'PSK'] }, bits: { value: '10110', is: 'the bits, 2 to 10' } },
     check: ({ bits }) => (bitsOk(bits) ? undefined : 'write 2 to 10 bits'),

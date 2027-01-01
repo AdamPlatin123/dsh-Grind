@@ -1,5 +1,5 @@
 /** 线性代数：几个向量凑出一个、两次变换接起来、行乘列、削掉重叠的那份、二次型的主轴、按行展开。 */
-import { neat, num, p, range, roomy, rowOf } from './kit-parts.js'
+import { neat, num, p, range, roomy, rowOf, said } from './kit-parts.js'
 import { material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
@@ -9,6 +9,13 @@ type M = readonly number[]
 const on = ([a, b, c, d]: M, [x, y]: readonly [number, number]): [number, number] => [neat(a! * x + b! * y), neat(c! * x + d! * y)]
 const F: readonly (readonly [number, number])[] = [[0.15, 0], [0.15, 1], [0.8, 1], [0.8, 0.8], [0.38, 0.8], [0.38, 0.6], [0.66, 0.6], [0.66, 0.4], [0.38, 0.4], [0.38, 0]]
 const grid = (rows: readonly string[]): number[][] => rows.map(rowOf)
+const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
+/** 一个方向写成最小的整数：(0.707, 0.707) 写 (1, 1)。凑不成整数就让第一个是 1。 */
+const whole = ([x, y]: readonly [number, number]): number[] => {
+  if (Math.abs(x) < 1e-9) return [0, 1]
+  for (let k = 1; k <= 12; k += 1) { const n = y / x * k; if (Math.abs(n - Math.round(n)) < 1e-6) return [k, Math.round(n) || 0] }
+  return [1, short(y / x)]
+}
 const even = (rows: readonly (readonly number[])[]): boolean => rows.every((row) => row.length === rows[0]!.length && row.length > 0 && row.every(Number.isFinite))
 
 export const LINEAR: readonly Material[] = [
@@ -40,18 +47,18 @@ export const LINEAR: readonly Material[] = [
     name: 'two-maps', title: ['矩阵怎样搬动平面', 'What matrices do to the plane'], course: 'linear algebra',
     cue: /矩阵(?:的)?乘(?:法|积)|线性变换|两次变换|变换的复合|复合变换|逆矩阵|行列式.{0,12}(?:面积|倍)|matrix (?:multiplication|product)|linear (?:transformation|map)|composition of|inverse matrix|determinant.{0,16}area/i,
     shows: 'a letter F on the unit square, moved by the first matrix, then by the second. Where e₁ and e₂ land are the columns of the product, and the area grows by the determinant',
-    inputs: { first: { value: [0, -1, 1, 0], most: 4, is: 'the matrix used first, row by row [a,b,c,d]' }, then: { value: [1, 1, 0, 1], most: 4, opt: true, is: 'the matrix used second; [1,0,0,1] leaves things alone' } }, end: 2,
+    inputs: { first: { value: [0, -1, 1, 0], most: 4, is: 'the matrix used first, row by row [a,b,c,d]' }, then: { value: [1, 1, 0, 1], most: 4, opt: true, unsaid: [1, 0, 0, 1], is: 'the matrix used second; leave out when there is only one' } }, end: ({ then }) => (then.join() === '1,0,0,1' ? 1 : 2),
     check: ({ first, then }) => (first.length !== 4 || then.length !== 4 ? 'each matrix needs four numbers, row by row' : undefined),
     parts: ({ first, then }, z) => {
-      const same = then.join() === '1,0,0,1', stages: M[] = [[1, 0, 0, 1], first, [then[0]! * first[0]! + then[1]! * first[2]!, then[0]! * first[1]! + then[1]! * first[3]!, then[2]! * first[0]! + then[3]! * first[2]!, then[2]! * first[1]! + then[3]! * first[3]!].map(neat)]
+      const last = then.join() === '1,0,0,1' ? 1 : 2, stages = ([[1, 0, 0, 1], first, [then[0]! * first[0]! + then[1]! * first[2]!, then[0]! * first[1]! + then[1]! * first[3]!, then[2]! * first[0]! + then[3]! * first[2]!, then[2]! * first[1]! + then[3]! * first[3]!].map(neat)] as M[]).slice(0, last + 1), final = stages[last]!
       const corners = stages.flatMap((m) => ([[1, 0], [0, 1], [1, 1]] as const).map((v) => on(m, v))), all = [[0, 0] as const, ...corners], pad = Math.max(0.5, Math.max(...all.flat().map(Math.abs)) * 0.16)
       const box = [0, 1].map((i) => { const vs = all.map((v) => v[i]!); return [Math.min(...vs) - pad, Math.max(...vs) + pad] as const })
-      const word = [z('原来的样子', 'before'), z('第一个矩阵搬过以后', 'after the first matrix'), same ? z('第二个没动它', 'the second changes nothing') : z('再用第二个搬一次', 'then the second one')]
+      const word = [z('原来的样子', 'before'), last === 1 ? z('矩阵搬过以后', 'after the matrix') : z('第一个矩阵搬过以后', 'after the first matrix'), z('再用第二个搬一次', 'then the second one')]
       return [
         p('axes', 'plane', { x: [...box[0]!], y: [box[1]![0] - pad * 1.2, box[1]![1]], xLabel: 'x', yLabel: 'y', equal: true }),
         p('poly', 'ghost', { points: ['0,0', '1,0', '1,1', '0,1'], tone: 'muted', dash: true, show: 1 }),
         ...stages.flatMap((m, k): Part[] => {
-          const [e1, e2, far] = [on(m, [1, 0]), on(m, [0, 1]), on(m, [1, 1])], when = k < 2 ? { show: k, hide: k + 1 } : { show: 2 }, name = (v: readonly number[]): string => `({${v[0]!}}, {${v[1]!}})`
+          const [e1, e2, far] = [on(m, [1, 0]), on(m, [0, 1]), on(m, [1, 1])], when = k < last ? { show: k, hide: k + 1 } : { show: last }, name = (v: readonly number[]): string => `({${v[0]!}}, {${v[1]!}})`
           return [
             p('poly', `cell${k}`, { points: ['0,0', e1.join(), far.join(), e2.join()], fill: true, tone: 'blue', ...when }), p('poly', `F${k}`, { points: F.map((v) => on(m, v).join()), fill: true, tone: 'violet', ...when }),
             ...(Math.hypot(...e1) > 1e-9 ? [p('arrow', `e1_${k}`, { x: 0, y: 0, x2: e1[0], y2: e1[1], tone: 'hot', thick: true, ...when }), p('text', `n1_${k}`, { x: e1[0], y: e1[1], side: e1[1] < 0 ? 'below' : 'above', text: 'e_1 → ' + name(e1), tone: 'hot', ...when })] : []),
@@ -59,7 +66,7 @@ export const LINEAR: readonly Material[] = [
             p('text', `say${k}`, { x: (box[0]![0] + box[0]![1]) / 2, y: box[1]![0] - pad * 0.7, text: word[k]!, tone: 'ink', ...when }),
           ]
         }),
-        p('read', 'det', { is: neat(stages[2]![0]! * stages[2]![3]! - stages[2]![1]! * stages[2]![2]!), text: z('面积变成几倍（负的是翻了面）', 'area factor (negative: turned over)'), show: 2, ask: true }),
+        p('read', 'det', { is: neat(final[0]! * final[3]! - final[1]! * final[2]!), text: z('面积变成几倍（负的是翻了面）', 'area factor (negative: turned over)'), show: last, ask: true }),
       ]
     },
   }),
@@ -92,7 +99,7 @@ export const LINEAR: readonly Material[] = [
   }),
   material<{ u: number[]; v: number[] }>({
     name: 'drop-shadow', title: ['投影和施密特正交化', 'Projection and Gram–Schmidt'], course: 'linear algebra',
-    cue: /施密特|正交化|正交(?:投影|分解|基)|投影向量|内积.{0,12}(?:投影|夹角)|gram[-–\s]*schmidt|orthogonal(?:iz|is|ity| projection| basis)|project(?:ion|ing)? (?:of .{1,12} )?onto/i,
+    cue: /施密特(?:正交|过程|方法)|正交化|正交(?:投影|分解|基)|投影向量|内积.{0,12}(?:投影|夹角)|gram[-–\s]*schmidt|orthogonal(?:iz|is|ity| projection| basis)|project(?:ion|ing)? (?:of .{1,12} )?onto/i,
     shows: 'v and its shadow on u, then v with that shadow taken away: what is left stands at a right angle to u',
     inputs: { u: { value: [3, 1], most: 2, is: 'vector u as [x,y]' }, v: { value: [1, 3], most: 2, is: 'vector v as [x,y]' } }, end: 2,
     check: ({ u, v }) => two(u, 'u') ?? two(v, 'v') ?? (Math.hypot(...u) < 1e-9 ? 'u must not be zero' : Math.abs(u[0]! * v[1]! - u[1]! * v[0]!) < 1e-9 ? 'u and v lie on one line, so nothing is left after taking the shadow away' : undefined),
@@ -110,9 +117,30 @@ export const LINEAR: readonly Material[] = [
       ]
     },
   }),
+  material<{ m: number[]; angle: number }>({
+    name: 'eigen-arrows', title: ['特征向量：哪些方向只伸缩、不转向', 'Eigenvectors: directions that only stretch'], course: 'linear algebra',
+    cue: /特征(?:值|向量|矢量|根|多项式|子空间|空间|分解)|本征(?:值|向量|矢量|方向)|(?:矩阵|相似).{0,4}对角化|相似矩阵|eigen(?:value|vector|space|direction|decomposition)|diagonali[sz](?:e|able|ation|ing)/i,
+    shows: 'an arrow v and where the matrix sends it. Turn v round the circle: almost everywhere Av points another way, and only along the eigenvectors both lie on one line, λ times as long',
+    inputs: { m: { value: [2, 1, 1, 2], most: 4, is: 'the 2×2 matrix, row by row [a,b,c,d]' }, angle: num(15, 0, 360, ['v 的方向', 'direction of v'], { step: 1, unit: '°', opt: true }) }, end: 1,
+    check: ({ m }) => (m.length !== 4 ? 'the matrix needs four numbers, row by row' : m.every((v) => v === 0) ? 'this matrix sends everything to zero' : undefined),
+    parts: ({ m, angle }, z) => {
+      const [a, b, c, d] = m as [number, number, number, number], mid = (a + d) / 2, gap = ((a - d) / 2) ** 2 + b * c, flat = Math.abs(gap) < 1e-12, all = flat && Math.abs(b) < 1e-12 && Math.abs(c) < 1e-12, l = gap < -1e-12 ? [] : flat ? [mid] : [mid + Math.sqrt(gap), mid - Math.sqrt(gap)]
+      const way = (v: number): [number, number] => { const [x, y] = Math.abs(b) + Math.abs(v - a) > 1e-9 ? [b, v - a] : Math.abs(c) + Math.abs(v - d) > 1e-9 ? [v - d, c] : [1, 0], r = Math.hypot(x, y), s = y < -1e-9 || (Math.abs(y) < 1e-9 && x < 0) ? -1 : 1; return [s * x / r, s * y / r] }
+      const A = ([x, y]: readonly [number, number]): [number, number] => [a * x + b * y, c * x + d * y], t = angle * Math.PI / 180, v: [number, number] = [Math.cos(t), Math.sin(t)], w = A(v), ring = range(73).map((i) => i * Math.PI / 36).map((q) => A([Math.cos(q), Math.sin(q)])), reach = roomy10(Math.max(1, ...ring.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y)))) * 1.3), long = Math.hypot(...w), off = long < 1e-9 ? 0 : Math.acos(Math.max(-1, Math.min(1, (v[0] * w[0] + v[1] * w[1]) / long))) * 180 / Math.PI, tones = ['hot', 'green'] as const
+      const line = ([x, y]: readonly [number, number]): { x: number; y: number; x2: number; y2: number } => { const k = reach / Math.max(Math.abs(x), Math.abs(y)); return { x: neat(-x * k), y: neat(-y * k), x2: neat(x * k), y2: neat(y * k) } }, sub = ['₁', '₂'], tip = (q: readonly [number, number]): string => (q[1] < 0 ? 'below' : 'above'), near = Math.hypot(v[0] - w[0], v[1] - w[1]) < reach * 0.16
+      return [
+        p('axes', 'plane', { x: [-reach, reach], y: [-reach, reach], xLabel: 'x', yLabel: 'y', equal: true }), p('circle', 'round', { x: 0, y: 0, r: 1, tone: 'muted', dash: true }), p('poly', 'image', { points: ring.map(([x, y]) => `${neat(x)},${neat(y)}`), open: true, tone: 'blue', thin: true }),
+        ...(all ? [] : l.flatMap((v, i) => { const q = way(v), { x2, y2 } = line(q); return [p('line', `way${i}`, { ...line(q), tone: tones[i]!, dash: true, show: 1 }), p('text', `n${i}`, { x: neat(x2 * 0.84), y: neat(y2 * 0.84), side: q[0] < 0 ? 'left' : 'right', text: `λ${l.length > 1 ? sub[i]! : ''} = ${said(short(v))}`, tone: tones[i]!, show: 1 })] })),
+        ...(long > 1e-9 ? [p('arrow', 'image1', { x: 0, y: 0, x2: neat(w[0]), y2: neat(w[1]), tone: 'blue', thick: true }), p('text', 'nAv', { x: neat(w[0]), y: neat(w[1]), side: tip(w), text: near ? 'v, Av' : 'Av', tone: 'blue' })] : []), p('arrow', 'v', { x: 0, y: 0, x2: neat(v[0]), y2: neat(v[1]), tone: 'ink', thick: true }), ...(near ? [] : [p('text', 'nv', { x: neat(v[0]), y: neat(v[1]), side: tip(v), text: 'v', tone: 'ink' })]),
+        p('dot', 'grip', { x: 'cosd(angle)', y: 'sind(angle)', tone: 'ink', hollow: true, move: ['angle'] }), p('read', 'off', { is: short(off > 90 ? 180 - off : off, 3), text: z('v 和 Av 差', 'between v and Av'), unit: '°' }),
+        ...(l.length ? l.map((v, i) => p('read', `l${i + 1}`, { is: short(v), text: 'λ' + (l.length > 1 ? sub[i]! : ''), show: 1, ...(i ? {} : { ask: true }) })) : [p('read', 'none', { is: 0, text: z('不转向的方向', 'directions that keep their line'), options: [z('一个也没有', 'none'), ' '], show: 1, ask: true })]),
+        ...(all ? [p('read', 'every', { is: 0, text: z('不转向的方向', 'directions that keep their line'), options: [z('每个方向都是', 'every one'), ' '], show: 1 })] : l.map((v, i) => { const q = whole(way(v)); return p('read', `w${i + 1}`, { is: 0, text: z('方向', 'along') + (l.length > 1 ? sub[i]! : ''), options: [`(${q.map(said).join(', ')})`, ' '], show: 1 }) })),
+      ]
+    },
+  }),
   material<{ a: number; b: number; c: number }>({
     name: 'quadratic-axes', title: ['二次型的主轴', 'Principal axes of a quadratic form'], course: 'linear algebra',
-    cue: /二次型|主轴(?:定理|方向)?|正定(?:矩阵|性)?|合同(?:变换|矩阵)|标准形.{0,10}(?:椭圆|双曲)|quadratic form|principal ax[ie]s|positive[- ]definite/i,
+    cue: /二次型|主轴定理|正定(?:矩阵|性)?|合同(?:变换|矩阵)|标准形.{0,10}(?:椭圆|双曲)|quadratic forms?\b|principal ax[ie]s (?:theorem|of (?:the|a) (?:quadratic|conic|ellips|form))|positive[- ]definite/i,
     shows: 'the curve ax² + 2bxy + cy² = 1, then its own axes, which are the eigenvectors: along each one the distance to the curve is 1/√λ',
     inputs: { a: num(2, -5, 5, ['a', 'a'], { step: 0.5 }), b: num(1, -5, 5, ['b', 'b'], { step: 0.5 }), c: num(2, -5, 5, ['c', 'c'], { step: 0.5 }) }, end: 1,
     check: ({ a, b, c }) => { const mid = (a + c) / 2, half = Math.hypot((a - c) / 2, b); return mid + half < 0.05 ? 'ax² + 2bxy + cy² = 1 has no points with these values' : Math.abs(mid - half) < 0.04 ? 'one eigenvalue is zero here, so the curve is two parallel lines. Change a, b or c a little' : undefined },

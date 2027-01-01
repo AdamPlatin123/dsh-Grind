@@ -34,7 +34,7 @@ export const FIELD: readonly Material[] = [
     name: 'plates-bend', title: ['带电粒子在两板间偏转', 'A charged particle bent between plates'], course: 'electromagnetism',
     cue: /(?:粒子|电子|质子).{0,16}偏转|偏转(?:电场|电压|极板|位移|角)|平行(?:板|极板).{0,16}(?:飞|射|偏)|示波(?:管|器)的?原理|类平抛|deflect(?:ion|ed|ing).{0,24}(?:plate|electron|field|particle)|cathode ray|parallel plates.{0,24}(?:enter|particle|electron)/i,
     shows: 'a parabola between the plates, a straight line after them, and the way back: the line seems to come from the middle of the plates. y = U₂L²/(4dU₁)',
-    inputs: { U1: num(1000, 10, 1e6, ['加速电压 U₁', 'accelerating U₁'], { step: 50, unit: 'V', is: 'given a speed instead: m·v²/(2q)' }), U2: num(100, 0, 1e6, ['偏转电压 U₂', 'deflecting U₂'], { step: 10, unit: 'V' }), L: num(5, 0.5, 100, ['板长 L', 'plate length L'], { step: 0.5, unit: 'cm' }), d: num(2, 0.1, 50, ['板距 d', 'gap d'], { step: 0.1, unit: 'cm' }), D: num(6, 0, 200, ['板到屏', 'plates to screen'], { step: 0.5, unit: 'cm', opt: true }), charge: { value: 'negative', pick: ['negative', 'positive'], opt: true, is: 'the upper plate is +' } }, end: 2,
+    inputs: { U1: num(1000, 10, 1e6, ['加速电压 U₁', 'accelerating U₁'], { step: 50, unit: 'V', is: 'given a speed instead: m·v²/(2q)' }), U2: num(100, 0, 1e6, ['偏转电压 U₂', 'deflecting U₂'], { step: 10, unit: 'V' }), L: num(5, 0.5, 100, ['板长 L', 'plate length L'], { step: 0.5, unit: 'cm' }), d: num(2, 0.1, 50, ['板距 d', 'gap d'], { step: 0.1, unit: 'cm' }), D: num(6, 0, 200, ['板到屏', 'plates to screen'], { step: 0.5, unit: 'cm', opt: true, unsaid: 0 }), charge: { value: 'negative', pick: ['negative', 'positive'], opt: true, is: 'the upper plate is +' } }, end: 2,
     parts: ({ U1, U2, L, d, D, charge }, z) => {
       const s = charge === 'negative' ? 1 : -1, y = U2 * L * L / (4 * d * U1), tan = U2 * L / (2 * d * U1), stuck = y > d / 2 + 1e-9, end = stuck ? L * Math.sqrt(d / 2 / y) : L, screen = D > 0 && !stuck, Y = y + D * tan, right = stuck || !screen ? L * 1.35 : L + D, top = Math.max(d / 2 * 1.5, screen ? Y * 1.2 : 0), u = (right + L * 0.3) / 10
       return [
@@ -74,7 +74,7 @@ export const FIELD: readonly Material[] = [
     name: 'rod-on-rails', title: ['导体棒切割磁感线', 'A rod moving across a magnetic field'], course: 'electromagnetism',
     cue: /切割磁感线|动生电动势|导(?:体|线)?棒|金属棒|导轨|安培力|BLv|motional emf|(?:conducting |metal )?(?:rod|bar) .{0,24}(?:rails|magnetic)|force on a (?:current|wire)/i,
     shows: 'seen from above: the rod moving right becomes the source, current goes round through R, and the field pushes the rod back against its motion',
-    inputs: { B: num(0.5, 0.01, 20, ['磁感应强度 B', 'field B'], { step: 0.1, unit: 'T' }), L: num(0.4, 0.01, 20, ['棒长 L', 'length L'], { step: 0.1, unit: 'm' }), v: num(5, 0.1, 1000, ['速度 v', 'speed v'], { step: 0.5, unit: 'm/s' }), R: num(0.9, 0.01, 10000, ['电阻 R', 'resistance R'], { step: 0.1, unit: 'Ω' }), r: num(0.1, 0, 1000, ['棒的电阻 r', 'rod resistance r'], { step: 0.1, unit: 'Ω', opt: true }) }, end: 2,
+    inputs: { B: num(0.5, 0.01, 20, ['磁感应强度 B', 'field B'], { step: 0.1, unit: 'T' }), L: num(0.4, 0.01, 20, ['棒长 L', 'length L'], { step: 0.1, unit: 'm' }), v: num(5, 0.1, 1000, ['速度 v', 'speed v'], { step: 0.5, unit: 'm/s' }), R: num(0.9, 0.01, 10000, ['电阻 R', 'resistance R'], { step: 0.1, unit: 'Ω' }), r: num(0.1, 0, 1000, ['棒的电阻 r', 'rod resistance r'], { step: 0.1, unit: 'Ω', opt: true, unsaid: 0 }) }, end: 2,
     parts: (_, z) => [
       p('space', 'sheet', { x: [-4.3, 4.3], y: [-1.9, 1.9] }), ...fieldInto(evenly(-2.9, 4, 8), evenly(-1.3, 1.3, 4), false, 0.1),
       p('line', 'top', { x: -3.3, y: 1.3, x2: 3.9, y2: 1.3, tone: 'ink' }), p('line', 'low', { x: -3.3, y: -1.3, x2: 3.9, y2: -1.3, tone: 'ink' }), p('line', 'side1', { x: -3.3, y: 1.3, x2: -3.3, y2: 0.55, tone: 'ink' }), p('line', 'side2', { x: -3.3, y: -1.3, x2: -3.3, y2: -0.55, tone: 'ink' }),
@@ -104,7 +104,7 @@ export const FIELD: readonly Material[] = [
   }),
   material<{ n1: number; n2: number; U1: number; R: number }>({
     name: 'transformer-turns', title: ['变压器：匝数定电压', 'A transformer: turns set the voltage'], course: 'electromagnetism',
-    cue: /变压器|匝数比|原线圈|副线圈|transformer|turns ratio|(?:primary|secondary) (?:coil|winding)/i,
+    cue: /变压器|匝数比|原线圈|副线圈|(?:step-?(?:up|down)|ideal|power) transformer|transformer.{0,24}(?:turns|volt|coil|winding|core)|turns ratio|(?:primary|secondary) (?:coil|winding)/i,
     shows: 'two coils on one iron ring share the same changing flux: voltages go as the turns, and since the power is the same, the currents go the other way',
     inputs: { n1: num(1100, 1, 1e5, ['原线圈匝数 n₁', 'turns n₁'], { step: 10 }), n2: num(110, 1, 1e5, ['副线圈匝数 n₂', 'turns n₂'], { step: 10 }), U1: num(220, 0.1, 1e6, ['原边电压 U₁', 'voltage U₁'], { step: 10, unit: 'V' }), R: num(11, 0.01, 1e6, ['副边电阻 R', 'load R'], { step: 1, unit: 'Ω' }) }, end: 2,
     parts: ({ n1, n2 }, z) => {

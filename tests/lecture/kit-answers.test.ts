@@ -16,6 +16,9 @@ const CASES: readonly Case[] = [
   ['row-times-column', { A: ['1 0 2', '-1 3 1'], B: ['3 1', '2 1', '1 0'] }, { last: 2 }],
   ['drop-shadow', { u: [2, 0], v: [3, 4] }, { k: 1.5, dot: 0 }],
   ['quadratic-axes', { a: 5, b: 2, c: 2 }, { l1: 6, l2: 1 }],
+  ['eigen-arrows', { m: [2, 1, 1, 2], angle: 45 }, { l1: 3, l2: 1, off: 0 }],
+  ['eigen-arrows', { m: [4, 1, 2, 3] }, { l1: 5, l2: 2 }],
+  ['eigen-arrows', { m: [2, 1, 0, 2] }, { l1: 2 }],
   ['expand-row', { rows: ['1 2 3', '4 5 6', '7 8 10'] }, { det: -3 }],
   ['truth-table', { rule: '(p -> q) <-> (!q -> !p)' }, { count: 4, kind: 0 }],
   ['hasse', { items: ['1', '2', '3', '5', '6', '10', '15', '30'], how: 'divides' }, { top: 1, low: 1, chain: 4 }],
@@ -161,6 +164,15 @@ const CASES: readonly Case[] = [
   ['weights-add', { code: '10000000', top: 5 }, { out: 2.5, num: 128 }],
   ['timer-555', { R1: 10, R2: 10, C: 1 }, { f: 48.0898, T: 20.7944, duty: 66.6667 }],
   ['carry-chain', { a: '1111', b: '0001' }, { sum: 16, out: 1 }],
+  ['gate-circuit', { rules: ['F = AB + AC + BC'] }, { count: 4 }],
+  ['gate-circuit', { rules: ['F = AB + C(A + B)'], bits: 'A=0 B=1 C=1' }, { count: 4, o0: 1 }],
+  ['gate-circuit', { rules: ['D = A xor B', 'S = D xor C', 'P = AB + CD'], bits: 'A=1 B=0 C=1' }, { count: 5, o0: 0, o1: 1 }],
+  ['gate-circuit', { rules: ['F = A xor B'], only: 'nand' }, { count: 4 }],
+  // 滴定：醋酸 pKa 4.76、氨水 pKb 4.75、0.1 mol/L 各 20 mL，课本上的数
+  ['titration-curve', { flask: 'weak acid', pK: [4.76], c: 0.1, V: 20, ct: 0.1, added: [0, 10, 20, 20.02] }, { r0: 2.882, r1: 4.76, r2: 8.73, r3: 9.7, full: 20 }],
+  ['titration-curve', { flask: 'strong acid', c: 0.1, V: 20, ct: 0.1, added: [0, 19.98, 20, 20.02] }, { r0: 1, r1: 4.301, r2: 7, r3: 9.699 }],
+  ['titration-curve', { flask: 'weak base', pK: [4.75], c: 0.1, V: 20, ct: 0.1, added: [20], paint: 'methyl red' }, { r0: 5.275, fits: 0 }],
+  ['titration-curve', { flask: 'weak acid', pK: [4.76], c: 0.1, V: 20, ct: 0.1, paint: 'methyl orange' }, { fits: 2 }],
 ]
 
 it.each(CASES)('%s 算得对', (of, fields, want) => {

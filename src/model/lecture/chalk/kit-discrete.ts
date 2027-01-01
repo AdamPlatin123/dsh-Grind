@@ -44,7 +44,7 @@ export const DISCRETE: readonly Material[] = [
     name: 'hasse', title: ['哈斯图：谁排在谁上面', 'Hasse diagram'], course: 'discrete math',
     cue: /哈斯图|偏序(?:关系|集)?|极大元|极小元|上确界|下确界|拓扑排序|整除关系|hasse|partial(?:ly)? order|poset|(?:maxi|mini)mal elements?|topological (?:sort|order)/i,
     shows: 'an order as layers: a line goes up only to the next one above, whatever follows from two steps is left out. Top ends are maximal, bottom ends minimal',
-    inputs: { items: { value: ['1', '2', '3', '4', '6', '12'], most: 12, is: 'the things to order' }, how: { value: 'divides', pick: ['divides', 'subset', 'pairs'], is: 'subset: items like "ab", "∅"' }, pairs: { value: ['1<2', '2<4'], opt: true, most: 24, is: 'only when how is pairs: "a<b"' } }, end: 1,
+    inputs: { items: { value: ['1', '2', '3', '4', '6', '12'], most: 12, is: 'the things to order' }, how: { value: 'divides', pick: ['divides', 'subset', 'pairs'], is: 'subset: items like "ab", "∅"' }, pairs: { value: ['1<2', '2<4'], opt: true, most: 24, is: 'give it when how is pairs: "a<b"', need: ({ how }) => how === 'pairs' } }, end: 1,
     check: ({ items, how, pairs }) => (new Set(items).size !== items.length ? 'an item is there twice' : orderOf(items, how, pairs).bad),
     parts: ({ items, how, pairs }, z) => {
       const { less } = orderOf(items, how, pairs), memo = new Map<string, number>()

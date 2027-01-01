@@ -1,5 +1,5 @@
-/** 分析化学：标准曲线、色谱峰分开了没有、薄层板。 */
-import { neat, num, p } from './kit-parts.js'
+/** 分析化学：滴定曲线、标准曲线、色谱峰分开了没有、薄层板。 */
+import { neat, num, p, range, through } from './kit-parts.js'
 import { material, type Material } from './kit-types.js'
 
 /** 一串点配一条直线：斜率、截距、相关系数。 */
@@ -9,7 +9,42 @@ export function lineThrough(x: readonly number[], y: readonly number[]): { k: nu
   return { k, b: my - k * mx, r: sxx && syy ? sxy / Math.sqrt(sxx * syy) : 0 }
 }
 
+/** 加了 `v` mL 滴定剂以后的 pH。弱酸可以有几级；碱放在瓶里就反过来算 pOH。 */
+export function pHAfter({ weak, base, pK, c, V, ct }: { weak: boolean; base: boolean; pK: readonly number[]; c: number; V: number; ct: number }, v: number): number {
+  const made = c * V / (V + v), sum = pK.reduce<number[]>((out, k) => [...out, out.at(-1)! + k], [0])
+  // 已经放出几个氢（平均）：各型体按 10^(i·pH−ΣpKa) 占比
+  const gone = (pH: number): number => { if (!weak) return 1; const w = sum.map((s, i) => i * pH - s), top = Math.max(...w), share = w.map((one) => 10 ** (one - top)); return share.reduce((s, one, i) => s + i * one, 0) / share.reduce((s, one) => s + one, 0) }
+  const more = (pH: number): number => 10 ** -pH + ct * v / (V + v) - 10 ** (pH - 14) - made * gone(pH)
+  let [lo, hi] = [-2, 16]
+  for (let i = 0; i < 60; i += 1) { const mid = (lo + hi) / 2; if (more(mid) > 0) lo = mid; else hi = mid }
+  return base ? 14 - (lo + hi) / 2 : (lo + hi) / 2
+}
+const PAINTS: Readonly<Record<string, readonly [number, number, string, string]>> = { phenolphthalein: [8.2, 10, '酚酞', 'phenolphthalein'], 'methyl orange': [3.1, 4.4, '甲基橙', 'methyl orange'], 'methyl red': [4.4, 6.2, '甲基红', 'methyl red'], litmus: [5, 8, '石蕊', 'litmus'] }
+
 export const ASSAY: readonly Material[] = [
+  material<{ flask: string; pK: number[]; c: number; V: number; ct: number; added: number[]; paint: string }>({
+    name: 'titration-curve', title: ['滴定曲线：加了多少，pH 到几', 'A titration curve'], course: 'chemical analysis',
+    cue: /(?<!氧化还原|配位|络合|沉淀|电位)滴定(?!度)|计量点|当量点|缓冲(?:溶液|容量|区|对)|(?:酸|氨水|碱)(?:溶液)?(?:里|中)?.{0,14}(?:加|滴)(?:入|进|上)?.{0,16}(?:氢氧化[钠钾]|NaOH|KOH|盐酸|HCl|强碱|强酸).{0,40}pH|指示剂.{0,10}(?:选|变色|范围)|(?<!redox |complexometric |precipitation )titrat(?:ion|ed|ing|e)|equivalence point|buffer (?:solution|region|capacity)|\bpH\b.{0,60}(?:NaOH|HCl|strong (?:acid|base)).{0,30}added/i,
+    shows: 'pH against the volume added, for a strong or weak acid or base in the flask: the flat buffer stretch, halfway with pH = pKa, the jump, and the pH at any volumes you ask for. It can show where an indicator changes',
+    inputs: { flask: { value: 'weak acid', pick: ['weak acid', 'strong acid', 'weak base', 'strong base'], is: 'what is in the flask; the burette holds the strong opposite' }, pK: { value: [4.76], most: 3, opt: true, unsaid: [], need: ({ flask }) => flask.startsWith('weak'), is: 'give it for a weak one: pKa of the acid (several for H2A, H3A) or pKb of the base' }, c: num(0.1, 1e-4, 5, ['瓶里的浓度', 'in the flask'], { step: 0.01, unit: 'mol/L' }), V: num(20, 0.1, 2000, ['瓶里的体积', 'volume in the flask'], { step: 1, unit: 'mL' }), ct: num(0.1, 1e-4, 5, ['滴进去的浓度', 'in the burette'], { step: 0.01, unit: 'mol/L' }), added: { value: [10, 20], most: 4, opt: true, unsaid: ({ c, V, ct }) => [neat(c * V / ct)], is: 'volumes in mL whose pH is asked for' }, paint: { value: 'none', pick: ['none', ...Object.keys(PAINTS)], opt: true, is: 'an indicator, to see whether it changes inside the jump' } }, end: 2,
+    check: ({ flask, pK, c, V, ct, added }) => (flask.startsWith('weak') && pK.some((k, i) => k < -1 || k > 14 || (i > 0 && k <= pK[i - 1]!)) ? 'pK lies between 0 and 14 and goes up' : added.some((v) => v < 0) ? 'volumes are not negative' : Math.max(...added) > 6 * c * V / ct * Math.max(1, pK.length) ? 'that volume is far past the end of the titration. Check the concentrations' : undefined),
+    parts: ({ flask, pK, c, V, ct, added, paint }, z) => {
+      const weak = flask.startsWith('weak'), base = flask.endsWith('base'), one = c * V / ct, full = neat(one * (weak ? pK.length : 1)), run = { weak, base, pK, c, V, ct }, of = (v: number): number => pHAfter(run, v), right = neat(Math.max(full * 1.9, ...added.map((v) => v * 1.15))), asked = [...new Set(added.map(neat))].sort((a, b) => a - b)
+      // 突跃附近点得密一点
+      const stops = [...new Set([...range(121).map((i) => right * i / 120), ...range(weak ? pK.length : 1, 1).flatMap((n) => [-0.03, -0.01, -0.003, -0.001, -0.0003, 0, 0.0003, 0.001, 0.003, 0.01, 0.03].map((d) => one * n * (1 + d)))])].filter((v) => v >= 0 && v <= right).sort((a, b) => a - b), jump = (n: number): boolean => asked.some((v) => Math.abs(v - one * n) < full * 1e-6), band = PAINTS[paint], ends = range(weak ? pK.length : 1, 1).filter((n) => !jump(n)), edge = [of(full * 0.999), of(full * 1.001)].sort((a, b) => a - b) as [number, number]
+      const fits = band ? (band[0] >= edge[0] - 0.05 && band[1] <= edge[1] + 0.05 ? 0 : band[1] > edge[0] && band[0] < edge[1] ? 1 : 2) : 0, side = (v: number): string => (Math.abs(of(v * 1.01) - of(v * 0.99)) > 0.8 ? 'right' : 'above')
+      return [
+        p('axes', 'plane', { x: [0, right], y: [0, 14], xLabel: z('加入 / mL', 'added / mL'), yLabel: 'pH' }), ...(band ? [p('poly', 'paint', { points: [`0,${band[0]}`, `${right},${band[0]}`, `${right},${band[1]}`, `0,${band[1]}`], fill: true, thin: true, tone: 'violet', show: 2 }), p('text', 'nPaint', { x: neat(right * 0.01), y: neat((band[0] + band[1]) / 2), side: 'right', text: z(`${band[2]}变色`, `${band[3]} changes`), tone: 'violet', show: 2 })] : []),
+        ...asked.map((v, i) => p('let', `y${i}`, { is: neat(of(v)) })), ...asked.map((v, i) => p('line', `to${i}`, { x: v, y: 0, x2: v, y2: `y${i}`, tone: 'muted', dash: true, show: 1 })),
+        p('poly', 'curve', { points: through(stops.map((v) => [v, of(v)] as const)), open: true, tone: 'blue', thick: true, show: 1 }),
+        ...(weak ? pK.flatMap((k, i) => { const v = one * (i + 0.5); return asked.some((w) => Math.abs(w - v) < full * 0.02) ? [] : [p('dot', `half${i}`, { x: neat(v), y: neat(of(v)), hollow: true, tone: 'green', text: base ? 'pOH = pK_b' : pK.length > 1 ? `pH = pK_${i + 1}` : 'pH = pK_a', side: 'above', show: 2 })] }) : []),
+        ...ends.map((n) => p('dot', `end${n}`, { x: neat(one * n), y: neat(of(one * n)), hollow: true, tone: 'ink', text: z(ends.length > 1 || (weak && pK.length > 1) ? `第 ${n} 个计量点` : '计量点', (weak && pK.length > 1) ? `equivalence ${n}` : 'equivalence'), side: side(one * n), show: 2 })),
+        ...asked.map((v, i) => p('dot', `p${i}`, { x: v, y: `y${i}`, tone: 'hot', text: `pH {y${i}:2}`, side: side(v), show: 2 })),
+        ...asked.map((v, i) => p('read', `r${i}`, { is: `y${i}`, text: z(`加 ${v} mL 时 pH`, `pH after ${v} mL`), show: 2, ...(i === 0 ? { ask: true } : {}) })), p('read', 'full', { is: neat(one), text: weak && pK.length > 1 ? z('第 1 个计量点要加', 'volume at equivalence 1') : z('正好反应完要加', 'volume at equivalence'), unit: 'mL', show: 1 }),
+        ...(band ? [p('read', 'fits', { is: fits, text: z(`用${band[2]}`, band[3]), options: z('合适，变色落在突跃里|勉强，只有一部分落在突跃里|不合适，变色不在突跃里', 'suits: it changes inside the jump|only partly inside the jump|does not suit: it changes outside the jump').split('|'), show: 2 })] : []),
+      ]
+    },
+  }),
   material<{ c: number[]; A: number[]; sample: number; name: string }>({
     name: 'standard-curve', title: ['标准曲线：由读数查浓度', 'Reading a concentration off a standard curve'], course: 'chemical analysis',
     cue: /标准曲线|工作曲线|吸光度.{0,14}(?:浓度|曲线)|朗伯|比尔定律|分光光度|calibration (?:curve|line)|standard curve|beer[- ]?lambert|absorbance/i,

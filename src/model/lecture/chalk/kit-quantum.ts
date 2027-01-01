@@ -95,7 +95,7 @@ export const QUANTUM: readonly Material[] = [
   }),
   material<{ half: number; t: number; start: number; unit: string }>({
     name: 'half-life', title: ['半衰期：每过一段就剩一半', 'Half-life'], course: 'modern physics',
-    cue: /半衰期|放射性(?:衰变|元素)|衰变(?:规律|常数|曲线)|碳\s*[-–]?\s*14|half[- ]?life|radioactive decay|decay constant|carbon[- ]14/i,
+    cue: /(?:放射|碘|镭|铀|钴|同位素|原子核|核素).{0,12}半衰期|半衰期.{0,12}(?:放射|原子核|核素|同位素|衰变)|放射性(?:衰变|元素)|衰变(?:规律|常数|曲线)|碳\s*[-–]?\s*14|(?:radioactive|isotope|nucle|sample).{0,20}half[- ]?li(?:fe|ves)|half[- ]?li(?:fe|ves).{0,20}(?:radioactive|isotope|nucle|sample)|radioactive decay|decay constant|carbon[- ]14/i,
     shows: 'a block of 100 nuclei of which more and more have decayed, and the falling curve with a mark after every half-life. Drag the time',
     inputs: { half: num(8, 1e-6, 1e12, ['半衰期', 'half-life'], { step: 0.5 }), t: num(16, 0, 1e13, ['过了多久', 'time passed'], { step: 1 }), start: num(100, 1e-9, 1e12, ['原来有', 'at the start'], { step: 10, opt: true }), unit: { value: '天', en: 'days', opt: true, is: 'unit of time' } },
     check: ({ half, t }) => (t / half > 12 ? 'after more than twelve half-lives nothing is left to see' : undefined),
@@ -144,7 +144,7 @@ export const QUANTUM: readonly Material[] = [
   }),
   material<{ before: string[]; after: string[]; m1: number[]; m2: number[] }>({
     name: 'mass-defect', title: ['质量亏损：少掉的质量变成能量', 'Mass defect: the missing mass is energy'], course: 'modern physics',
-    cue: /质量亏损|结合能|(?:核|氘|氚).{0,4}聚变|核(?:反应|能).{0,10}(?:释放|能量)|质能方程|E\s*=\s*mc|mass defect|binding energy|(?:nuclear )?fusion|mass[- –]energy/i,
+    cue: /质量亏损|结合能|(?:核|氘|氚).{0,4}聚变|核(?:反应|能).{0,10}(?:释放|能量)|质能方程|E\s*=\s*mc|mass defect|binding energy|nuclear (?:fusion|fission)|fusion (?:of|reaction|reactor).{0,16}(?:nucle|hydrogen|deuter|helium)|mass[- –]energy/i,
     shows: 'the nuclei going in and the ones coming out on a balance: the products are lighter, and the missing mass times c² is the energy set free',
     inputs: { before: { value: ['²H', '³H'], most: 3, is: 'what goes in' }, m1: { value: [2.014102, 3.016049], most: 3, is: 'their masses in u' }, after: { value: ['⁴He', 'n'], most: 4, is: 'what comes out' }, m2: { value: [4.002602, 1.008665], most: 4, is: 'their masses in u' } }, end: 2,
     check: ({ before, after, m1, m2 }) => (before.length !== m1.length || after.length !== m2.length ? 'every nucleus needs its mass' : m1.concat(m2).some((v) => v < 0) ? 'masses are positive' : undefined),

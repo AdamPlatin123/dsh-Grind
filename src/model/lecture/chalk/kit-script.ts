@@ -36,7 +36,7 @@ export function joinOf(left: readonly string[], right: readonly string[], how: s
 export const SCRIPT: readonly Material[] = [
   material<{ init: string[]; test: string; body: string[] }>({
     name: 'loop-trace', title: ['循环一轮轮走，变量怎么变', 'Tracing a loop round by round'], course: 'programming and databases',
-    cue: /(?:for|while)\s*循环|循环(?:体|变量|条件|次数)|累加(?:器)?|死循环|(?:for|while) loops?|loop (?:variable|body|condition|trace)|accumulator|infinite loop|trace (?:the )?(?:loop|code)/i,
+    cue: /(?:for|while)\s*循环|循环(?:体|变量|条件|次数)|累加器|(?:循环|逐个|依次).{0,6}累加|死循环|(?:for|while) loops?|loop (?:variable|body|condition|trace)|accumulator|infinite loop|trace (?:the )?(?:loop|code)/i,
     shows: 'the condition and the body above a table: each round adds a row with what every variable holds then, until the condition is no longer true',
     inputs: { init: { value: ['s=0', 'i=1'], most: 4, is: 'first values, one assignment each' }, test: { value: 'i<=4', is: 'the condition to go on, such as i<=4 or mod(n,2)==0' }, body: { value: ['s=s+i', 'i=i+1'], most: 4, is: 'the body in order, one assignment each' } }, end: ({ init, test, body }) => { const made = runLoop(init, test, body); return typeof made === 'string' ? 1 : Math.max(1, made.rows.length - 1) },
     check: ({ init, test, body }) => { const made = runLoop(init, test, body); return typeof made === 'string' ? made : undefined },
@@ -67,7 +67,7 @@ export const SCRIPT: readonly Material[] = [
   }),
   material<{ names: string[]; values: number[]; target: string; write: number }>({
     name: 'pointer-boxes', title: ['指针：里面装的是别人的地址', 'A pointer holds an address'], course: 'programming and databases',
-    cue: /指针|取地址|解引用|间接访问|\*p\b|&[a-z]\b|pointers?\b|dereferenc|address[- ]of/i,
+    cue: /(?<!双|栈|栈顶|快慢|左右|头|尾|快|慢|两个|基址|帧)指针(?!法|式|偏转|指向\s*\d|读数|移动)|取地址|解引用|间接访问|\*p\b|&[a-z]\b|pointers?\b|dereferenc|address[- ]of/i,
     shows: 'variables as boxes with their addresses; the pointer box holds one of the addresses, and writing through it changes the box it points at',
     inputs: { names: { value: ['a', 'b'], most: 4, is: 'the plain variables' }, values: { value: [5, 8], most: 4, is: 'what they hold' }, target: { value: 'a', is: 'the one p points at' }, write: num(9, -1e6, 1e6, ['写进 *p 的值', 'value written to *p'], { step: 1 }) }, end: 1,
     check: ({ names, values, target }) => (names.length !== values.length ? 'names and values need the same number of entries' : !names.includes(target) ? 'target has to be one of the names' : undefined),
@@ -116,7 +116,7 @@ export const SCRIPT: readonly Material[] = [
   }),
   material<{ frames: string[]; catcher: string }>({
     name: 'throw-up', title: ['异常一层层往上抛，直到有人接住', 'An exception climbing the call stack'], course: 'programming and databases',
-    cue: /异常(?:处理|传播|捕获|抛出)?|try\s*[-/…{ ]{0,4}(?:catch|except)|抛出(?:异常|错误)|捕获|finally|(?:throw|raise|catch)(?:ing|es|s)?\b.{0,16}(?:exception|error)|exception (?:handling|propagat)|stack trace/i,
+    cue: /异常(?:处理|传播|捕获|抛出|类)|(?:抛|捕获|引发).{0,4}异常|try\s*[-/…{ ]{0,4}(?:catch|except)|抛出(?:异常|错误)|捕获|finally|(?:throw|raise|catch)(?:ing|es|s)?\b.{0,16}(?:exception|error)|exception (?:handling|propagat)|stack trace/i,
     shows: 'the functions that called each other, stacked. The error starts in the last one and drops each function on its way until one has a catch, or the program ends',
     inputs: { frames: { value: ['main', 'load', 'parse'], most: 6, is: 'the functions from the outermost to the one that fails' }, catcher: { value: 'main', is: 'the function with try/catch, or "none"' } }, end: ({ frames, catcher }) => Math.max(1, frames.length - 1 - Math.max(-1, frames.indexOf(catcher))),
     check: ({ frames, catcher }) => (frames.length < 2 ? 'give at least two functions' : catcher !== 'none' && !frames.includes(catcher) ? 'catcher has to be one of frames, or none' : undefined),
@@ -165,7 +165,7 @@ export const SCRIPT: readonly Material[] = [
     name: 'box-model', title: ['CSS 盒模型：一共占多宽', 'The CSS box model'], course: 'programming and databases',
     cue: /盒(?:子)?模型|内边距|外边距|box-sizing|border-box|content-box|\bpadding\b|\bmargin\b|box model/i,
     shows: 'content, padding, border and margin as nested frames with their sizes: with content-box they are added outside the width, with border-box they come out of it',
-    inputs: { width: num(200, 1, 4000, ['width', 'width'], { step: 10, unit: 'px' }), padding: num(20, 0, 400, ['padding', 'padding'], { step: 1, unit: 'px' }), border: num(5, 0, 100, ['border', 'border'], { step: 1, unit: 'px' }), margin: num(10, 0, 400, ['margin', 'margin'], { step: 1, unit: 'px', opt: true }), sizing: { value: 'content-box', pick: ['content-box', 'border-box'] } },
+    inputs: { width: num(200, 1, 4000, ['width', 'width'], { step: 10, unit: 'px' }), padding: num(20, 0, 400, ['padding', 'padding'], { step: 1, unit: 'px' }), border: num(5, 0, 100, ['border', 'border'], { step: 1, unit: 'px' }), margin: num(10, 0, 400, ['margin', 'margin'], { step: 1, unit: 'px', opt: true, unsaid: 0 }), sizing: { value: 'content-box', pick: ['content-box', 'border-box'] } },
     check: ({ width, padding, border, sizing }) => (sizing === 'border-box' && width <= 2 * (padding + border) ? 'no room is left for the content' : undefined),
     parts: ({ width, padding, border, margin, sizing }, z) => {
       const inner = sizing === 'border-box', content = inner ? width - 2 * (padding + border) : width, drawn = content + 2 * (padding + border), frames: readonly (readonly [string, number, number, string, string])[] = [['margin', 7.6, 4.7, 'muted', `margin {margin}`], ['border', 6.2, 3.5, 'hot', `border {border}`], ['padding', 4.9, 2.4, 'green', `padding {padding}`], ['content', 3.5, 1.1, 'blue', '']]

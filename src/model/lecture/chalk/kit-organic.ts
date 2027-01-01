@@ -75,7 +75,7 @@ export const ORGANIC: readonly Material[] = [
   }),
   material<{ groups: string[] }>({
     name: 'mirror-pair', title: ['手性：照镜子叠不上的两个', 'A molecule and its mirror image'], course: 'organic chemistry',
-    cue: /手性|对映(?:异构)?体|镜像(?:异构)?|旋光|[RS]\s*(?:构型|型)|R\s*\/\s*S|chiral|enantiomer|mirror[- ]image (?:isomer|molecule)|stereocent(?:er|re)|optical(?:ly)? (?:isomer|active)/i,
+    cue: /手性|对映(?:异构)?体|镜像(?:异构)?|旋光|(?<![A-Za-z])[RS]\s*(?:构型|型(?!号))|\bR\s*\/\s*S\s*(?:构型|命名|标记|configuration|nomenclature|label)|chiral|enantiomer|mirror[- ]image (?:isomer|molecule)|stereocent(?:er|re)|optical(?:ly)? (?:isomer|active)/i,
     shows: 'a carbon with four different groups beside its mirror image, the lowest-ranked one pointing away from you: going 1 → 2 → 3, one turns clockwise (R), the other the other way (S). With two equal groups they match',
     inputs: { groups: { value: ['OH', 'COOH', 'CH₃', 'H'], most: 4, is: 'the four groups by CIP rank, highest first' } }, end: 1,
     check: ({ groups }) => (groups.length !== 4 ? 'give four groups' : undefined),

@@ -1,6 +1,6 @@
 /** 电机和电力：功率三角形、星三角、异步机和直流机的机械特性、斩波、可控整流、正弦脉宽、光伏、磁路、对称分量、高压输电。 */
 import { neat, num, p, range, through } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
@@ -46,7 +46,7 @@ export const POWER: readonly Material[] = [
   }),
   material<{ pairs: number; f: number; top: number; sm: number; u: number; load: number }>({
     name: 'torque-speed', title: ['异步电机的机械特性：降压和变频', 'Torque against speed of an induction motor'], course: 'electric power',
-    cue: /(?:异步|感应)(?:电动机|电机).{0,14}(?:特性|转矩|启动|起动|调速|转差)|转差率|(?:启动|起动|最大)转矩|变频调速|(?:降压|星三角)(?:启动|起动)|induction motor|torque[- –]speed|\bslip\b|(?:starting|breakdown|pull-?out) torque|variable[- ]frequency/i,
+    cue: /(?:异步|感应)(?:电动机|电机).{0,14}(?:特性|转矩|启动|起动|调速|转差)|转差率|(?:启动|起动|最大)转矩|变频调速|(?:降压|星三角)(?:启动|起动)|induction motor|torque[- –]speed|(?:rated|motor) slip|\bslip (?:of|ratio|speed)|(?:starting|breakdown|pull-?out) torque|variable[- ]frequency/i,
     shows: 'the torque curve of the motor crossing the load: lower voltage shrinks it, lower frequency slides it to the left. The crossing is the speed it runs at',
     inputs: { pairs: num(2, 1, 8, ['极对数', 'pole pairs'], { step: 1 }), f: num(50, 5, 100, ['频率', 'frequency'], { step: 1, unit: 'Hz' }), top: num(60, 0.01, 1e6, ['额定电压下最大转矩', 'largest torque at full voltage'], { step: 5, unit: 'N·m' }), sm: num(0.2, 0.02, 1, ['临界转差率', 'slip at the largest torque'], { step: 0.01, opt: true }), u: num(1, 0.2, 1, ['电压是额定的几倍', 'voltage ÷ rated'], { step: 0.05, opt: true }), load: num(20, 0, 1e6, ['负载转矩', 'load torque'], { step: 1, unit: 'N·m' }) },
     parts: ({ pairs, f, top, sm, u, load }, z) => {
@@ -133,14 +133,14 @@ export const POWER: readonly Material[] = [
     name: 'magnetic-circuit', title: ['磁路：小小一条气隙占掉大半磁动势', 'A magnetic circuit with an air gap'], course: 'electric power',
     cue: /磁路|磁动势|磁阻|气隙|安培匝数|铁[芯心].{0,10}(?:磁|线圈)|magnetic circuit|reluctance|magnetomotive|air gap|ampere[- ]turns/i,
     shows: 'an iron ring with its coil and a narrow gap, the flux going round, and a bar showing how the ampere-turns are shared between the iron and the gap',
-    inputs: { N: num(500, 1, 1e6, ['匝数', 'turns'], { step: 50 }), I: num(2, 0.0001, 1e5, ['电流', 'current'], { step: 0.5, unit: 'A' }), l: num(40, 0.1, 1e5, ['铁芯长', 'length in iron'], { step: 5, unit: 'cm' }), gap: num(1, 0, 100, ['气隙', 'air gap'], { step: 0.1, unit: 'mm' }), mu: num(2000, 1, 1e6, ['相对磁导率', 'relative permeability'], { step: 100 }), A: num(10, 0.001, 1e6, ['截面积', 'cross-section'], { step: 1, unit: 'cm²', opt: true }) }, end: 1,
+    inputs: { N: num(500, 1, 1e6, ['匝数', 'turns'], { step: 50 }), I: num(2, 0.0001, 1e5, ['电流', 'current'], { step: 0.5, unit: 'A' }), l: num(40, 0.1, 1e5, ['铁芯长', 'length in iron'], { step: 5, unit: 'cm' }), gap: num(1, 0, 100, ['气隙', 'air gap'], { step: 0.1, unit: 'mm' }), mu: num(2000, 1, 1e6, ['相对磁导率', 'relative permeability'], { step: 100 }), A: num(10, 0.001, 1e6, ['截面积', 'cross-section'], { step: 1, unit: 'cm²', opt: true, unsaid: NONE }) }, end: 1,
     parts: ({ N, I, l, gap, mu, A }, z) => {
       const iron = l / 100 / mu, air = gap / 1000, B = 4e-7 * Math.PI * N * I / (iron + air), share = iron / (iron + air), open = gap > 0 ? 0.24 : 0, W = 5.6
       return [
         p('space', 'sheet', { x: [-3.4, 3.1], y: [-3.6, 2.2] }), p('poly', 'outer', { points: open ? [`2.2,${open}`, '2.2,1.8', '-2.2,1.8', '-2.2,-1.8', '2.2,-1.8', `2.2,${-open}`, `1.3,${-open}`, '1.3,-0.9', '-1.3,-0.9', '-1.3,0.9', '1.3,0.9', `1.3,${open}`] : ['2.2,1.8', '-2.2,1.8', '-2.2,-1.8', '2.2,-1.8'], fill: true, tone: 'muted' }), ...(open ? [] : [p('poly', 'inner', { points: ['1.3,0.9', '-1.3,0.9', '-1.3,-0.9', '1.3,-0.9'], tone: 'muted' })]),
         ...range(6).map((i) => p('line', `t${i}`, { x: -2.35, y: neat(-0.72 + i * 0.27), x2: -1.15, y2: neat(-0.62 + i * 0.27), tone: 'hot', thick: true })), p('text', 'nN', { x: -2.45, y: 0.05, side: 'left', text: z('{N} 匝', '{N} turns'), tone: 'hot' }), p('poly', 'flux', { points: ['-1.75,1', '-1.75,1.35', '1.75,1.35', '1.75,-1.35', '-1.75,-1.35', '-1.75,-0.95'], open: true, tone: 'blue', dash: true }), p('arrow', 'way', { x: -0.3, y: 1.35, x2: 0.3, y2: 1.35, tone: 'blue' }), ...(open ? [p('text', 'nG', { x: 2.3, y: 0, side: 'right', text: '{gap} mm', tone: 'green' })] : []),
         p('box', 'iron', { x: neat(-W / 2 + W * share / 2), y: -2.75, w: neat(Math.max(0.03, W * share)), h: 0.42, square: true, fill: true, tone: 'muted', show: 1 }), ...(open ? [p('box', 'air', { x: neat(W / 2 - W * (1 - share) / 2), y: -2.75, w: neat(Math.max(0.03, W * (1 - share))), h: 0.42, square: true, fill: true, tone: 'green', show: 1 })] : []), p('text', 'nb', { x: 0, y: -3.25, text: z('磁动势花在哪：灰是铁芯，绿是气隙', 'where the ampere-turns go: grey iron, green gap'), tone: 'ink', show: 1 }),
-        p('read', 'F', { is: 'N*I', text: z('磁动势', 'ampere-turns'), unit: 'A' }), p('read', 'B', { is: short(B), text: z('磁感应强度', 'flux density'), unit: 'T', show: 1, ask: true }), p('read', 'phi', { is: short(B * A * 1e-4 * 1000), text: z('磁通', 'flux'), unit: 'mWb', show: 1 }), p('read', 'share', { is: short((1 - share) * 100, 3), text: z('气隙占', 'share of the gap'), unit: '%', show: 1 }),
+        p('read', 'F', { is: 'N*I', text: z('磁动势', 'ampere-turns'), unit: 'A' }), p('read', 'B', { is: short(B), text: z('磁感应强度', 'flux density'), unit: 'T', show: 1, ask: true }), ...(has(A) ? [p('read', 'phi', { is: short(B * A * 1e-4 * 1000), text: z('磁通', 'flux'), unit: 'mWb', show: 1 })] : []), p('read', 'share', { is: short((1 - share) * 100, 3), text: z('气隙占', 'share of the gap'), unit: '%', show: 1 }),
       ]
     },
   }),

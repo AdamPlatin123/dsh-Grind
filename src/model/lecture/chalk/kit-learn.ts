@@ -26,7 +26,7 @@ export const LEARN: readonly Material[] = [
     name: 'fit-line', title: ['拟合一条直线：让误差平方加起来最小', 'Fitting a line by least squares'], course: 'machine learning',
     cue: /最小二乘|线性回归|回归(?:直线|方程)|残差|均方误差|\bMSE\b|拟合(?:直线|一条)|least squares|linear regression|residuals?|best[- ]fit line|mean squared error/i,
     shows: 'points and a line with the gap at every point drawn in. Drag the line: the mean of the squared gaps changes, and the dashed line is the one where it is smallest',
-    inputs: { x: { value: [1, 2, 3, 4, 5], most: 14, is: 'x of the points' }, y: { value: [2, 4, 5, 4, 6], most: 14, is: 'y of the points' }, k: num(0.4, -50, 50, ['斜率', 'slope'], { step: 0.05 }), b: num(2, -500, 500, ['截距', 'intercept'], { step: 0.1, opt: true }) }, end: 1,
+    inputs: { x: { value: [1, 2, 3, 4, 5], most: 14, is: 'x of the points' }, y: { value: [2, 4, 5, 4, 6], most: 14, is: 'y of the points' }, k: num(0.4, -50, 50, ['斜率', 'slope'], { step: 0.05 }), b: num(2, -500, 500, ['截距', 'intercept'], { step: 0.1 }) }, end: 1,
     check: ({ x, y }) => (x.length !== y.length || x.length < 3 ? 'x and y need the same number of entries, at least three' : new Set(x).size < 2 ? 'the x values are all the same' : undefined),
     parts: ({ x, y, k, b }, z) => {
       const best = lineThrough(x, y), [x0, x1] = bounds(x, 0.12), mse = (s: number, c: number): number => x.reduce((sum, v, i) => sum + (y[i]! - s * v - c) ** 2, 0) / x.length, end = neat(x1 - (x1 - x0) * 0.06), [y0, y1] = bounds([...y, best.k * x0 + best.b, best.k * x1 + best.b, k * x0 + b, k * x1 + b], 0.1)
@@ -69,7 +69,7 @@ export const LEARN: readonly Material[] = [
   }),
   material<{ tp: number; fp: number; fn: number; tn: number }>({
     name: 'confusion-grid', title: ['混淆矩阵：精确率和召回率各看哪几格', 'Confusion matrix, precision and recall'], course: 'machine learning',
-    cue: /混淆矩阵|精确率|查准率|召回率|查全率|F1|准确率.{0,10}(?:精确|召回|不平衡)|confusion matrix|\bprecision\b.{0,12}\brecall\b|F1[- ]score|(?:true|false) (?:positives?|negatives?)/i,
+    cue: /混淆矩阵|精确率|查准率|召回率|查全率|F1\s*(?:值|分数|得分)|准确率.{0,10}(?:精确|召回|不平衡)|confusion matrix|\bprecision\b.{0,12}\brecall\b|F1[- ]score|(?:true|false) (?:positives?|negatives?)/i,
     shows: 'the four counts in a two by two table: precision reads down the column of what was called positive, recall along the row of what really is',
     inputs: { tp: num(40, 0, 1e7, ['真是，判是', 'true positives'], { step: 1 }), fp: num(10, 0, 1e7, ['不是，判是', 'false positives'], { step: 1 }), fn: num(20, 0, 1e7, ['真是，判不是', 'false negatives'], { step: 1 }), tn: num(130, 0, 1e7, ['不是，判不是', 'true negatives'], { step: 1 }) }, end: 2,
     check: ({ tp, fp, fn }) => (tp + fp === 0 || tp + fn === 0 ? 'nothing is called positive, or nothing is' : undefined),
@@ -177,7 +177,7 @@ export const LEARN: readonly Material[] = [
     name: 'receptive-field', title: ['感受野：上面一个点看到下面多宽', 'The receptive field'], course: 'machine learning',
     cue: /感受野|(?:两|三|多)层\s*3\s*[x×]\s*3|receptive field|stack(?:ed|ing) (?:of )?(?:3 ?[x×] ?3|convolution)/i,
     shows: 'one unit on top and, layer by layer below it, all the units it depends on: the strip widens with every kernel, and faster after a stride',
-    inputs: { kernels: { value: [3, 3, 3], most: 5, is: 'kernel size of each layer, first layer first' }, strides: { value: [1, 1, 1], most: 5, opt: true, is: 'stride of each layer' } }, end: ({ kernels }) => kernels.length,
+    inputs: { kernels: { value: [3, 3, 3], most: 5, is: 'kernel size of each layer, first layer first' }, strides: { value: [1, 1, 1], most: 5, opt: true, unsaid: ({ kernels }) => kernels.map(() => 1), is: 'stride of each layer' } }, end: ({ kernels }) => kernels.length,
     check: ({ kernels, strides }) => { if (kernels.length !== strides.length) return 'kernels and strides need the same number of entries'; let n = 1; for (let i = kernels.length - 1; i >= 0; i--) n = (n - 1) * strides[i]! + kernels[i]!; return kernels.some((v) => v < 1) || strides.some((v) => v < 1) ? 'sizes start at 1' : n > 31 ? 'this field is wider than 31; take fewer layers' : undefined },
     parts: ({ kernels, strides }, z) => {
       const L = kernels.length, seen = [1]; for (let i = L - 1; i >= 0; i--) seen.push((seen.at(-1)! - 1) * strides[i]! + kernels[i]!)
@@ -192,7 +192,7 @@ export const LEARN: readonly Material[] = [
     name: 'split-gain', title: ['决策树：这一刀切得好不好', 'How good is a split of a decision tree'], course: 'machine learning',
     cue: /决策树|信息增益|基尼(?:系数|指数|不纯度)|信息熵.{0,12}(?:划分|分裂|特征)|\bID3\b|\bC4\.5\b|\bCART\b|decision tree|information gain|gini (?:impurity|index)|entropy.{0,16}(?:split|tree|node)/i,
     shows: 'the node and the parts it is cut into as bars of two colours with their impurity: the cleaner the parts, the bigger the gain',
-    inputs: { parent: { value: [9, 5], most: 4, is: 'how many of each class before the cut' }, children: { value: ['2 3', '4 0', '3 2'], most: 5, is: 'the same counts in every part, one string each' }, names: { value: ['晴', '阴', '雨'], en: ['sunny', 'overcast', 'rain'], most: 5, opt: true, is: 'names of the parts' }, how: { value: 'entropy', pick: ['entropy', 'gini'] } }, end: 1,
+    inputs: { parent: { value: [9, 5], most: 4, is: 'how many of each class before the cut' }, children: { value: ['2 3', '4 0', '3 2'], most: 5, is: 'the same counts in every part, one string each' }, names: { value: ['晴', '阴', '雨'], en: ['sunny', 'overcast', 'rain'], most: 5, opt: true, unsaid: ({ children }) => children.map((_: string, i: number) => String(i + 1)), is: 'names of the parts' }, how: { value: 'entropy', pick: ['entropy', 'gini'] } }, end: 1,
     check: ({ parent, children }) => { const sets = children.map(rowOf); return sets.some((set) => set.length !== parent.length || !set.some((v) => v > 0)) ? 'every part needs one count per class' : parent.some((v, i) => v !== sets.reduce((s, set) => s + set[i]!, 0)) ? 'the parts do not add up to the parent' : undefined },
     parts: ({ parent, children, names, how }, z) => {
       const sets = children.map(rowOf), total = parent.reduce((a, b) => a + b, 0), sizes = sets.map((set) => set.reduce((a, b) => a + b, 0)), I = impurity(parent, how), after = sets.reduce((s, set, i) => s + sizes[i]! / total * impurity(set, how), 0), W = 9, gap = 0.7, unit = (W - gap * (sets.length - 1)) / total
@@ -233,7 +233,7 @@ export const LEARN: readonly Material[] = [
   }),
   material<{ tokens: number; width: number; heads: number }>({
     name: 'attention-shapes', title: ['自注意力里每一步的形状', 'Shapes through self-attention'], course: 'machine learning',
-    cue: /多头注意力|自注意力|注意力(?:机制|矩阵|头).{0,14}(?:形状|维度|矩阵|计算)|\b[QKV]\b.{0,8}(?:矩阵|形状|维度)|multi[- ]?head|self[- ]attention|attention (?:matrix|scores?|heads?|shapes?)|transformer.{0,16}(?:shape|dimension|block)/i,
+    cue: /多头注意力|自注意力|注意力(?:机制|矩阵|头).{0,14}(?:形状|维度|矩阵|计算)|\bQ\b.{0,6}\bK\b.{0,6}\bV\b|multi[- ]?head|self[- ]attention|attention (?:matrix|scores?|heads?|shapes?)|transformer.{0,16}(?:shape|dimension|block)/i,
     shows: 'the sizes from tokens × width to queries, keys and values for each head, the square table of scores, and back to tokens × width at the end',
     inputs: { tokens: num(6, 1, 1e6, ['几个 token', 'tokens'], { step: 1 }), width: num(512, 2, 1e5, ['每个多宽', 'width'], { step: 8 }), heads: num(8, 1, 128, ['几个头', 'heads'], { step: 1 }) }, end: 4,
     check: ({ width, heads }) => (width % heads ? 'the width has to be divisible by the number of heads' : undefined),
@@ -250,7 +250,7 @@ export const LEARN: readonly Material[] = [
     name: 'softmax-bars', title: ['softmax：分数怎么变成概率', 'From scores to probabilities with softmax'], course: 'machine learning',
     cue: /softmax|温度(?:系数|参数|采样)|交叉熵|logits?\b|temperature (?:sampling|parameter|scaling)|cross[- ]entropy/i,
     shows: 'the scores on the left and the probabilities they turn into on the right, always adding up to 1. Raise the temperature and they even out; lower it and the largest takes all',
-    inputs: { logits: { value: [2, 1, 0.1], most: 7, is: 'the scores' }, names: { value: ['猫', '狗', '鸟'], en: ['cat', 'dog', 'bird'], most: 7, opt: true, is: 'what each stands for' }, heat: num(1, 0.05, 10, ['温度', 'temperature'], { step: 0.05 }) },
+    inputs: { logits: { value: [2, 1, 0.1], most: 7, is: 'the scores' }, names: { value: ['猫', '狗', '鸟'], en: ['cat', 'dog', 'bird'], most: 7, opt: true, unsaid: ({ logits }) => logits.map((_: number, i: number) => String(i + 1)), is: 'what each stands for' }, heat: num(1, 0.05, 10, ['温度', 'temperature'], { step: 0.05 }) },
     check: ({ logits }) => (logits.length < 2 ? 'give at least two scores' : undefined),
     parts: ({ logits, names, heat }, z) => {
       const top = Math.max(...logits), raw = logits.map((v) => Math.exp((v - top) / heat)), sum = raw.reduce((a, b) => a + b, 0), P = raw.map((v) => v / sum), best = P.indexOf(Math.max(...P)), n = logits.length, big = roomy(Math.max(...logits.map(Math.abs), 1)), y = (i: number): number => -i * 0.72, side = Math.max(0.5, wordWide(names) + 0.25), low = Math.min(0, ...logits) / big * 1.9, zero = side + 0.1 - low + (low < 0 ? 0.65 : 0), px = zero + 3.3

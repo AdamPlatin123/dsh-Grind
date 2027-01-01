@@ -1,5 +1,5 @@
 /** 遗传：棋盘格、系谱图、DNA 复制、从基因到蛋白质、交叉互换、群体里的基因、乳糖操纵子、电泳。 */
-import { neat, num, p, range } from './kit-parts.js'
+import { neat, num, p, range, wordWide } from './kit-parts.js'
 import { material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
@@ -13,19 +13,19 @@ const gametes = (type: string): string[][] => pairsOf(type).reduce<string[][]>((
 const sameGenes = (a: string, b: string): boolean => { const names = (type: string): string => pairsOf(type).map((pair) => pair.filter((one) => one !== 'Y').map((one) => one.toLowerCase())[0]).join(); return names(a) === names(b) }
 
 /** 系谱：一种遗传方式说不说得通，把每个人可能的基因型一个个试过去。a 是致病基因。 */
-interface Person { readonly id: string; readonly man: boolean; readonly ill: boolean }
+interface Person { readonly id: string; readonly man: boolean; readonly ill: boolean | undefined; readonly born: boolean }
 interface Family { readonly people: readonly Person[]; readonly couples: readonly { readonly man: string; readonly woman: string; readonly kids: readonly string[] }[] }
 export const MODES = ['autosomal recessive', 'autosomal dominant', 'X-linked recessive', 'X-linked dominant'] as const
 const MODE_ZH = ['常染色体隐性', '常染色体显性', '伴 X 隐性', '伴 X 显性']
 export function readFamily(people: readonly string[], couples: readonly string[]): Family | string {
   const all: Person[] = []
-  for (const one of people) { const m = /^\s*(\S+)\s+([MFmf男女])\S*\s*(.*)$/.exec(one); if (!m) return `cannot read person "${one}". Write "1 M" or "2 F ill"`; all.push({ id: m[1]!, man: /[Mm男]/.test(m[2]!), ill: /ill|sick|affected|患|病/i.test(m[3]!) }) }
+  for (const one of people) { const m = /^\s*(\S+)\s+([MFmf男女?？])\S*\s*(.*)$/.exec(one); if (!m) return `cannot read person "${one}". Write "1 M", "2 F ill" or "child ?"`; const born = !/[?？]/.test(m[2]!), ill = /ill|sick|affected|患|病/i.test(m[3]!) ? true : !born || /[?？]/.test(m[3]!) ? undefined : false; if (!born && ill) return `say M or F for "${m[1]!}", who is ill`; all.push({ id: m[1]!, man: /[Mm男]/.test(m[2]!), ill, born }) }
   const ids = new Set(all.map(({ id }) => id)), out: Family['couples'][number][] = []
   for (const one of couples) {
     const m = /^\s*(\S+?)\s*[+x×]\s*(\S+?)\s*:\s*(.+)$/.exec(one), kids = m?.[3]!.split(/[,，\s]+/).filter(Boolean) ?? []
     if (!m || !kids.length || [m[1]!, m[2]!, ...kids].some((id) => !ids.has(id))) return `cannot read couple "${one}". Write "1+2: 3,4" with numbers from people`
     const pair = [m[1]!, m[2]!].map((id) => all.find((person) => person.id === id)!), man = pair.find((person) => person.man), woman = pair.find((person) => !person.man)
-    if (!man || !woman) return `couple "${one}" needs one M and one F`
+    if (!man || !woman || !man.born || !woman.born) return `couple "${one}" needs one M and one F`
     out.push({ man: man.id, woman: woman.id, kids })
   }
   const born = out.flatMap(({ kids }) => kids)
@@ -34,12 +34,13 @@ export function readFamily(people: readonly string[], couples: readonly string[]
   if (roots.length !== 1 || out.some(({ man, woman }) => born.includes(man) && born.includes(woman))) return 'the family has to grow from one first couple, and everybody else marries in'
   return all.some(({ id }) => !born.includes(id) && !out.some((pair) => pair.man === id || pair.woman === id)) ? 'somebody is in people but in no couple' : { people: all, couples: out }
 }
+const family0 = (people: readonly string[]): string[] => people.map((one) => one.trim().split(/\s+/)[0]!)
 export function fits({ people, couples }: Family, mode: (typeof MODES)[number]): boolean {
   const sex = mode.startsWith('X'), strong = mode.endsWith('dominant')
   // 每个人带几个致病基因；男性的 X 上最多一个
-  const can = new Map(people.map((one) => [one.id, range(sex && one.man ? 2 : 3).filter((n) => (strong ? n > 0 : n === (sex && one.man ? 1 : 2)) === one.ill)]))
+  const can = new Map(people.map((one) => [one.id, range(sex && one.man ? 2 : 3).filter((n) => one.ill === undefined || (strong ? n > 0 : n === (sex && one.man ? 1 : 2)) === one.ill)]))
   const gives = (n: number, man: boolean, toSon: boolean): number[] => (sex && man ? (toSon ? [0] : [n]) : n === 0 ? [0] : n === 2 ? [1] : [0, 1])
-  const list = people.map(({ id }) => id), held = new Map<string, number>()
+  const list = people.filter((one) => one.born).map(({ id }) => id), held = new Map<string, number>()
   const good = (): boolean => couples.every(({ man, woman, kids }) => !held.has(man) || !held.has(woman) || kids.every((kid) => { const n = held.get(kid), son = people.find(({ id }) => id === kid)!.man; return n === undefined || gives(held.get(man)!, true, son).some((a) => gives(held.get(woman)!, false, son).some((b) => a + b === n)) }))
   const tryFrom = (i: number): boolean => { if (i === list.length) return true; for (const n of can.get(list[i]!)!) { held.set(list[i]!, n); if (good() && tryFrom(i + 1)) return true } held.delete(list[i]!); return false }
   return tryFrom(0)
@@ -79,11 +80,11 @@ export const GENES: readonly Material[] = [
   material<{ people: string[]; couples: string[] }>({
     name: 'family-tree', title: ['系谱图：哪种遗传方式说得通', 'A pedigree and the patterns that fit it'], course: 'cells and genetics',
     cue: /系谱|家系(?:图)?|遗传(?:病|方式).{0,12}(?:判断|推断|图)|隐性遗传病|显性遗传病|伴\s*X\s*(?:隐|显)|pedigree|inheritance pattern|family tree.{0,20}(?:disease|trait|affected)/i,
-    shows: 'squares for men, circles for women, filled when ill. Every pattern is tried on the whole family by going through all genotypes: what is left are the ones that can explain it',
-    inputs: { people: { value: ['1 M', '2 F', '3 F ill', '4 M', '5 M', '6 F', '7 M ill'], most: 16, is: 'everybody as "number M|F", with "ill" when affected' }, couples: { value: ['1+2: 3,4,5', '5+6: 7'], most: 6, is: 'couples with their children: "1+2: 3,4"' } }, end: 1,
+    shows: 'squares for men, circles for women, filled when ill, a diamond for a child not born yet. Every pattern is tried on the whole family by going through all genotypes: what is left are the ones that can explain it',
+    inputs: { people: { value: ['1 M', '2 F', '3 F ill', '4 M', '5 M', '6 F', '7 M ill'], most: 16, is: 'everybody as "name M|F", plus "ill" when affected or "?" when not known. Name them the way the question does: "妈妈 F". A child not born yet: "孩子 ?"' }, couples: { value: ['1+2: 3,4,5', '5+6: 7'], most: 6, is: 'couples with their children, by the same names: "1+2: 3,4"' } }, end: 1,
     check: ({ people, couples }) => { const made = readFamily(people, couples); return typeof made === 'string' ? made : undefined },
     parts: ({ people, couples }, z) => {
-      const family = readFamily(people, couples) as Family, spot = new Map<string, readonly [number, number]>(), step = 1.15, born = new Set(family.couples.flatMap(({ kids }) => kids)), pairOf = (id: string) => family.couples.find(({ man, woman }) => man === id || woman === id)
+      const family = readFamily(people, couples) as Family, spot = new Map<string, readonly [number, number]>(), step = Math.max(1.15, wordWide(family0(people)) + 0.2), born = new Set(family.couples.flatMap(({ kids }) => kids)), pairOf = (id: string) => family.couples.find(({ man, woman }) => man === id || woman === id)
       let free = 0
       /** 先排孩子，再把父母放在孩子中间；没成家的占一格。 */
       const lay = (id: string, level: number): number => {
@@ -95,11 +96,11 @@ export const GENES: readonly Material[] = [
       const root = family.couples.find(({ man, woman }) => !born.has(man) && !born.has(woman))!; lay(root.man, 0)
       const xs = [...spot.values()].map(([x]) => x), low = Math.min(...[...spot.values()].map(([, y]) => y)), good = MODES.map((mode) => fits(family, mode))
       return [
-        p('space', 'sheet', { x: [Math.min(...xs) - 0.7, Math.max(Math.max(...xs), 4) + 0.7], y: [low - 2.35, 0.5] }),
+        p('space', 'sheet', { x: [Math.min(...xs) - 0.7, Math.max(Math.max(...xs), 4) + 0.7], y: [low - z('', 'x').length * 0.95 - 2.35, 0.5] }),
         ...family.couples.flatMap(({ man, woman, kids }, i) => { const [x1, y] = spot.get(man)!, [x2] = spot.get(woman)!, mid = (x1 + x2) / 2, under = kids.map((kid) => spot.get(kid)!), ends = [mid, ...under.map(([x]) => x)]; return [
           p('line', `c${i}`, { x: x1 + 0.28, y, x2: x2 - 0.28, y2: y, tone: 'ink' }), p('line', `d${i}`, { x: mid, y, x2: mid, y2: y - 0.9, tone: 'ink' }), ...(Math.max(...ends) - Math.min(...ends) > 0.01 ? [p('line', `h${i}`, { x: Math.min(...ends), y: y - 0.9, x2: Math.max(...ends), y2: y - 0.9, tone: 'ink' })] : []), ...under.map(([x, Y], k) => p('line', `k${i}_${k}`, { x, y: y - 0.9, x2: x, y2: Y + 0.28, tone: 'ink' }))] }),
-        ...family.people.flatMap(({ id, man, ill }, i) => { const [x, y] = spot.get(id)!; return [man ? p('box', `p${i}`, { x, y, w: 0.56, h: 0.56, square: true, tone: ill ? 'hot' : 'ink', fill: ill }) : p('circle', `p${i}`, { x, y, r: 0.28, tone: ill ? 'hot' : 'ink', fill: ill }), p('text', `n${i}`, { x, y: y - 0.3, side: 'below', text: id, tone: ill ? 'hot' : 'ink' })] }),
-        ...MODES.map((mode, i) => p('text', `m${i}`, { x: (Math.min(...xs) + Math.max(Math.max(...xs), 4)) / 2 + (i % 2 ? 1.45 : -1.45), y: low - 1.35 - Math.floor(i / 2) * 0.55, text: (good[i] ? '✓ ' : '✗ ') + z(MODE_ZH[i]!, mode), tone: good[i] ? 'green' : 'muted', show: 1 })),
+        ...family.people.flatMap(({ id, man, ill, born: here }, i) => { const [x, y] = spot.get(id)!; const look = { tone: ill ? 'hot' : 'ink', fill: ill === true }; return [!here ? p('poly', `p${i}`, { points: [`${x},${y + 0.34}`, `${x + 0.34},${y}`, `${x},${y - 0.34}`, `${x - 0.34},${y}`], ...look }) : man ? p('box', `p${i}`, { x, y, w: 0.56, h: 0.56, square: true, ...look }) : p('circle', `p${i}`, { x, y, r: 0.28, ...look }), ...(ill === undefined ? [p('text', `q${i}`, { x, y, text: '?', tone: 'hot' })] : []), p('text', `n${i}`, { x, y: y - 0.3, side: 'below', text: id, tone: ill ? 'hot' : 'ink' })] }),
+        ...MODES.map((mode, i) => p('text', `m${i}`, { x: (Math.min(...xs) + Math.max(Math.max(...xs), 4)) / 2 + (z('', 'x') ? 0 : i % 2 ? 1.45 : -1.45), y: low - 1.35 - (z('', 'x') ? i : Math.floor(i / 2)) * 0.55, text: (good[i] ? '✓ ' : '✗ ') + z(MODE_ZH[i]!, mode), tone: good[i] ? 'green' : 'muted', show: 1 })),
         p('read', 'left', { is: good.filter(Boolean).length, text: z('说得通的有几种', 'patterns that fit'), show: 1, ask: true }),
       ]
     },
@@ -122,7 +123,7 @@ export const GENES: readonly Material[] = [
   }),
   material<{ dna: string; changed: string }>({
     name: 'gene-to-protein', title: ['从基因到蛋白质，改一个碱基会怎样', 'From gene to protein'], course: 'cells and genetics',
-    cue: /密码子|转录.{0,10}翻译|翻译.{0,10}(?:氨基酸|蛋白|mRNA)|中心法则|基因突变|移码|无义突变|错义突变|同义突变|codon|transcription and translation|central dogma|(?:point|missense|nonsense|frameshift|silent) mutation/i,
+    cue: /密码子|转录.{0,10}翻译|翻译.{0,10}(?:氨基酸|蛋白|mRNA)|中心法则|基因突变|移码突变|无义突变|错义突变|同义突变|codon|transcription and translation|central dogma|(?:point|missense|nonsense|frameshift|silent) mutation/i,
     shows: 'the coding strand, its mRNA three letters at a time and the amino acids they stand for. With a changed strand, the row below shows what the change does',
     inputs: { dna: { value: 'ATGGAAGTTTAA', is: 'coding strand, 6 to 18 letters of A T G C' }, changed: { value: '', opt: true, is: 'the same strand after the mutation' } }, end: ({ changed }) => (changed ? 3 : 2),
     check: ({ dna, changed }) => ([dna, changed || dna].some((one) => !/^[ATGC]{6,18}$/i.test(one)) ? 'write 6 to 18 letters A, T, G, C' : changed.toUpperCase() === dna.toUpperCase() ? 'changed is the same as dna' : undefined),
@@ -187,7 +188,7 @@ export const GENES: readonly Material[] = [
   }),
   material<{ ladder: number[]; lanes: string[]; names: string[] }>({
     name: 'gel-lanes', title: ['凝胶电泳：片段按长短排开', 'Gel electrophoresis'], course: 'cells and genetics',
-    cue: /电泳|酶切.{0,10}(?:片段|条带)|凝胶|条带|DNA\s*(?:指纹|marker)|gel electrophoresis|restriction (?:digest|fragments?)|DNA (?:ladder|fingerprint|bands?)|agarose/i,
+    cue: /电泳|酶切.{0,10}(?:片段|条带)|凝胶|(?<!一)条带(?!有|着|病)|DNA\s*(?:指纹|marker)|gel electrophoresis|restriction (?:digest|fragments?)|DNA (?:ladder|fingerprint|bands?)|agarose/i,
     shows: 'wells at the top, bands below: short pieces run further, and the distance goes with the logarithm of the length, so the ladder tells how long each band is',
     inputs: { ladder: { value: [2000, 1000, 750, 500, 250, 100], most: 10, is: 'known lengths in bp' }, lanes: { value: ['1000 500', '1500', '750 750'], most: 5, is: 'the fragments of each sample in bp, with spaces' }, names: { value: ['样品 1', '样品 2', '样品 3'], en: ['sample 1', 'sample 2', 'sample 3'], most: 5, opt: true, is: 'names of the samples' } }, end: 1,
     check: ({ ladder, lanes }) => (ladder.length < 2 || ladder.some((v) => v <= 0) || lanes.some((one) => !one.trim().split(/[\s,，]+/).every((v) => Number(v) > 0)) ? 'lengths have to be numbers above 0, and the ladder needs at least two' : undefined),

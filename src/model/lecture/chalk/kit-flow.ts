@@ -1,6 +1,6 @@
 /** 流体和传热：文丘里、孔口出流、泵的工作点、水头线、管内流速、边界层、闸门压力、多层壁、换热器、肋片、冷却。 */
 import { neat, num, p, range, through } from './kit-parts.js'
-import { material, type Material } from './kit-types.js'
+import { NONE, has, material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
 const short = (v: number, k = 4): number => neat(Number(v.toPrecision(k)))
@@ -107,13 +107,13 @@ export const FLOW: readonly Material[] = [
     name: 'gate-force', title: ['闸门上的水压力：合力压在哪', 'Water pressure on a gate'], course: 'fluids, heat and materials',
     cue: /静水(?:总)?压力|压力中心|闸门|(?:水|液体).{0,8}(?:平板|平面|斜面).{0,8}(?:压力|作用点)|hydrostatic (?:force|pressure)|cent(?:er|re) of pressure|sluice gate|dam gate/i,
     shows: 'a gate under water with the pressure growing with depth, drawn at right angles to it, and the single force it adds up to, always below the middle of the gate',
-    inputs: { top: num(1, 0, 1000, ['上沿在水下多深', 'depth of the upper edge'], { step: 0.5, unit: 'm' }), L: num(3, 0.01, 1000, ['闸门长', 'length of the gate'], { step: 0.5, unit: 'm' }), angle: num(90, 10, 90, ['和水平面的夹角', 'angle from horizontal'], { step: 5, unit: '°' }), width: num(2, 0.001, 1000, ['闸门宽', 'width of the gate'], { step: 0.5, unit: 'm', opt: true }) },
+    inputs: { top: num(1, 0, 1000, ['上沿在水下多深', 'depth of the upper edge'], { step: 0.5, unit: 'm' }), L: num(3, 0.01, 1000, ['闸门长', 'length of the gate'], { step: 0.5, unit: 'm' }), angle: num(90, 10, 90, ['和水平面的夹角', 'angle from horizontal'], { step: 5, unit: '°' }), width: num(2, 0.001, 1000, ['闸门宽', 'width of the gate'], { step: 0.5, unit: 'm', opt: true, unsaid: NONE }) },
     parts: ({ top, L, angle, width }, z) => {
-      const a = angle * Math.PI / 180, [C, S] = [Math.cos(a), Math.sin(a)], low = top + L * S, mid = top + L * S / 2, F = 1000 * G * mid * L * width, yc = mid / S, yd = yc + L * L / 12 / yc, s = yd - top / S, k = 4 / low, at = (t: number): XY => [t * C * k, -(top + t * S) * k], push = (t: number): number => (top + t * S) / low * 1.7, out = (t: number, d: number): XY => { const [x, y] = at(t); return [x - S * d, y - C * d] }, tip = out(s, 2.35), D = at(s)
+      const a = angle * Math.PI / 180, [C, S] = [Math.cos(a), Math.sin(a)], low = top + L * S, mid = top + L * S / 2, F = 1000 * G * mid * L * (width || 1), yc = mid / S, yd = yc + L * L / 12 / yc, s = yd - top / S, k = 4 / low, at = (t: number): XY => [t * C * k, -(top + t * S) * k], push = (t: number): number => (top + t * S) / low * 1.7, out = (t: number, d: number): XY => { const [x, y] = at(t); return [x - S * d, y - C * d] }, tip = out(s, 2.35), D = at(s)
       return [
         p('space', 'sheet', { x: [-3.6, neat(Math.max(0.9, L * C * k + 0.7))], y: [-4.9, 0.75] }), p('line', 'level', { x: -3.4, y: 0, x2: neat(Math.max(0.5, L * C * k + 0.5)), y2: 0, tone: 'blue', thick: true }), ...range(3).map((i) => p('line', `s${i}`, { x: neat(-3 + i * 0.08), y: neat(-0.14 - i * 0.12), x2: neat(-2.55 - i * 0.08), y2: neat(-0.14 - i * 0.12), tone: 'blue', thin: true })), p('poly', 'load', { points: pts([at(0), out(0, push(0)), out(L, push(L)), at(L)]), fill: true, tone: 'blue' }), ...range(5).map((i) => { const t = L * (i + 0.5) / 5, [x, y] = out(t, push(t)), [u, v] = at(t); return p('arrow', `a${i}`, { x: neat(x), y: neat(y), x2: neat(u), y2: neat(v), tone: 'blue', thin: true }) }),
         p('line', 'gate', { x: neat(at(0)[0]), y: neat(at(0)[1]), x2: neat(at(L)[0]), y2: neat(at(L)[1]), tone: 'ink', thick: true }), p('dot', 'mid', { x: neat(at(L / 2)[0]), y: neat(at(L / 2)[1]), tone: 'green' }), p('arrow', 'F', { x: neat(tip[0]), y: neat(tip[1]), x2: neat(D[0]), y2: neat(D[1]), tone: 'hot', thick: true }), p('text', 'nF', { x: neat(tip[0] - 0.1), y: neat(tip[1]), side: 'left', text: 'F', tone: 'hot' }),
-        p('read', 'F', { is: short(F / 1000), text: z('合力', 'total force'), unit: 'kN', ask: true }), p('read', 's', { is: short(s), text: z('作用点离上沿（沿闸门量）', 'acts below the upper edge, along the gate'), unit: 'm' }), p('read', 'gap', { is: short(s - L / 2), text: z('比闸门正中低', 'below the middle by'), unit: 'm' }),
+        p('read', 'F', { is: short(F / 1000), text: has(width) ? z('合力', 'total force') : z('每 1 m 宽上的合力', 'force on each metre of width'), unit: 'kN', ask: true }), p('read', 's', { is: short(s), text: z('作用点离上沿（沿闸门量）', 'acts below the upper edge, along the gate'), unit: 'm' }), p('read', 'gap', { is: short(s - L / 2), text: z('比闸门正中低', 'below the middle by'), unit: 'm' }),
       ]
     },
   }),
