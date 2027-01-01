@@ -141,4 +141,29 @@ describe('把散在各处的错归到一起', () => {
     await it.reply('l1', one, eco.wrong)
     expect((await it.state()).lessons[0]!.marks[0]).toMatchObject({ missed: false })
   })
+
+  it('追问附件写坏只丢那一支，正课照收；作答走接口持久化并成为第二次证据', async () => {
+    const it = await course(eco)
+    const good = {
+      for: eco.wrong, say: `这里问的是放掉的那一样，不是花出去的钱。`,
+      follow: { question: '再选一次：去听演唱会，放掉的最好的是哪一样？', options: [eco.right, eco.wrong], answer: eco.right, replies: [`对，放掉的是${eco.right}。`, `不是花出去的钱。`, `是${eco.right}。`] },
+    }
+    const bad = { ...good, follow: { ...good.follow, replies: ['只有正确项', '缺了跳过解释'] } }
+    const one = await it.teach('l1', { steps: steps(eco, 'n1', { point: 1, fixes: [bad, good] }), covers: [1] })
+    const ask = (await it.board()).segments.at(-1)!.steps.at(-1)!.do as { fixes?: unknown[] }
+    expect(ask.fixes).toHaveLength(1)
+    await it.cursor('l1', one)
+    const replied = await it.reply('l1', one, eco.wrong)
+    expect(replied.segments.at(-1)).toMatchObject({ kind: 'answer', instant: true })
+    expect(replied.segments.at(-1)!.steps[0]!.say).toContain('不是花出去的钱')
+    const base = { sessionId: lessonKey('a', 'l1'), segmentId: one }
+    const opened = (await it.call(`${LECTURE}/followup`, { ...base, act: 'open' })).body as unknown as { view: LectureView }
+    expect(opened.view.segments.find((s: { id: string }) => s.id === one)!.followup).toMatchObject({ for: eco.wrong })
+    await it.call(`${LECTURE}/followup`, { ...base, act: 'answer', reply: eco.wrong })
+    const answered = (await it.call(`${LECTURE}/followup`, { ...base, act: 'answer', reply: eco.wrong })).body as unknown as { view: LectureView }
+    expect(answered.view.segments.find((s: { id: string }) => s.id === one)!.followup).toMatchObject({ reply: eco.wrong })
+    const state = await it.state()
+    expect(state.lessons[0]!.marks[0]!.slips).toHaveLength(2)
+    expect((await it.sees(it.a)).text).toMatch(/follow-up/)
+  })
 })

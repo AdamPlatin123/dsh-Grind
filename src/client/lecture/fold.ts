@@ -1,6 +1,6 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, Chalk, Revise, AdjustAction, AreaAction, AskAction, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
+  Action, Chalk, Revise, AdjustAction, AreaAction, AskAction, AskFollowAttempt, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
   MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { FIGURES, SHEETS } from './views/piles.js'
@@ -51,7 +51,7 @@ type Made =
   | { readonly kind: 'scene'; readonly beat: number; readonly action: SceneAction; readonly grows: At<GrowAction>[] }
   /** 导师说的那几句话。自己读的时候才摆到板上。 */
   | { readonly kind: 'said'; readonly beat: number; readonly action: { readonly type: 'said'; readonly text: string } }
-  | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined }
+  | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined; readonly fixBypassed?: boolean | undefined; readonly followup?: AskFollowAttempt | undefined }
 
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
 /** `instant`：选完一项，导师马上接着说的那句，不写板书，把话留在板上。 */
@@ -274,7 +274,7 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
       case 'tune': if (target?.kind === 'physics') target.moves.push({ action, beat }); break
       case 'ray': item = { kind: 'ray', beat, action, moves: [] }; break
       case 'scene': item = { kind: 'scene', beat, action, grows: [] }; break
-      case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply }; break
+      case 'ask': item = { kind: 'ask', beat, action, segmentId: segment.id, reply: segment.reply, ...(segment.fixBypassed ? { fixBypassed: true } : {}), ...(segment.followup ? { followup: segment.followup } : {}) }; break
       // 接过来就看得见了，别的不用做
       case 'show': if (target?.kind === 'physics') target.again = true; break
       case 'adjust': if (target?.kind === 'molecule' || target?.kind === 'circuit' || target?.kind === 'ray') target.moves.push({ action, beat }); break

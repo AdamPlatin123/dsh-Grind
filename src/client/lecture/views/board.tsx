@@ -1,6 +1,6 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Revise, Segment } from '../../../model/lecture/types.js'
+import type { AskFollowMove, Revise, Segment } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
@@ -64,6 +64,8 @@ export interface BoardProps extends EndProps {
   /** 从这一段重新听。 */
   readonly onHear?: ((segmentId: string) => void) | undefined
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
+  /** 打开、作答或跳过订正追问题。回看、分享和样例没有持久存储，不传。 */
+  readonly onFollowUp?: ((segmentId: string, move: AskFollowMove) => Promise<void>) | undefined
   /** 替学习者举手问一句。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
   /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
@@ -90,7 +92,7 @@ const MAIN_SHARE = 0.56
 const HEAD_ROOM = 72
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
-export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
+export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onFollowUp, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   // 笔记的工具条打开时，底下多压住一条
   const DOCK_LAP = jots?.on ? 108 : 56
@@ -299,7 +301,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'said': return <div className="dt2-wb-said"><Spoken text={item.action.text} /></div>
-      case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
+      case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} onFollowUp={onFollowUp} />
     }
   }
 

@@ -15,7 +15,6 @@ import { LocalDrafts } from './rejected.js'
 import { teachParameters } from './teach-form.js'
 import type { ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import katex from 'katex'
-
 import { struck } from '../../model/text.js'
 import { lessonKey, splitKey } from '../../model/course/types.js'
 import { wrongWork } from '../../model/lecture/worked.js'
@@ -44,6 +43,7 @@ import type { AskEfforts } from './effort.js'
 import { createListenTool } from './listen-tool.js'
 import { mendAction, mendPour, mendQuestion } from './mend.js'
 import { mixedAsk } from './mix.js'
+import { salvageFixes } from '../../model/lecture/ask.js'
 import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
@@ -54,11 +54,9 @@ import { TOOL_DESCRIPTION } from './protocol.js'
 import { discardable } from './standing.js'
 import type { LectureStore } from './store.js'
 import { unwrap } from './tool-spec.js'
-
 export const TOOL_NAME = 'whiteboard_teach'
 /** 前两次退回重写，第三次开始尽量救。 */
 const STRICT_TRIES = 2
-
 export function checkTex(tex: string): string | null {
   // 写的是程序，照原样摆上去，不归公式管
   if (codeLine(tex) !== undefined) return null
@@ -69,7 +67,6 @@ export function checkTex(tex: string): string | null {
     return (error instanceof Error ? error.message : String(error)).replace(/^KaTeX parse error:\s*/, '').slice(0, 160)
   }
 }
-
 /** 导师照抄教材时带进来的、拆成两截的「≠」，每一处文字都拼回去。 */
 const whole = (value: unknown): unknown => (typeof value === 'string' ? struck(value)
   : Array.isArray(value) ? value.map(whole)
@@ -136,7 +133,17 @@ function readArgs(raw: unknown, tries: number, damaged: Set<number>, cues: Cues)
     const spoilt = new Set(parsed.error.issues.map(({ path }) => path[0]))
     parsed = TeachArgsSchema.safeParse(Object.fromEntries(Object.entries(args as object).filter(([key]) => !spoilt.has(key))))
   }
-  if (parsed.success) return parsed.data
+  if (parsed.success) {
+    // 追问题只是可选增强：逐条清洗，写坏的附件不参与后续校验，也不拒收原题。
+    const steps = parsed.data.steps.map((step) => {
+      const action = step.do
+      if (action?.type !== 'ask' || action.fixes === undefined) return step
+      const fixes = salvageFixes(action, action.fixes)
+      const { fixes: _raw, ...ask } = action
+      return { ...step, do: { ...ask, ...(fixes ? { fixes } : {}) } }
+    })
+    return steps === parsed.data.steps ? parsed.data : { ...parsed.data, steps }
+  }
   const problems = parsed.error.issues.slice(0, 8).map((issue) => {
     const [root, index, ...rest] = issue.path
     const where = root === 'steps' && typeof index === 'number' ? `step ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'

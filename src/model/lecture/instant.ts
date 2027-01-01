@@ -2,7 +2,7 @@
  * 导师出题时就把每个选项的回应备好了：学习者一选完，程序马上接着说，不用等导师现想。
  * 另写了一句话的，备好的对不上，照旧由导师回。不带 zod，存成文件的课在浏览器里也用这一份。
  */
-import { explicitVerdict, judged, rightOf, verdictFirst, withoutPraise } from './ask.js'
+import { explicitVerdict, fixFor, judged, rightOf, verdictFirst, withoutPraise } from './ask.js'
 import { stepKey } from './types.js'
 import type { AskAction, Locale, Segment } from './types.js'
 
@@ -41,7 +41,9 @@ export function skipExplanation(ask: AskAction): string | undefined {
 export function instantAnswer(segment: Segment, reply: string | null, seq: number, locale: Locale): Segment | undefined {
   const ask = segment.steps.at(-1)?.do
   if (ask?.type !== 'ask') return undefined
-  const ready = preparedReply(segment, reply)
+  const fix = typeof reply === 'string' ? fixFor(ask, reply) : undefined
+  // 有定向补讲时它取代该错项原来的通用回应：只出现一次、只朗读这一份，不再拼两份。
+  const ready = fix?.say ?? preparedReply(segment, reply)
   const zh = locale === 'zh'
   const key = rightOf(ask)
   const right = judged(ask, reply)

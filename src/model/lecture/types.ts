@@ -1,16 +1,11 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
-import type { Chalk, Revise } from './chalk/types.js'
-export type { Chalk, Revise } from './chalk/types.js'
-import type { Schematic } from '../circuit/plan.js'
-import type { Rewire } from '../circuit/lesson.js'
+import type { Chalk, Revise } from './chalk/types.js'; export type { Chalk, Revise } from './chalk/types.js'
+import type { Schematic } from '../circuit/plan.js'; import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import type { Cut } from '../book/exam.js'
 import type { BookPage } from '../book/types.js'
 import type { Jot } from './jots.js'
-import type { GrowAction, SceneAction } from './scene.js'
-
-export type { GrowAction, SceneAction } from './scene.js'
-
+import type { GrowAction, SceneAction } from './scene.js'; export type { GrowAction, SceneAction } from './scene.js'
 /** 板书可以贴成一张便签：要记住的、举例、容易错的。不写就是普通板书。 */
 export type NoteStyle = 'key' | 'example' | 'careful'
 export interface WriteAction { type: 'write'; id: string; text: string; style?: NoteStyle | undefined }
@@ -35,7 +30,6 @@ export interface PointAction { type: 'point'; target: string; x: number; y?: num
 export interface CurveAction { type: 'curve'; target: string; fn: string; label?: string | undefined }
 /** 把曲线和横轴之间的一段涂上色。写了 `under`，就是和图上另一条曲线之间。 */
 export interface AreaAction { type: 'area'; target: string; from: number; to: number; under?: string | undefined; label?: string | undefined }
-
 /**
  * 坐标平面上的一支箭头（或一个点）。`x`、`y` 是它自己的分量；`from` 说它从哪支箭头的尖上出发，不写就从原点出发。
  * `combo` 说它是别的箭头的几倍加起来，坐标由程序算。
@@ -55,7 +49,6 @@ export interface PlaneAction { type: 'plane'; id: string; vectors: PlaneVector[]
 export interface VectorAction extends PlaneVector { type: 'vector'; target: string }
 /** 整个平面跟着矩阵变。`matrix` 按行写：[a, b, c, d] 是第一行 a b，第二行 c d。 */
 export interface TransformAction { type: 'transform'; target: string; matrix: number[]; label?: string | undefined }
-
 export type TableStyle = 'table' | 'matrix' | 'augmented'
 /** 表格（第一行是表头）、矩阵，或者最后一列前面有竖线的增广矩阵。 */
 export interface TableAction { type: 'table'; id: string; rows: string[][]; style?: TableStyle | undefined; label?: string | undefined }
@@ -63,7 +56,6 @@ export interface TableAction { type: 'table'; id: string; rows: string[][]; styl
 export interface LightAction { type: 'light'; target: string; row?: number | undefined; col?: number | undefined }
 /** 改写一行里的几格，从 `col` 开始，不写就从第一格开始。 */
 export interface FillAction { type: 'fill'; target: string; row: number; col?: number | undefined; values: string[] }
-
 export interface BarsAction { type: 'bars'; id: string; items: { label: string; value: number }[]; unit?: string | undefined; label?: string | undefined; guess?: string | undefined }
 export interface TimelineAction { type: 'timeline'; id: string; events: { when: string; what: string }[] }
 /** 关键词卡：术语、英文、严格的定义，有公式就写上公式。这一节的每个关键词都有一张，下课以后收进笔记。 */
@@ -134,6 +126,18 @@ export interface AdjustAction {
   angle?: number | undefined; from?: Medium | undefined; to?: Medium | undefined
 }
 /** `replies`：每个选项选了以后导师会说的话，和 `options` 一一对应；多出来的最后一句给跳过的人。选完马上就说，不用等导师现想。 */
+export interface AskFollow {
+  question: string
+  options: string[]
+  answer: string
+  replies?: string[] | undefined
+}
+/** 答错某个选项后按错因补讲，再问一道同一点的新题。 */
+export interface AskFix {
+  for: string
+  say: string
+  follow: AskFollow
+}
 export interface AskAction {
   type: 'ask'; question: string; options?: string[] | undefined; replies?: string[] | undefined
   /** 对的那一项，和选项原文一样；`none` 是没有对错。以前的课没有这一栏。 */
@@ -141,20 +145,27 @@ export interface AskAction {
   /** 问的是第几个知识点；`of` 是以前哪一节的，不写就是这一节。 */
   point?: number | undefined
   of?: string | undefined
+  /** 只在答错指定选项时出现；答对、跳过和自由输入不套用。 */
+  fixes?: AskFix[] | undefined
 }
-
+/** 打开、作答和跳过追问的请求；correct 不由客户端传。 */
+export type AskFollowMove = { act: 'open' } | { act: 'answer'; reply: string } | { act: 'skip' }
+/** 存在原题上的追问状态。没有 `repliedAt` 就是打开后还没答。 */
+export interface AskFollowAttempt {
+  for: string
+  openedAt: string
+  reply?: string | null | undefined
+  repliedAt?: string | undefined
+}
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
 export interface ShowAction { type: 'show'; target: string }
-
 export type { Schematic, Rewire }
-
 export type Action =
   | Schematic | Rewire | Chalk | Revise
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
   | MoleculeAction | CircuitAction | RayAction | PhysicsAction | TuneAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
-
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
 /** beside 由上板前的校验补入。与原动作同拍，原先的步号、讲稿、举手位置和猜题都不改。 */
 /** 跟图同时出现的点、阴影或电路探针。只标这张图，不能改题设或另起一步。 */
@@ -167,19 +178,16 @@ export function stepActions(step: Step): Action[] {
 }
 /** 板上一样东西的编号：`段 id:第几步`。`:v` 是同一步里并排摆的那张图，`/said` 是这一步导师说的话。 */
 export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v|\/said)?$/
-
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
 export type Guess = readonly number[] | null
 export type SegmentKind = 'lesson' | 'answer'
-
 /**
  * 学习者在白板上圈住的一处。`at` 是那样板书是哪一步画的（`段 id:第几步`），`spots` 是圈住的几处的编号，用来再描出那个圈
  * （写法见 `client/lecture/circle/read.ts`）。`words` 是圈住了什么，学习者和导师看到的是同一句；`within` 是那几个字所在的一整行。
  */
 /** `more`：圈得大，一次圈住了好几样，这是另外那几样各自在哪；它们叫什么都写在 `words` 里。 */
 export interface Circled { at: string; spots: string[]; words: string; within?: string | undefined; more?: { at: string; spots: string[] }[] | undefined }
-
 /** 一小段讲课。`lesson` 按顺序往下讲，`answer` 是回答插话，插在被打断的那一步后面。 */
 /** 讲法，导师用什么话讲：直接上手（专业词）、简单上手（先用好懂的话）、按书上的来。不管快慢和铺垫多少。 */
 export type TeachWay = 'direct' | 'story' | 'book'
@@ -189,7 +197,6 @@ export const isTeachWay = (text: string | undefined): text is TeachWay => TEACH_
 export type LearnWay = 'listen' | 'try' | 'tell'
 export const LEARN_WAYS: readonly LearnWay[] = ['listen', 'try', 'tell']
 export const isLearnWay = (text: string | undefined): text is LearnWay => LEARN_WAYS.some((way) => way === text)
-
 /** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。 */
 /** 课型，按学完以后能做什么分：弄懂一个道理、会解这类题、会动手做、看懂来龙去脉、用的时候想得起来。 */
 export const LESSON_KINDS = ['idea', 'solve', 'make', 'past', 'keep'] as const
@@ -213,14 +220,12 @@ export interface LessonCard {
   /** 留给下一节的尾巴。 */
   next?: string | undefined
 }
-
 /** 课后笔记：这一节学到的硬知识，跟着最后一段交上来。`words` 是关键词和严格的定义，`learned` 是结论，`careful` 是容易错的地方。 */
 export interface LessonSheet {
   words: { word: string; en?: string | undefined; def: string; tex?: string | undefined }[]
   learned: string[]
   careful?: string[] | undefined
 }
-
 export interface RaisedHand {
   id: string
   /** 举手当时讲到的那一步。旧课没有这一项，沿用原来的播放位置。 */
@@ -232,7 +237,6 @@ export interface RaisedHand {
   point?: number | undefined
   mends?: string | undefined
 }
-
 export interface Segment {
   v: 1
   id: string
@@ -289,21 +293,21 @@ export interface Segment {
   missed?: number[] | undefined
   /** 这份 `answer` 是专门补哪个反复错的知识点的（`l3:2`，第 3 节第 2 个）。 */
   mends?: string | undefined
+  /** 这道题答错时没有用预写的即时反馈（例如要导师专门补讲）；不要再拿出 fixes。 */
+  fixBypassed?: boolean | undefined
+  /** 学习者点开了一次预写的追问题。存在原题上，刷新后还在。 */
+  followup?: AskFollowAttempt | undefined
   /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
   guesses?: Record<string, number[] | null> | undefined
   /** 作答那一刻最新一段的序号。之后再有新的段落，就算导师回应过了。 */
   repliedAfter?: number | undefined
   createdAt: string
 }
-
 /** playing 为 true 表示末步尚未放完，包括暂停。旧记录没有标记，仍算放完。 */
 export interface Cursor { segmentId: string; step: number; playing?: boolean | undefined }
-
 export const answersHand = (s: Segment): boolean => !!(s.question || s.circled || s.replyTo?.some(id => id.startsWith('q')))
-
 export const heardEnd = (segment: Segment, cursor?: Cursor): boolean =>
   cursor?.segmentId === segment.id && cursor.step === segment.steps.length - 1 && !cursor.playing
-
 /** 换学习者来讲：他说的一段话，和说的时候指着板上的哪一处。`spoken`：是开口说的，字由语音识别写下，可能听错。 */
 export interface ToldLine { text: string; circled?: Circled | undefined; spoken?: boolean | undefined }
 /** `unclear`：没说错，但没学过的人听不明白。 */
@@ -316,7 +320,6 @@ export interface LeftOut { what: string; note: string; shown?: Circled | undefin
 export interface HeardBack { marks: LineMark[]; missed: LeftOut[]; hard: string[]; why?: string | undefined; say: string }
 /** 学习者自己讲的一遍。没有 `back` 就是导师还没听完。 */
 export interface Retell { no: number; lines: ToldLine[]; toldAt: string; back?: HeardBack | undefined }
-
 export interface Lecture {
   v: 1
   sessionId: string
@@ -370,10 +373,8 @@ export interface Lecture {
 export const WANT_MAX = 300
 /** 以前讲过的一遍：管哪几段，当时听到哪、讲回来过什么。 */
 export interface Telling extends Pick<Lecture, 'cursor' | 'finishedAt' | 'heardTo' | 'retells' | 'rules' | 'want' | 'createdAt'> { from: number; to: number }
-
 export interface LectureView { lecture: Lecture; segments: Segment[] }
 export const stepKey = (segmentId: string, step: number): string => `${segmentId}:${step}`
-
 /** 存成文件、发给别人的一堂课。只有导师讲的，没有学习者的回答和对话编号。`fixes` 是讲到第几步时插进来的更正。 */
 export interface SharedPart extends Pick<Segment, 'title' | 'steps' | 'sheet'> { readonly fixes?: readonly (Pick<Segment, 'title' | 'steps'> & { readonly step: number })[] | undefined }
 export interface SharedLesson {

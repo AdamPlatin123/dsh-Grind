@@ -6,7 +6,7 @@ import { verdictText } from '../../../model/lecture/guess.js'
 import { needsRedraw } from '../../../model/lecture/seen.js'
 import { pending } from '../../../model/lecture/pending.js'
 import { pausesOf } from '../../../model/lecture/pauses.js'
-import type { Circled, Revise } from '../../../model/lecture/types.js'
+import type { AskFollowMove, Circled, Revise } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { deskOf } from '../desk.js'
@@ -256,6 +256,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats, lecture?.segments), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, lecture?.segments, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
+  const followUp = still || sample !== undefined || !api.followup
+    ? undefined
+    : async (id: string, move: AskFollowMove): Promise<void> => {
+        if (move.act === 'open') player.holdFollowup(id)
+        const ok = await act(() => api.followup!(id, move))
+        if (!ok && move.act === 'open') player.releaseFollowup(id)
+      }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
   const autoplay = sample !== undefined && view.phase === 'ready'
   useEffect(() => { if (autoplay) play() }, [autoplay])
@@ -327,7 +334,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   return (
     <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
+      <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onFollowUp={followUp} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
         jots={shared || talking?.covered ? undefined : still || sample ? jots : { ...jots, ask: takeWritten }}

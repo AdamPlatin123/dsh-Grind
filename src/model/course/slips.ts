@@ -6,7 +6,7 @@
  */
 import { hasPicture, pictureLine, pictureOf } from './figure.js'
 import type { Pictured } from './figure.js'
-import { explicitVerdict, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
+import { explicitVerdict, fixFor, followResult, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
 import { heardEnd } from '../lecture/types.js'
 import type { AskAction, LectureView, Segment } from '../lecture/types.js'
 import { isRight, textOf } from './picks.js'
@@ -23,6 +23,8 @@ export interface Slip extends Pictured {
   readonly right?: string | undefined
   /** 小测里的题：第几份的第几题。每天回顾靠它对上。 */
   readonly quiz?: { readonly no: number; readonly index: number } | undefined
+  /** 是答错后的订正追问，不是原来的课堂题。 */
+  readonly followup?: boolean | undefined
 }
 interface Try extends Slip { readonly of: string; readonly point: number; readonly ok: boolean | undefined; readonly at: string }
 
@@ -74,12 +76,20 @@ function triesOf(quizzes: readonly Quiz[], boards: Boards): Try[] {
       if (!ask || segment.dropped || typeof segment.reply !== 'string') return []
       const at = segment.repliedAt ?? segment.createdAt
       const said = { in: lesson, question: ask.question, chose: segment.reply, at }
-      if (segment.missed?.length) return [...new Set(segment.missed)].map((point): Try => ({ ...said, of: ask.of ?? lesson, point, ok: false, on: 'words' }))
+      const tries: Try[] = []
+      if (segment.missed?.length) tries.push(...[...new Set(segment.missed)].map((point): Try => ({ ...said, of: ask.of ?? lesson, point, ok: false, on: 'words' })))
       const [ok, aim] = [judged(ask, segment.reply), aimOf(ask, segment, lesson)]
-      if (!aim) return []
-      if (ok !== undefined) return [{ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) }]
-      if (!approved.has(segment.id) || ask.answer === NO_RIGHT || ask.options?.includes(segment.reply)) return []
-      return [{ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' }]
+      if (!aim) return tries
+      if (ok !== undefined) tries.push({ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) })
+      else if (approved.has(segment.id) && ask.answer !== NO_RIGHT && !ask.options?.includes(segment.reply)) tries.push({ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' })
+      // 订正追问是同一知识点上的新证据：记成一次独立作答，原错仍保留。
+      const fix = fixFor(ask, segment.reply)
+      const attempt = fix && segment.followup?.for === fix.for ? segment.followup : undefined
+      if (fix && attempt?.repliedAt && attempt.reply != null) {
+        const right = followResult(fix.follow, attempt.reply)
+        if (right !== undefined) tries.push({ in: lesson, question: fix.follow.question, chose: attempt.reply, right: fix.follow.answer, at: attempt.repliedAt, of: aim.lesson, point: aim.point, ok: right, on: 'board', followup: true })
+      }
+      return tries
     })
   }))
   return [...onBoard, ...inQuiz].sort((a, b) => a.at.localeCompare(b.at))
@@ -168,5 +178,5 @@ export function pointTries(lessons: readonly PlanLesson[], quizzes: readonly Qui
 
 const quoted = (text: string, most = 160): string => JSON.stringify(text.length > most ? `${text.slice(0, most)}…` : text)
 /** 一次错，写给导师看。 */
-export const slipLine = ({ in: lesson, on, question, chose, right, ...rest }: Slip): string =>
-  `${lesson} ${on === 'quiz' ? 'quiz' : on === 'board' ? 'on the board' : 'in their own words'}: ${quoted(question)}${hasPicture(rest) ? ` [${pictureLine(rest)}]` : ''} (${on === 'words' ? 'wrote' : 'chose'} ${chose === null ? '"not sure"' : quoted(chose)}${right === undefined ? '' : `; right: ${quoted(right)}`})`
+export const slipLine = ({ in: lesson, on, question, chose, right, followup, ...rest }: Slip): string =>
+  `${lesson} ${on === 'quiz' ? 'quiz' : on === 'board' ? (followup ? 'on a follow-up' : 'on the board') : 'in their own words'}: ${quoted(question)}${hasPicture(rest) ? ` [${pictureLine(rest)}]` : ''} (${on === 'words' ? 'wrote' : 'chose'} ${chose === null ? '"not sure"' : quoted(chose)}${right === undefined ? '' : `; right: ${quoted(right)}`})`

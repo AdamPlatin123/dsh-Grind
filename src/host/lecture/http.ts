@@ -54,6 +54,11 @@ const Start = Session.extend({ topic: z.string().trim().min(1).max(300), backgro
 const SetCursor = Session.extend({ cursor: CursorSchema, rate: z.number().min(0.25).max(4).optional() })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
+const Follow = z.union([
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('open') }),
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('answer'), reply: z.string().trim().min(1).max(120) }),
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('skip') }),
+])
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
 const Place = z.string().regex(boardKey)
@@ -160,6 +165,12 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       if (quiz) return answer(res, view, wake(sessionId, quiz))
       if (!owed) return answer(res, await prepare(view))
       answer(res, view, wake(sessionId, mine, responseTo(sessionId, segmentId), true))
+    },
+    // 订正练习：只写这道题自己的记录，不叫导师、不碰课程小测。
+    '/followup': async (body, res) => {
+      const parsed = Follow.parse(body)
+      const { sessionId, segmentId, ...move } = parsed
+      answer(res, await store.setFollowup(sessionId, segmentId, move))
     },
     '/question': async (body, res) => {
       const { sessionId, text, circled, known, point, trial, edit, effort } = Question.parse(body)
