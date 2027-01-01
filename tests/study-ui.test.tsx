@@ -11,7 +11,8 @@ import { ReturnButton } from '../src/client/layout/return-button.js'
 import { Home } from '../src/client/study/home.js'
 import { ApiError } from '../src/client/request.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
-import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, prefillStudyIntake, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
+import { prefillStudyIntake } from '../src/client/study/intake.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf, Today } from '../src/client/study/today.js'
@@ -411,6 +412,9 @@ describe('home page', () => {
 describe('starting a topic', () => {
   it('shows prefilled requirements and sends the brief only after the learner presses Start', async () => {
     host()
+    // 平时主页没有「要求」这一栏
+    const plain = await render(<Home />)
+    expect(plain.querySelector('textarea[name="brief"]')).toBeNull()
     prefillStudyIntake('植物学', '植物学，我零基础，想这周每天学半小时')
     const home = await render(<Home />)
     expect(($(home, 'textarea[name="topic"]') as HTMLTextAreaElement).value).toBe('植物学')

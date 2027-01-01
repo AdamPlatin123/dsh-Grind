@@ -43,7 +43,7 @@ export class NoWorkspaceError extends Error {}
 /** 别人发来的文件放不进来：不是课；新版存的；坏了。 */
 export type TakeTrouble = 'not-course' | 'newer' | 'broken'
 
-/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来；`brief` 是 `/grind` 带来的原话与要求。 */
+/** 新主题只要两样：学什么、哪种学法。基础、目标和时间在后面用选择题问。`source` 是照着学的材料，从对话或文件带过来；`brief` 是 `/grind` 带来的原话与要求，没有就不摆那一栏。 */
 /** `chosen`：学法是他自己挑的，不是先替他选的。 */
 export interface Draft { readonly kind: CourseKind; readonly chosen?: boolean | undefined; readonly topic: string; readonly brief?: string | undefined; readonly source?: Source | undefined }
 export interface StudyState {
@@ -76,7 +76,7 @@ export interface StudyState {
   readonly startWhy: string | null
 }
 
-const EMPTY_DRAFT: Draft = { kind: 'short', topic: '', brief: '' }
+const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
   place: 'home', sampleFrom: 'home', sampled: false, topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
@@ -283,32 +283,24 @@ export async function continueAs(sessionId: string, mode: StudyMode): Promise<vo
 /* ------------------------------------------------------------- 开始新的主题 */
 
 export const editDraft = (change: Partial<Draft>): void => patch({ draft: { ...state.draft, ...change }, startError: null })
+export const openHome = (): void => { goHome(); host?.showPanel() } // 从别处过来，把「学习」打开，停在主页上
 
 /** 从别的对话或文件过来：材料和题目填好，停在主页上，怎么学还是学习者自己定。 */
 export function learnFrom(source: Source, topic: string): void {
-  editDraft({ source, topic: topic.slice(0, 300), brief: '' })
-  goHome()
-  host?.showPanel()
+  editDraft({ source, topic: topic.slice(0, 300), brief: undefined })
+  openHome()
 }
 
 /** 正在 DSH 里看的 PDF、Word、PPT：收进来，停在主页上勾章节。 */
 export function learnBook(path: string, name: string): void {
   void addPath(path, name)
-  goHome()
-  host?.showPanel()
+  openHome()
 }
 
 /** 点一个现成的主题就直接开始。没成功时它留在输入框里。 */
 export function startIdea(topic: string): Promise<void> {
-  editDraft({ topic, source: undefined, brief: '' })
+  editDraft({ topic, source: undefined, brief: undefined })
   return startTopic()
-}
-
-/** `/grind 科目，要求`：只在学习主页把新主题填好，怎么学、点不点开始仍由学习者决定。 */
-export function prefillStudyIntake(topic: string, brief: string): void {
-  editDraft({ kind: 'short', chosen: false, topic: topic.slice(0, 300), brief: brief.slice(0, 300), source: undefined })
-  goHome()
-  host?.showPanel()
 }
 
 /** 每门课都用自己新建的对话。等的时候学习者已经离开主页，就安静停下。 */

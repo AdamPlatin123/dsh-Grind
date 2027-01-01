@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { resetTrayForTests } from '../src/client/book/tray.js'
-import { listenGrindIntake } from '../src/client/study/intake.js'
-import { bindStudyHost, editDraft, getStudy, learnFrom, prefillStudyIntake, resetStudyForTests, startTopic, type StudyHost } from '../src/client/study/state.js'
+import { listenGrindIntake, prefillStudyIntake } from '../src/client/study/intake.js'
+import { bindStudyHost, editDraft, getStudy, learnFrom, resetStudyForTests, startTopic, type StudyHost } from '../src/client/study/state.js'
 import { setLocale } from '../src/client/text.js'
 
 let calls: string[]
@@ -78,7 +78,7 @@ describe('预填学习主页', () => {
     host()
     editDraft({ brief: '上次的要求' })
     learnFrom({ kind: 'chat', name: '一段回答', text: '回答正文' }, '新主题')
-    expect(getStudy().draft.brief).toBe('')
+    expect(getStudy().draft.brief).toBeUndefined()
     expect(getStudy().draft.topic).toBe('新主题')
   })
 })
@@ -113,7 +113,7 @@ describe('接收宿主命令回执', () => {
     intakeReply = null
     listener!('ordinary', 'grind', { kind: 'success' })
     await vi.waitFor(() => expect(calls).toContain('study/intake'))
-    expect(getStudy().draft).toMatchObject({ topic: '', brief: '' })
+    expect(getStudy().draft).toMatchObject({ topic: '' })
     expect(it.showPanel).not.toHaveBeenCalled()
     expect(it.newSession).not.toHaveBeenCalled()
   })
