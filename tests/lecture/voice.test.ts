@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { chosenVoice, listSapiVoices, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
+import { applyRawTtsState, resetTtsStateForTests } from '../../src/client/tts/store.js'
 
 class Utterance { voice: unknown; lang = ''; rate = 1; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void; onerror?: () => void; constructor(readonly text: string) {} }
 function install(voices: { name: string; lang: string; localService: boolean; default: boolean }[]) {
@@ -157,5 +158,37 @@ describe('系统语音', () => {
     expect(sent[1]).toBe('Plot the 曲线 here.')
     expect(spoken[1]!.text).toBe('Plot the 曲线 here.')
     stopEn()
+  })
+  it('已适配的第三方云端服务走专属单字拼音且失败切回系统语音不漏拼音；未适配服务仍走原同音字表', async () => {
+    const spoken = install([local])
+    const sent: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      sent.push((JSON.parse(String(init?.body)) as { text: string }).text)
+      return new Response(JSON.stringify({ error: { code: 'failed' } }), { status: 500 })
+    }))
+    applyRawTtsState({
+      deepseek: { ready: true },
+      openai: [
+        { id: 'ep-db3', name: '豆包 3.0', kind: 'doubao', baseUrl: 'https://voice.cn-beijing.volces.com', hasKey: true, model: 'doubao-seed-tts-3.0', responseFormat: 'mp3', voices: [{ id: 'v1', name: 'Vivi', voice: 'multi_female_vv_v3_uranus_bigtts' }] },
+        { id: 'ep-sf', name: '硅基流动', kind: 'siliconflow', baseUrl: 'https://api.siliconflow.cn/v1', hasKey: true, model: 'FunAudioLLM/CosyVoice2-0.5B', responseFormat: 'mp3', voices: [{ id: 'v1', name: 'Anna', voice: 'anna' }] },
+      ],
+    })
+    try {
+      const db3 = (await chosenVoice('zh', 'openai:ep-db3:v1', () => {}))!
+      const stopDb3 = db3.speak('光滑曲线的方差和奇函数。', log().options)
+      await vi.waitFor(() => expect(spoken.length).toBe(1))
+      expect(sent[0]).toBe('光滑qū线的方差和jī函数。')
+      expect(spoken[0]!.text).toBe('光滑曲线的方插和基函数。')
+      stopDb3()
+
+      const sf = (await chosenVoice('zh', 'openai:ep-sf:v1', () => {}))!
+      const stopSf = sf.speak('光滑曲线的方差和奇函数。', log().options)
+      await vi.waitFor(() => expect(spoken.length).toBe(2))
+      expect(sent[1]).toBe('光滑曲线的方插和基函数。')
+      expect(spoken[1]!.text).toBe('光滑曲线的方插和基函数。')
+      stopSf()
+    } finally {
+      resetTtsStateForTests()
+    }
   })
 })
