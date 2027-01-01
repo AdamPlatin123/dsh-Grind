@@ -91,8 +91,8 @@ function cleanFollow(raw: unknown): AskFollow | undefined {
   return { question, options: clean, answer, replies: lines }
 }
 
-/** 从原始附件里挑出能安全展示的错因分支；坏分支、重复分支、超量分支直接忽略。 */
-export function salvageFixes(ask: Pick<AskAction, 'options' | 'replies' | 'answer' | 'question'>, raw: unknown): AskFix[] | undefined {
+/** 从原始附件里挑出能安全展示的错因分支；坏分支、重复分支、超量分支直接忽略。`sound`：再核一遍里面的算式。 */
+export function salvageFixes(ask: Pick<AskAction, 'options' | 'replies' | 'answer' | 'question'>, raw: unknown, sound: (fix: AskFix) => boolean = () => true): AskFix[] | undefined {
   if (!Array.isArray(raw) || !ask.options || ask.options.length < 2) return undefined
   const key = rightOf(ask)
   if (key === undefined) return undefined
@@ -107,7 +107,7 @@ export function salvageFixes(ask: Pick<AskAction, 'options' | 'replies' | 'answe
     if (!from || !say || from === key || !ask.options.includes(from) || seen.has(from)) continue
     if (explicitVerdict(say) === true) continue
     const follow = cleanFollow(item.follow)
-    if (!follow) continue
+    if (!follow || !sound({ for: from, say, follow })) continue
     seen.add(from)
     out.push({ for: from, say, follow })
   }

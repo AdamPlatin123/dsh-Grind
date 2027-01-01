@@ -80,8 +80,9 @@ function triesOf(quizzes: readonly Quiz[], boards: Boards): Try[] {
       if (segment.missed?.length) tries.push(...[...new Set(segment.missed)].map((point): Try => ({ ...said, of: ask.of ?? lesson, point, ok: false, on: 'words' })))
       const [ok, aim] = [judged(ask, segment.reply), aimOf(ask, segment, lesson)]
       if (!aim) return tries
-      if (ok !== undefined) tries.push({ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) })
-      else if (approved.has(segment.id) && ask.answer !== NO_RIGHT && !ask.options?.includes(segment.reply)) tries.push({ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' })
+      // 导师已经指明错在哪一点的，选项那一次就不再记，同一次错只算一次
+      if (!tries.length && ok !== undefined) tries.push({ ...said, of: aim.lesson, point: aim.point, ok, on: 'board', right: rightOf(ask) })
+      else if (!tries.length && approved.has(segment.id) && ask.answer !== NO_RIGHT && !ask.options?.includes(segment.reply)) tries.push({ ...said, of: aim.lesson, point: aim.point, ok: true, on: 'words' })
       // 订正追问是同一知识点上的新证据：记成一次独立作答，原错仍保留。
       const fix = fixFor(ask, segment.reply)
       const attempt = fix && segment.followup?.for === fix.for ? segment.followup : undefined

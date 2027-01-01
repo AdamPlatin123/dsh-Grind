@@ -17,7 +17,7 @@ import type { ToolDefinition, ToolRegistry, ToolRunContext } from '@deepseek-ai/
 import katex from 'katex'
 import { struck } from '../../model/text.js'
 import { lessonKey, splitKey } from '../../model/course/types.js'
-import { wrongWork } from '../../model/lecture/worked.js'
+import { soundFix, wrongWork } from '../../model/lecture/worked.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines } from '../../model/lecture/check.js'
 import { codeLine } from '../../model/lecture/code-line.js'
@@ -138,7 +138,7 @@ function readArgs(raw: unknown, tries: number, damaged: Set<number>, cues: Cues)
     const steps = parsed.data.steps.map((step) => {
       const action = step.do
       if (action?.type !== 'ask' || action.fixes === undefined) return step
-      const fixes = salvageFixes(action, action.fixes)
+      const fixes = salvageFixes(action, action.fixes, soundFix)
       const { fixes: _raw, ...ask } = action
       return { ...step, do: { ...ask, ...(fixes ? { fixes } : {}) } }
     })

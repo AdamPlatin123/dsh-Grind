@@ -34,8 +34,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { lowest, useKeepClear } from './keep-clear.js'
 import { useReadFrom } from './read.js'
-import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
-import type { Row } from './piles.js'
+import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting, type Row } from './piles.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { answerDrawing,alongside } from '../chalk/answered.js'
@@ -84,8 +83,7 @@ const SPLIT_WIDTH = 820
 const SPLIT_GAP = 44
 /** 摆在学习者面前的图：太窄了字看不清，就整张缩小；一张图不用撑满整块白板。 */
 const [DESK_GAP, DESK_PAD] = [18, 14]
-const DESK_NATURAL = 430
-const DESK_WIDEST = 620
+const [DESK_NATURAL, DESK_WIDEST] = [430, 620]
 /** 有主图的那一段，图占大一点的那一半。 */
 const MAIN_SHARE = 0.56
 /** 主图上面那一行标题留多高；底下控制条压住白板多少。 */

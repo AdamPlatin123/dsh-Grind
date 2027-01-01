@@ -142,6 +142,17 @@ describe('把散在各处的错归到一起', () => {
     expect((await it.state()).lessons[0]!.marks[0]).toMatchObject({ missed: false })
   })
 
+  it('选错一次，导师专门补时又指明是哪一点，还是只算这一次', async () => {
+    const it = await course(eco)
+    for (const id of ['n1', 'n2']) {
+      const part = await it.teach('l1', { steps: steps(eco, id, { point: 1 }), covers: [1] })
+      await it.cursor('l1', part)
+      await it.reply('l1', part, eco.wrong)
+    }
+    await it.use(it.a, 'whiteboard_teach', { kind: 'answer', title: '专门补一补', lesson: 'l1', missed: [1], steps: [{ say: '这一处前面也绊过你。', do: { type: 'write', id: 'm1', text: '并排比一比' } }] })
+    expect((await it.state()).lessons[0]!.marks[0]!.slips).toHaveLength(2)
+  })
+
   it('追问附件写坏只丢那一支，正课照收；作答走接口持久化并成为第二次证据', async () => {
     const it = await course(eco)
     const good = {
@@ -149,7 +160,9 @@ describe('把散在各处的错归到一起', () => {
       follow: { question: '再选一次：去听演唱会，放掉的最好的是哪一样？', options: [eco.right, eco.wrong], answer: eco.right, replies: [`对，放掉的是${eco.right}。`, `不是花出去的钱。`, `是${eco.right}。`] },
     }
     const bad = { ...good, follow: { ...good.follow, replies: ['只有正确项', '缺了跳过解释'] } }
-    const one = await it.teach('l1', { steps: steps(eco, 'n1', { point: 1, fixes: [bad, good] }), covers: [1] })
+    // 解释里的算式算错了，这一支也不要
+    const off = { ...good, say: `${good.say}比如 3 × 4 = 15。` }
+    const one = await it.teach('l1', { steps: steps(eco, 'n1', { point: 1, fixes: [bad, off, good] }), covers: [1] })
     const ask = (await it.board()).segments.at(-1)!.steps.at(-1)!.do as { fixes?: unknown[] }
     expect(ask.fixes).toHaveLength(1)
     await it.cursor('l1', one)
