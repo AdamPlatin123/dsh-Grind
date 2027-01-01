@@ -16,9 +16,9 @@ beforeEach(() => { setLocale('zh'); resetTrayForTests(); vi.stubGlobal('fetch', 
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = '' })
 
 it('几层里的都找到，第 2 章在第 10 章前面；临时文件和系统文件不算', () => {
-  const { docs, photos, skipped } = sortFolder(['书/第10章.pdf', '书/第2章.pdf', '书/附录/答案.docx', '书/.DS_Store', '书/~$答案.docx', '书/封面.jpg', '书/说明.txt'].map(at))
+  const { docs, photos, beside, skipped } = sortFolder(['书/第10章.pdf', '书/第2章.pdf', '书/附录/答案.docx', '书/.DS_Store', '书/~$答案.docx', '书/封面.jpg', '书/说明.txt'].map(at))
   expect(docs.map(({ name }) => name)).toEqual(['第2章.pdf', '第10章.pdf', '答案.docx'])
-  expect([photos, skipped]).toEqual([[], 2])
+  expect([photos, beside.map(({ name }) => name), skipped]).toEqual([[], ['封面.jpg'], 1])
 })
 it('一章一个 Markdown 的都收；和 PDF 放在一起的 txt 是说明，不收；全是 txt 的才收', () => {
   const names = (paths: string[]) => { const { docs, skipped } = sortFolder(paths.map(at)); return [docs.map(({ name }) => name), skipped] }
@@ -51,7 +51,7 @@ it('放不下时先让学习者勾选留哪几份；已放满时只说一声', a
   expect(traysNow().papers).toEqual([])
   expect(box.querySelector('[data-dt2-folder-pick]')?.getAttribute('data-dt2-folder-pick')).toBe(String(MAX_BOOKS + 3))
   expect(box.querySelector('[data-dt2-folder-pick] .dt2-paper-head b')?.textContent).toBe('书')
-  expect(box.querySelector('[data-dt2-folder-pick] [role="status"]')?.textContent).toBe(`找到 ${MAX_BOOKS + 3} 份资料，这门课还能放 ${MAX_BOOKS} 份。 另有 1 个文件没收，是别的格式，或是和文档放在一起的图片。`)
+  expect(box.querySelector('[data-dt2-folder-pick] [role="status"]')?.textContent).toBe(`找到 ${MAX_BOOKS + 3} 份资料，这门课还能放 ${MAX_BOOKS} 份。 另有 1 个文件没收，是别的格式，或是文档旁边的 txt。`)
 
   const checks = () => [...box.querySelectorAll<HTMLInputElement>('[data-dt2-folder-pick] input[type="checkbox"]')]
   expect(checks().filter((el) => el.checked)).toHaveLength(MAX_BOOKS)
@@ -67,7 +67,7 @@ it('放不下时先让学习者勾选留哪几份；已放满时只说一声', a
   await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-action="confirm-folder"]')!.click() })
   expect(box.querySelector('[data-dt2-folder-pick]')).toBeNull()
   expect(traysNow().papers.map(({ name }) => name)).toEqual([...Array.from({ length: MAX_BOOKS - 1 }, (_, i) => `${i + 2}.pdf`), '卷子'])
-  expect(box.querySelector('[data-dt2-folder-note]')?.textContent).toBe(`从文件夹里放进来 ${MAX_BOOKS} 份。还有 3 份没放：一门课最多带 ${MAX_BOOKS} 份。另有 1 个文件没收，是别的格式，或是和文档放在一起的图片。`)
+  expect(box.querySelector('[data-dt2-folder-note]')?.textContent).toBe(`从文件夹里放进来 ${MAX_BOOKS} 份。还有 3 份没放：一门课最多带 ${MAX_BOOKS} 份。另有 1 个文件没收，是别的格式，或是文档旁边的 txt。`)
 
   // 已经放满时再放文件夹：直接提示，不展开勾选卡
   await act(async () => { addFolder([at('更多/a.pdf'), at('更多/b.pdf')]) })
@@ -137,3 +137,15 @@ it('还没挑完就不算准备好：这时不能开课，免得挑的几份悄�
   expect(trayState(traysNow())).toBe('none')
 })
 it('空文件夹说清楚', () => { addFolder([at('书/a.xyz')]); expect(traysNow().folder).toEqual({ added: 0, left: 0, skipped: 1 }) })
+
+it('老师划的范围是一张图，和课件放在一起：说有几张，点一下就收进来', async () => {
+  const box = document.body.appendChild(document.createElement('div'))
+  await act(async () => { createRoot(box).render(<PaperPicker />) })
+  await act(async () => { addFolder(['高数/第1章.pdf', '高数/第3章.pdf', '高数/范围2.jpg', '高数/范围1.jpg', '高数/a.zip'].map(at)) })
+  const note = () => box.querySelector('[data-dt2-folder-note]')?.textContent ?? ''
+  expect(note()).toContain('从文件夹里放进来 2 份。另有 1 个文件没收')
+  expect(note()).toContain('有 2 张图和文档放在一起')
+  await act(async () => { box.querySelector<HTMLButtonElement>('[data-dt2-action="take-beside"]')!.click() })
+  expect(traysNow().papers.at(-1)?.photos?.map(({ name }) => name)).toEqual(['范围1.jpg', '范围2.jpg'])
+  expect(note()).not.toContain('张图')
+})

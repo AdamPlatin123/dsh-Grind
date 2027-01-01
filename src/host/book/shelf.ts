@@ -13,7 +13,7 @@ import { join } from 'node:path'
 
 import type { FoundArticle } from '../../model/book/article.js'
 import { dissect, MOST_PAGES as ARTICLE_LIMIT, sectionsOf } from '../../model/book/dissect.js'
-import { blankOf, chaptersOf, isDeck, shiftOf } from '../../model/book/outline.js'
+import { blankOf, chaptersOf, isDeck, isFormula, shiftOf } from '../../model/book/outline.js'
 import { MOST_PAGES as EXAM_LIMIT, splitExam } from '../../model/book/split.js'
 import { BOOK_ID, onlyWords, SCANNED } from '../../model/book/types.js'
 import type { FoundExam } from '../../model/book/exam.js'
@@ -106,7 +106,7 @@ export class Books {
     const warm = this.read === readPdf && expected && expected <= Math.min(cap, 8 * 1024 ** 2) && /\.pdf$/i.test(name) ? warmReader() : undefined
     return stage(this.dir, input, name, expected, cap, ({ file, type, id }) => this.#once(id, async () => {
       const had = await this.get(id)
-      if (had) return had
+      if (had) return this.#renamed(had)
       if (type !== 'pdf') return this.#add(id, await readFile(file), name)
       return this.#keep(id, file, name, 'pdf', undefined, warm?.read)
     })).finally(warm?.discard)
@@ -116,6 +116,12 @@ export class Books {
     if (this.read === readPdf && typeOf(bytes, name) === 'pdf') return this.receive((async function* () { yield bytes })(), name, bytes.length)
     const id = idOf([bytes])
     return this.#once(id, () => this.#add(id, bytes, name))
+  }
+  /** 以前把公式当成标题存下来的幻灯片，再放一次时把目录重认一遍。几乎一张一条的才是照每张的题目认的，书签里带的不动。 */
+  async #renamed(had: Book): Promise<Book> {
+    if (had.index || had.chapters.length <= had.pages / 2 || !had.chapters.some(({ title }) => isFormula(title))) return had
+    const made = await this.#change(had.id, ({ book, pages }) => (book.kind === 'slides' || isDeck(pages) ? { pages, book: { ...book, chapters: chaptersOf(pages, [], 'slides', book.shift) } } : undefined))
+    return made?.book ?? had
   }
   /** 几张照片算一份，按给的顺序一张一页。 */
   addPhotos(photos: readonly Uint8Array[], name: string): Promise<Book> { const id = idOf(photos); return this.#once(id, () => this.#addPhotos(id, photos, name)) }
@@ -148,7 +154,7 @@ export class Books {
 
   async #add(id: string, bytes: Uint8Array, name: string): Promise<Book> {
     const had = await this.get(id)
-    if (had) return had
+    if (had) return this.#renamed(had)
     const type = typeOf(bytes, name)
     if (type === null) throw new BookError('type')
     if (type === 'text') return this.#shelve(textBook(bytes, id, cleaned(name) || id))

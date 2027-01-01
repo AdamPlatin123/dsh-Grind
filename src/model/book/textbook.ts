@@ -16,9 +16,12 @@ export const Textbook = z.object({
 })
 export type Title = z.infer<typeof Textbook>
 const page = z.number().int().positive()
+const span = z.tuple([page, page]).refine(([a, b]) => a <= b)
+/** 按页码选，除了第一段最多再加几段。 */
+export const MAX_SPANS = 40
 export const DraftBooks = z.array(z.object({
   id: z.string().regex(BOOK_ID), chosen: z.array(z.number().int().nonnegative().max(299)).max(300),
-  byPage: z.boolean().optional(), range: z.tuple([page, page]).refine(([a, b]) => a <= b),
+  byPage: z.boolean().optional(), range: span, more: z.array(span).max(MAX_SPANS).optional(), out: z.boolean().optional(),
 })).max(MAX_BOOKS)
 export type DraftBook = z.infer<typeof DraftBooks>[number]
 export const Selection = z.object({

@@ -1,4 +1,5 @@
 /** 勾目录：勾一章就是勾它下面的几节；勾好的章节算成要学的页。纯函数，两边都用。 */
+import { MAX_SPANS } from './textbook.js'
 import type { DraftBook } from './textbook.js'
 import { mergeSpans, within } from './types.js'
 import type { Book, Chapter, CourseBook, Span } from './types.js'
@@ -54,5 +55,6 @@ export function onlyChapter({ chapters }: Pick<Book, 'chapters'>, chosen: readon
 export function draftOf({ id, chapters, picks }: CourseBook): DraftBook {
   const chosen = allLeaves(chapters).filter((i) => within(picks, chapters[i]!.from, chapters[i]!.to))
   const exact = JSON.stringify(picksOf({ chapters }, chosen)) === JSON.stringify(mergeSpans(picks))
-  return { id, chosen, range: picks[0]!, ...(exact ? {} : { byPage: true }) }
+  const [first, ...more] = mergeSpans(picks)
+  return { id, chosen, range: first!, ...(exact ? {} : { byPage: true, ...(more.length > 0 ? { more: more.slice(0, MAX_SPANS) } : {}) }) }
 }
