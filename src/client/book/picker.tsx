@@ -11,10 +11,10 @@ import { countParts, showcase } from '../../model/book/article.js'
 import { ACCEPT, PHOTOS } from '../../model/book/formats.js'
 import { onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
+import { request } from '../request.js'
+import { currentWorkspaceId } from '../study/state.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
-import { request } from '../request.js'
-import { currentStudySession } from '../study/state.js'
 import { Clip } from './clip.js'
 import { ScanAsk, ScanBar } from './scan.js'
 import { chosenFolder, droppedFolders, walkFolders } from './folder.js'
@@ -238,22 +238,31 @@ function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 interface WorkspaceFile { readonly path: string; readonly name: string; readonly relative: string; readonly size: number }
-type WorkspaceState = { readonly phase: 'loading' } | { readonly phase: 'failed' } | { readonly phase: 'ready'; readonly files: readonly WorkspaceFile[] }
+interface WorkspaceReply { readonly root: string; readonly files: readonly WorkspaceFile[]; readonly truncated?: boolean; readonly limit?: number }
+type WorkspaceState =
+  | { readonly phase: 'loading' }
+  | { readonly phase: 'failed' }
+  | { readonly phase: 'ready'; readonly files: readonly WorkspaceFile[]; readonly truncated: boolean; readonly limit: number }
 
-/** 当前 DSH 工作区里能直接收进来的文件。只列名字，点了才走和「学这份」同一条 /import。 */
-function WorkspacePicker({ onClose }: { readonly onClose: () => void }): ReactNode {
+/** DSH 工作区里能直接收进来的文件。只列名字，点了才走和「学这份」同一条 /import。 */
+export function WorkspacePicker({ onClose }: { readonly onClose: () => void }): ReactNode {
   const zh = useLocale() === 'zh'
   const [state, setState] = useState<WorkspaceState>({ phase: 'loading' })
   const [again, setAgain] = useState(0)
   useEffect(() => {
     let live = true
     setState({ phase: 'loading' })
-    const sessionId = currentStudySession()
-    if (!sessionId) { setState({ phase: 'failed' }); return () => { live = false } }
-    void request<{ root: string; files: readonly WorkspaceFile[] }>(`/workspace-files?sessionId=${encodeURIComponent(sessionId)}`, { patience: 20_000 }, 'book').then(
-      (found) => { if (live) setState({ phase: 'ready', files: found.files }) },
-      () => { if (live) setState({ phase: 'failed' }) },
-    )
+    void (async () => {
+      try {
+        const workspaceId = await currentWorkspaceId()
+        if (!live) return
+        if (!workspaceId) { setState({ phase: 'failed' }); return }
+        const found = await request<WorkspaceReply>(`/workspace-files?workspaceId=${encodeURIComponent(workspaceId)}`, { patience: 20_000 }, 'book')
+        if (live) setState({ phase: 'ready', files: found.files, truncated: found.truncated === true, limit: found.limit ?? 500 })
+      } catch {
+        if (live) setState({ phase: 'failed' })
+      }
+    })()
     return () => { live = false }
   }, [again])
   return (
@@ -261,18 +270,22 @@ function WorkspacePicker({ onClose }: { readonly onClose: () => void }): ReactNo
       <header><b>{zh ? 'DSH 工作区里的文件' : 'Files in the DSH workspace'}</b><button type="button" className="dt2-btn-link" data-dt2-action="close-workspace" onClick={onClose}>{zh ? '收起' : 'Close'}</button></header>
       {state.phase === 'loading' && <p role="status">{zh ? '正在看工作区里有哪些文件…' : 'Looking through the workspace…'}</p>}
       {state.phase === 'failed' && <p role="alert">{zh ? '读不到工作区。' : 'Could not read the workspace.'} <button type="button" className="dt2-btn-link" data-dt2-action="retry-workspace" onClick={() => setAgain((n) => n + 1)}>{zh ? '再试一次' : 'Try again'}</button></p>}
-      {state.phase === 'ready' && (state.files.length === 0 ? <p>{zh ? '工作区里没有能直接导入的文件（PDF、Word、PPT、Markdown、文本）。' : 'No importable files in the workspace (PDF, Word, PowerPoint, Markdown or text).'}</p> : (
+      {state.phase === 'ready' && (
         <>
-          <p>{zh ? '点一份，直接收进来当教材；用的是现有的阅读方式，不改原文。' : 'Pick one to add it as a textbook; it is read the usual way, without rewriting the text.'}</p>
-          <ul>{state.files.map((file) => (
-            <li key={file.path}><button type="button" title={file.relative} data-dt2-workspace-file={file.relative} onClick={() => { void addPath(file.path, file.name); onClose() }}>{file.relative}</button></li>
-          ))}</ul>
+          {state.truncated && <p role="status" data-dt2-workspace-truncated="">{zh ? `只列了前 ${state.limit} 份` : `Only the first ${state.limit} files are listed.`}</p>}
+          {state.files.length === 0 ? <p>{zh ? '工作区里没有能直接导入的文件（PDF、Word、PPT、Markdown、文本）。' : 'No importable files in the workspace (PDF, Word, PowerPoint, Markdown or text).'}</p> : (
+            <>
+              <p>{zh ? '点一份，直接收进来当教材；用的是现有的阅读方式，不改原文。' : 'Pick one to add it as a textbook; it is read the usual way, without rewriting the text.'}</p>
+              <ul>{state.files.map((file) => (
+                <li key={file.path}><button type="button" title={file.relative} data-dt2-workspace-file={file.relative} onClick={() => { void addPath(file.path, file.name); onClose() }}>{file.relative}</button></li>
+              ))}</ul>
+            </>
+          )}
         </>
-      ))}
+      )}
     </div>
   )
 }
-
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
 export function PaperPicker({ want = false, textbook = false, topic = '', web = false, beside }: { /** 「照网上的课学」旁边再放一个来处。 */ readonly beside?: ReactNode;  readonly textbook?: boolean; readonly want?: boolean; /** 他写了想学什么。 */ readonly topic?: string; /** 说了要照网上的课学，一上来就摊开。 */ readonly web?: boolean }): ReactNode {
   const copy = useBookText()
@@ -300,7 +313,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
       {web && <WebPut topic={topic} start />}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
-        <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
+        <button type="button" className={papers.length > 0 ? 'dt2-btn dt2-btn-quiet' : want ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-tint'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
         <input ref={whole} type="file" hidden multiple {...{ webkitdirectory: '' }} data-dt2-folder="" onChange={(event) => { const found = chosenFolder([...event.target.files ?? []]); event.target.value = ''; if (found.length > 0) addFolder(found) }} />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-folder" onClick={() => whole.current?.click()}><Icon name="folder" size={18} />{copy.putFolder}</button>
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-workspace" aria-expanded={browsing} onClick={() => setBrowsing((open) => !open)}><Icon name="folder" size={18} />{locale === 'zh' ? '从工作区选' : 'Pick from workspace'}</button>

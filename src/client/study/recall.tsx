@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
 
+import { moved } from '../../model/course/picks.js'
 import { dayNumber } from '../../model/course/types.js'
 import type { QuizItem } from '../../model/course/types.js'
 import { QuestionCard } from '../course/question-card.js'
@@ -12,6 +13,7 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { TutorFigure } from '../ui/tutor.js'
 import { Trail } from './bar.js'
 import { answerRecall, loadRecall, nextRecall, roundOf, startRecall, useRecall } from './recall-state.js'
@@ -29,7 +31,8 @@ const daysTo = (today: string, date: string): number => dayNumber(today, date) -
 export function RecallTeaser({ openable }: { readonly openable: Openable }): ReactNode {
   const copy = useStudyText()
   const { view } = useRecall()
-  useEffect(() => { void loadRecall() }, [])
+  const day = useToday()
+  useEffect(() => { void loadRecall() }, [day])
   if (!view) return null
   const { cards, week } = roundOf(view, openable)
   const soon = week.find((day) => day.count > 0)
@@ -50,8 +53,8 @@ export function RecallTeaser({ openable }: { readonly openable: Openable }): Rea
 /** 换过顺序的题，答完才有对错。 */
 function itemOf({ card, order, chosen, reply }: Entry): QuizItem {
   const options = order.map((from) => card.options[from] ?? '')
-  const base = {question:card.question, options, lab:reply?.lab ?? card.lab, ...((reply?.circuit ?? card.circuit) && {circuit:reply?.circuit ?? card.circuit})}
-  return chosen === undefined || !reply ? base : { ...base, chosen, right: order.indexOf(reply.right), why: reply.why, ...(reply.astray ? { astray: true } : {}) }
+  const base = {question:card.question, options, ...(card.multi && {multi:true}), lab:reply?.lab ?? card.lab, figure:reply?.figure ?? card.figure, ...((reply?.circuit ?? card.circuit) && {circuit:reply?.circuit ?? card.circuit})}
+  return chosen === undefined || !reply ? base : { ...base, chosen, right: moved(reply.right, (from) => order.indexOf(from)), why: reply.why, ...(reply.astray ? { astray: true } : {}) }
 }
 
 function Week({ week }: Pick<Round, 'week'>): ReactNode {

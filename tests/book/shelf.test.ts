@@ -16,6 +16,7 @@ import { drawPdf, folderFor, readPdf } from '../../src/host/book/read.js'
 import { Scans } from '../../src/host/book/scans.js'
 import { noSeer } from '../../src/host/book/seer.js'
 import { Books, MAX_BYTES, typeOf } from '../../src/host/book/shelf.js'
+import type { WorkspaceListing } from '../../src/host/book/workspace.js'
 import type { Book } from '../../src/model/book/types.js'
 import { cutForTest, fakeOffice, line, MARKS, PAGES, PDF, PNG, readsAs, sheet } from './shelf.js'
 
@@ -127,15 +128,15 @@ describe('放进来', () => {
 })
 
 describe('接口', () => {
-  const setup = (used = false) => {
+  const setup = (used = false, workspaceFiles?: (workspaceId: string) => Promise<WorkspaceListing | undefined>) => {
     const books = new Books(fakeOffice().office, dir, readsAs(), noEyes, cutForTest)
-    const handler = createBookHandler({ books, scans: new Scans(books, noSeer, noEyes, () => true), used: () => used })
+    const handler = createBookHandler({ books, scans: new Scans(books, noSeer, noEyes, () => true), used: () => used, workspaceFiles: workspaceFiles ?? (async () => undefined) })
     return async (path: string, body?: Buffer | object) => {
       const bytes = body === undefined ? [] : [Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body))]
       const req = Object.assign(Readable.from(bytes), { method: body === undefined ? 'GET' : 'POST', url: `${BOOK_PREFIX}${path}`, headers: {} })
       const res = { statusCode: 200, text: '', headers: {} as Record<string, string>, setHeader(name: string, value: string) { this.headers[name] = value }, end(text: string) { this.text = text } }
       await handler(req as unknown as IncomingMessage, res as unknown as ServerResponse, {})
-      return { status: res.statusCode, cache: res.headers['cache-control'], body: JSON.parse(res.text) as { book: Book; books: (Book & { used: boolean })[]; error: { code: string }; src: string | null; kept: boolean } }
+      return { status: res.statusCode, cache: res.headers['cache-control'], body: JSON.parse(res.text) as { book: Book; books: (Book & { used: boolean })[]; error: { code: string }; src: string | null; kept: boolean; page: unknown; root: string; files: WorkspaceListing['files']; truncated: boolean; limit: number } }
     }
   }
 
@@ -165,6 +166,39 @@ describe('接口', () => {
     expect(await call('/import', { path: join(own, 'other.json') })).toMatchObject({ status: 422, body: { error: { code: 'type' } } })
     expect((await call('/import', { path: '讲义.pdf' })).status).toBe(400)
     expect((await call('/import', { path: join(own, '没有.pdf') })).status).toBe(404)
+  })
+  it('按工作区编号列文件，带回截断标记和上限；缺参、旧会话参数和未知工作区各有回应', async () => {
+    const listing: WorkspaceListing = {
+      root: '/w',
+      files: [{ path: '/w/notes/公式.md', name: '公式.md', relative: 'notes/公式.md', size: 12 }],
+      truncated: true,
+      limit: 500,
+    }
+    const workspaceFiles = vi.fn(async (_id: string) => listing)
+    const call = setup(false, workspaceFiles)
+    const got = await call('/workspace-files?workspaceId=w%2F1')
+    expect(got.status).toBe(200)
+    expect(workspaceFiles.mock.calls).toEqual([['w/1']])
+    expect(got.body).toMatchObject({ ok: true, ...listing })
+    expect((await call('/workspace-files')).status).toBe(400)
+    expect((await call('/workspace-files?sessionId=old')).status).toBe(400)
+    expect(await setup(false, async () => undefined)('/workspace-files?workspaceId=missing')).toMatchObject({ status: 404, body: { error: { code: 'no-workspace' } } })
+  })
+  it('工作区里选的 Markdown 和 txt 仍按原生原文读法进入书架', async () => {
+    const call = setup()
+    const md = join(own, '公式笔记.md')
+    await writeFile(md, '# 推导\n\n$P(A|B) == Q$\n\n2*3*4=24\n')
+    const note = await call('/import', { path: md })
+    expect(note.status).toBe(200)
+    expect(note.body.book).toMatchObject({ name: '公式笔记.md', kind: 'text' })
+    const first = await call(`/page?id=${note.body.book.id}&no=1`)
+    expect(JSON.stringify(first.body.page)).toContain('$P(A|B) == Q$')
+    expect(JSON.stringify(first.body.page)).toContain('2*3*4=24')
+    const txt = join(own, '纯文本.txt')
+    await writeFile(txt, '第一行\n第二行\n\n第三行\n')
+    const plain = await call('/import', { path: txt })
+    expect(plain.status).toBe(200)
+    expect(plain.body.book).toMatchObject({ name: '纯文本.txt', kind: 'text' })
   })
 })
 

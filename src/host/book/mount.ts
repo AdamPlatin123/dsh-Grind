@@ -13,6 +13,7 @@ import type { CourseExam, Cut } from '../../model/book/exam.js'
 import { mergeSpans, onlyWords, pageName, shortName, within } from '../../model/book/types.js'
 import type { BookPage, CourseBook, Span } from '../../model/book/types.js'
 import type { CourseStore } from '../course/store.js'
+import { workspaceDirectory } from '../room.js'
 import { linesOn } from './exam.js'
 import { macEyes } from './eyes.js'
 import { hasLooked } from './looked.js'
@@ -32,8 +33,8 @@ export interface BookSide {
   readonly examOf: (sessionId: string) => CourseExam | undefined
   /** 有没有哪门课还带着这一份。 */
   readonly used: (id: string) => boolean
-  /** 学习会话所在 DSH 工作区里能直接导入的文件；拿不到会话或工作目录就没有。 */
-  readonly workspaceFiles?: (sessionId: string) => Promise<WorkspaceListing | undefined>
+  /** 这个 DSH 工作区里能直接导入的文件；工作区不存在就没有。 */
+  readonly workspaceFiles?: (workspaceId: string) => Promise<WorkspaceListing | undefined>
 }
 export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice(ctx), own?: Parameters<typeof hostSeer>[1], eyes = macEyes(), books = new Books(office, undefined, undefined, eyes)): BookSide => ({
   books,
@@ -42,10 +43,9 @@ export const bookSide = (ctx: Context, courses: CourseStore, office = hostOffice
   onTable: (sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []).map((file): CourseBook => ({ ...file, chapters: [], picks: [[1, file.pages]] }))] },
   examOf: (sessionId) => courses.view(sessionId)?.course.exam,
   used: (id) => courses.sessionIds().some((sessionId) => { const course = courses.view(sessionId)?.course; return [...(course?.books ?? []), ...(course?.exam?.files ?? []), ...(course?.textbooks?.draft ?? [])].some((one) => one.id === id) }),
-  workspaceFiles: async (sessionId) => {
-    const session = (ctx.get('agents')?.get(sessionId as never) as { session?: { header?: { cwd?: string } } } | undefined)?.session
-    const cwd = session?.header?.cwd
-    return cwd ? listWorkspaceFiles(cwd) : undefined
+  workspaceFiles: async (workspaceId) => {
+    const cwd = workspaceDirectory(ctx, workspaceId)
+    return cwd === undefined ? undefined : listWorkspaceFiles(cwd)
   },
 })
 
@@ -160,7 +160,7 @@ export async function nameSheets({ books, onTable, examOf }: BookSide, sessionId
     const book = step.do?.type === 'page' ? own.find(({ id }) => id === (step.do as { book: string }).book) : undefined
     if (step.do?.type !== 'page' || !book) return step
     void books.draw(book.id, [step.do.page])
-    const name = shortName(book.name)
+    const name = shortName(book.name, 24, 40)
     return { ...step, do: { ...step.do, label: `${locale === 'zh' ? `《${name}》` : `${name}, `}${pageName(book, step.do.page, undefined, locale)}` } }
   }))
 }

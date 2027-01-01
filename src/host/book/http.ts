@@ -9,7 +9,9 @@ import { isPaged, isText } from '../../model/book/formats.js'
 import { BOOK_ID } from '../../model/book/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
+import { HAND_BYTES, openHeic } from './hand.js'
 import type { BookSide } from './mount.js'
+import { ReadError } from './seer.js'
 import { BookError, MAX_BYTES, MOST_PHOTOS } from './shelf.js'
 import type { Book } from '../../model/book/types.js'
 
@@ -21,7 +23,8 @@ const PageNumber = z.number().int().positive()
 const Chosen = z.array(z.tuple([PageNumber, PageNumber]).refine(([a, b]) => a <= b)).min(1).max(300)
 const Word = z.string().min(1).max(200)
 /** 学习者点了头：请谁认、认哪几张。 */
-const Read = z.object({ picks: Chosen.optional(), id: z.string().regex(BOOK_ID), from: z.number().int().min(1), to: z.number().int().min(1), by: z.union([z.literal('mac'), z.object({ provider: Word, model: Word, name: Word })]) })
+const HandBy = z.union([z.literal('mac'), z.object({ provider: Word, model: Word, name: Word })])
+const Read = z.object({ picks: Chosen.optional(), id: z.string().regex(BOOK_ID), from: z.number().int().min(1), to: z.number().int().min(1), by: HandBy })
 
 async function bytesOf(req: IncomingMessage, most: number): Promise<Buffer> {
   const chunks: Buffer[] = []
@@ -80,11 +83,11 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
           const stream = createReadStream(path, { highWaterMark: 256 * 1024 })
           try { return await added(res, books.receive(stream, basename(path), info.size, uploadBytes())) } finally { stream.destroy() }
         }
-        // 当前学习会话所在的 DSH 工作区里有哪些能直接当教材的文件
+        // 工作区里能直接当教材的文件；按工作区编号找目录，不依赖已经开过对话
         case 'GET /workspace-files': {
-          const sessionId = url.searchParams.get('sessionId') ?? ''
-          if (sessionId === '' || sessionId.length > 200) return fail(res, 400, 'invalid-input')
-          const listing = await workspaceFiles?.(sessionId)
+          const workspaceId = url.searchParams.get('workspaceId') ?? ''
+          if (workspaceId === '' || workspaceId.length > 200) return fail(res, 400, 'invalid-input')
+          const listing = await workspaceFiles?.(workspaceId)
           return listing ? json(res, 200, { ok: true, ...listing }) : fail(res, 404, 'no-workspace')
         }
         // 以前放过的，换一章接着学时不用再放一次
@@ -100,6 +103,18 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
         case 'GET /article': { const own = await books.article(id); return own ? json(res, 200, { ok: true, article: own.found }) : fail(res, 404, 'not-found') }
         // 扫描的页请谁认：他选的模型看不看得了图，看不了还能换谁
         case 'GET /eyes': return json(res, 200, { ok: true, ways: await scans.ways() })
+        // 学习者自己写的一张：他点了请谁认，图直接送来。他关掉了就不接着认
+        case 'POST /hand': {
+          const by = HandBy.safeParse(url.searchParams.get('by') === 'mac' ? 'mac' : Object.fromEntries(['provider', 'model', 'name'].map((key) => [key, url.searchParams.get(key)]))).data
+          if (!by) return fail(res, 400, 'invalid-input')
+          const gone = new AbortController()
+          res.on('close', () => gone.abort())
+          return json(res, 200, { ok: true, lines: await scans.hand(by, await bytesOf(req, HAND_BYTES), gone.signal) })
+        }
+        case 'POST /heic': {
+          const jpeg = await openHeic(await bytesOf(req, HAND_BYTES))
+          return jpeg ? json(res, 200, { ok: true, src: `data:image/jpeg;base64,${jpeg.toString('base64')}` }) : fail(res, 422, 'heic')
+        }
         case 'POST /scan': {
           const wanted = await plain(req, Read)
           if (!wanted) return fail(res, 400, 'invalid-input')
@@ -131,7 +146,7 @@ export function createBookHandler({ books, scans, used, uploadBytes = () => MAX_
         }
         default: return fail(res, 404, 'not-found')
       }
-    } catch (error) { req.resume(); fail(res, error instanceof BookError ? 422 : 500, error instanceof BookError ? error.code : 'failed') }
+    } catch (error) { req.resume(); fail(res, error instanceof BookError || error instanceof ReadError ? 422 : 500, error instanceof BookError || error instanceof ReadError ? error.code : 'failed') }
   })
 }
 export const registerBookHttp = (server: WebServerLike, side: Pick<BookSide, 'books' | 'scans' | 'used' | 'uploadBytes' | 'workspaceFiles'>): (() => void) =>
