@@ -165,7 +165,8 @@ export function stepActions(step: Step): Action[] {
   if(step.accent)actions.push(step.accent)
   return actions
 }
-export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
+/** 板上一样东西的编号：`段 id:第几步`。`:v` 是同一步里并排摆的那张图，`/said` 是这一步导师说的话。 */
+export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v|\/said)?$/
 
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */

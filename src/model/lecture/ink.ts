@@ -82,6 +82,9 @@ export function parseInk(source: string): Block[] {
   return blocks
 }
 
+/** 一句话里的字和公式。话里的「1.」「-」照原样写，不当成列表。 */
+export const lineUnits = (text: string): Unit[] => inline(dollared(struck(text)).replace(/\s*\n\s*/g, ' ').replace(/\$\$/g, '$').trim())
+
 export function unitsOf(blocks: readonly Block[]): Unit[] {
   return blocks.flatMap((block) => block.units)
 }
