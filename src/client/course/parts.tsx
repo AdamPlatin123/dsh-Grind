@@ -36,7 +36,7 @@ function useBegan(say: string, stalled: boolean): number {
 }
 
 /** 等导师出题、排课。只说真知道的：在做什么、等了多久；不编进度条。停下了就给一个再叫的按钮。 */
-export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { readonly topic: string; readonly say: string; readonly onChat: (() => void) | undefined; readonly children?: ReactNode }): ReactNode {
+export function Waiting({ topic, title = topic, say, hint, over, onChat, children }: Usual & { readonly topic: string; /** 改过的名字；封面还照 `topic` 配。 */ readonly title?: string; readonly say: string; readonly onChat: (() => void) | undefined; readonly children?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const { reply, busy, error } = useCourse()
   const stalled = useStalled()
@@ -48,7 +48,7 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
     <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={busy} onClick={() => { void skipIntake() }}>{copy.skipIntake}</button>
   if (stalled) {
     return (
-      <Hero topic={topic} say={reply?.prompted === false ? copy.noAgent : copy.stalled} data-dt2-course="stalled">
+      <Hero topic={topic} title={title} say={reply?.prompted === false ? copy.noAgent : copy.stalled} data-dt2-course="stalled">
         <div className="dt2-row">
           <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="nudge" disabled={busy} onClick={() => { void nudge() }}>{copy.callAgain}</button>
           {skip}
@@ -61,7 +61,7 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
     )
   }
   return (
-    <Hero topic={topic} say={say} building mood="think" data-dt2-course="waiting">
+    <Hero topic={topic} title={title} say={say} building mood="think" data-dt2-course="waiting">
       <p className="dt2-wb-wait"><Waited since={since} />{seconds > over ? copy.longer : hint}</p>
       {children}
       {skip}
