@@ -186,5 +186,6 @@ export function whenText(copy: StudyCopy, locale: Locale, iso: string, now = new
   if (daysAgo === 0 || daysAgo === 1) {
     return `${daysAgo === 0 ? copy.today : copy.yesterday} ${date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit', hour12: false })}`
   }
-  return date.toLocaleDateString(tag, { month: 'long', day: 'numeric', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
+  const year = date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }
+  return date.toLocaleDateString(tag, { month: locale === 'zh' ? 'long' : 'short', day: 'numeric', ...year })
 }

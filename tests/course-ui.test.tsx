@@ -151,6 +151,29 @@ describe('摸底', () => {
     expect($(it, '[data-dt2-course="waiting"]').textContent).toContain('明天')
   })
 
+  it('退回上一题，上次选的和写的都还在；「都不行」不和别的一起选', async () => {
+    course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, questions: [ROUND.questions[0]!, { question: '最怕哪种题？', options: ['计算题', '应用题'] }] }] }
+    const it = await board()
+    const chosen = (): string[] => options(it).filter((el) => el.getAttribute('aria-pressed') === 'true' || el.hasAttribute('data-chosen')).map((el) => el.textContent!)
+    await press(options(it)[0]!)
+    await press(options(it)[2]!)
+    const alone = getCourse().answers.given.length
+    await press(options(it)[1]!)
+    await press(options(it)[0]!)
+    const field = $(it, 'textarea') as HTMLTextAreaElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, '链式法则'); field.dispatchEvent(new Event('input', { bubbles: true })) })
+    await press($(it, '[data-dt2-action="picked"]'))
+    expect(alone).toBe(0)
+    expect(getCourse().answers.given).toEqual(['求极限、求导、链式法则'])
+    await press($(it, '[data-dt2-action="previous"]'))
+    expect(chosen()).toHaveLength(2)
+    expect(($(it, 'textarea') as HTMLTextAreaElement).value).toBe('链式法则')
+    await press($(it, '[data-dt2-action="picked"]'))
+    await press(options(it)[1]!)
+    await settle()
+    expect(posts).toEqual([{ path: '/answers', body: { roundId: 'r-1', answers: ['求极限、求导、链式法则', '应用题'] } }])
+  })
+
   it('等排课时走开再回来，等了多久接着数；太久了说一声还在做；导师停过，就从重新叫那一刻数', async () => {
     course = { ...BASE, sessionId: 'waits', basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }] }
     running = true

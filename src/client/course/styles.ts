@@ -59,7 +59,7 @@ export const COURSE_STYLES = `
 .dt2-grill-options { display: flex; flex-direction: column; gap: 8px; }
 .dt2-course .dt2-choice { min-height: 48px; padding: 8px 16px 8px 10px; font-size: 15px; }
 .dt2-course .dt2-choice .dt2-code-block { margin: 0; }
-.dt2-grill-foot { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.dt2-grill-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .dt2-grill-foot > :first-child:not(:last-child) { margin-right: auto; }
 .dt2-told { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 640px; margin: 4px 0 0; }
 .dt2-told > div { padding: 8px 14px; border-radius: 14px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); text-align: left; animation: dt2-unfold 260ms var(--dt2-out); }
@@ -95,7 +95,7 @@ export const COURSE_STYLES = `
 .dt2-again { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); animation: dt2-unfold 260ms var(--dt2-out); } .dt2-again > p { margin: 0; font-size: 14px; line-height: 1.6; }
 .dt2-again > p:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .dt2-again .dt2-more-ways > .dt2-chip { background: var(--dt2-hover); box-shadow: none; }
 .dt2-lesson-past { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13px; }
-.dt2-past-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; box-sizing: border-box; min-height: 42px; margin: 0; padding: 8px 18px; border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1)); color: var(--dt2-muted); font-size: 13px; }
+.dt2-past-bar > svg:first-child { position: absolute; left: 18px; top: 13px; } .dt2-past-bar { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; box-sizing: border-box; min-height: 42px; margin: 0; padding: 8px 18px 8px 44px; border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1)); color: var(--dt2-muted); font-size: 13px; }
 /* 讲法和学法：平时只写着现在选的，点开才换 */
 .dt2-route-ways { padding: 8px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-route-ways > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }
