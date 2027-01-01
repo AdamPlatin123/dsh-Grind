@@ -126,6 +126,27 @@ describe('TtsStore 配置、外部热重载与参考音频管理', () => {
     expect(store.config.gptsovits.command).toContain('api_v2.py')
   })
 
+  it('设置里有一样认不出来，别的照用，再存也不会把原来配好的盖掉', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-store-'))
+    const mine = { id: 'oa-mine', name: 'Breeze', baseUrl: 'http://127.0.0.1:9000', apiKey: 'sk-keep-me', model: 'breeze', responseFormat: 'wav', voices: [{ id: 'v-1', name: '老师', voice: 'teacher' }] }
+    const strange = { ...mine, id: 'oa-odd', responseFormat: 'pcm' }
+    const file = join(dir, 'tts.json')
+    const text = '\ufeff' + JSON.stringify({ v: 1, gptsovits: { version: 'v9', command: 'run.sh' }, openai: [mine, strange] })
+    await writeFile(file, text)
+    const store = await new TtsStore(dir).open()
+    expect(store.config.openai).toEqual([mine])
+    expect(store.config.gptsovits).toMatchObject({ version: 'v2Pro', command: 'run.sh' })
+
+    await store.updateGptSovits({ idleMinutes: 5 })
+    expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({ gptsovits: { command: 'run.sh', idleMinutes: 5 }, openai: [mine, strange] })
+    expect(await readFile(`${file}.old`, 'utf8')).toBe(text)
+
+    // 整份都读不了的，也先留一份
+    await writeFile(file, '{"openai": [')
+    await (await new TtsStore(dir).open()).updateGptSovits({ idleMinutes: 6 })
+    expect(await readFile(`${file}.old`, 'utf8')).toBe('{"openai": [')
+  })
+
   it('校验参考音频魔数并支持保存、回读和删音色时清理托管文件', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dt2-tts-audio-'))
     const store = await new TtsStore(dir).open()
