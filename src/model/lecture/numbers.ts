@@ -43,30 +43,13 @@ export const joinTex = (tex: string): string => tex
   .replace(/(?<![\d.,])\d{1,3}(?:(?:\{,\}|\\,)\d{3})+(?!\d)/g, joined)
   .replace(/(?<![\d.,([{])\d{1,3}(?:(?:,|~|\s|\\[;: ])\d{3})*(?:,|~|\s|\\[;: ])000(?![\d,)\]}])/g, joined)
 
-/** 同是 [1,100]，取区间时是两个端点，报价格时可能是一个数。只在有数学提示时拆开。 */
-function endpoints(text: string, at: number, all: string): boolean {
-  const pair = /^(0|[1-9]\d{0,2}),([1-9]\d\d)$/.exec(all)
-  if (!pair) return false
-  const open = /[(（\[]\s*([-−+负]?)\s*$/.exec(text.slice(0, at))
-  const close = /^(\.\d+)?\s*[)\]）]\s*/.exec(text.slice(at + all.length))
-  if (!open || !close) return false
-  const left = /[-−负]/.test(open[1]!) ? -Number(pair[1]) : Number(pair[1])
-  if (left > Number(pair[2]! + (close[1] ?? ''))) return false
-
-  // 「上涨」「内部价」不是「在区间上、在区间内」。跟着单位或另一档报价的照常合并。
-  const after = text.slice(at + all.length + close[0].length)
-  if (!/^(?:$|[，。！？；、,.!?;](?!\s*单位)|[上内中](?=$|[，。取求到有])|的(?:中点|端点|长度)|(?:映射|变换|平移)到)/.test(after)) return false
-  const before = text.slice(0, open.index).trimEnd()
-  // 「年薪，区间为」不算数学提示。「x ∈」在此之前可能已经读成「x 属于」。
-  return /(?:^区间|(?:[取设在把将开闭]|定义|取值|积分|置信)区间(?:是|为)?)$/.test(before)
-    || /(?:[∈∉]|(?:^|[令取设若当]|已知)\s*[a-zA-Z](?:\s+\d+)?\s*不?属于|[)\]）]\s*(?:映射|变换|平移)到)$/.test(before)
-    || (left === 0 && /范围(?:是|为)?$/.test(before))
-}
-
-/** 话里隔开的千位：`3,000`、`3 000`。坐标和区间里的逗号分开两个数。 */
+/**
+ * 话里隔开的千位：`3,000`、`3 000`。
+ * 括号里逗号隔开的是区间、坐标、数组，几个数分开念；`[1,000]` 这种后面一段 0 开头的，才是一个数。0 开头的也不会是千位。
+ */
 const joinPlain = (text: string): string => text
-  .replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, (all: string, at: number) =>
-    (text[at - 1] === '(' && text[at + all.length] === ')') || endpoints(text, at, all) ? all : joined(all))
+  .replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g, (all: string, at: number) =>
+    (/[[(]\s*[-−+负]?\s*$/.test(text.slice(0, at)) && /^(?:\.\d+)?\s*[\])]/.test(text.slice(at + all.length)) && !/,0/.test(all) ? all : joined(all)))
   .replace(/(?<![\d.,])\d{1,3}(?:[\u00a0\u2009\u202f]\d{3})+(?!\d)|(?<![\d.,]|\d )\d{1,3}(?: \d{3})* 000(?!\d| \d)/g, joined)
 
 /** 一千到两千零几年。「1500 年前」「1000 年来」说的是多久，不是哪一年。 */
