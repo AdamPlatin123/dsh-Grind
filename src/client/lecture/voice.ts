@@ -3,11 +3,12 @@
  * 学习者自己选了 DeepSeek、GPT-SoVITS 或别的语音服务时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
-import { asDeepSeekReads, asRead, asTingtingReads } from '../../model/lecture/readings.js'
+import { asDeepSeekReads, asRead, asTingtingReads, readerForService } from '../../model/lecture/readings.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
 import { API_BASE } from '../api-base.js'
+import { getTtsState } from '../tts/store.js'
 import { cloudVoice, remoteVoice } from './cloud-voice.js'
 import type { CloudProblem, RemoteStatus } from './cloud-voice.js'
 import { steady } from './steady.js'
@@ -123,6 +124,16 @@ export async function chosenVoice(locale: Locale, choice: string, onTrouble: (pr
     const backup = own && locale === 'zh' ? wellRead(own) : own
     const found = cloudVoice(parsed.voice, backup, onTrouble, locale === 'zh' ? asDeepSeekReads : undefined)
     return alone ? found : steady(found, () => { onTrouble('lost') })
+  }
+  if (parsed.provider === 'openai' && locale === 'zh') {
+    const ep = getTtsState().openai.find((one) => one.id === parsed.endpointId)
+    const v = ep?.voices.find((one) => one.id === parsed.voiceId)
+    const read = readerForService(ep?.kind, v?.model || ep?.model)
+    if (read) {
+      const backup = own ? wellRead(own) : own
+      const found = remoteVoice(choice, { locale, backup, onTrouble, onStatus, warmed, read })
+      return alone ? found : steady(found, () => { onTrouble('lost') })
+    }
   }
   const found = parsed.provider === 'system' ? own
     : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed })
