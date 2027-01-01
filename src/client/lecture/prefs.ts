@@ -62,9 +62,10 @@ export const RATES: readonly number[] = [0.8, 1, 1.25, 1.5, 2]
 /** `sound`：关了声音，下一节、下次打开都还是关着的。`read`：不听，自己读文字；换回来听时，出不出声还是原来的。 */
 /** `pace`、`rate`：连着讲还是一步一停、几倍速。选一次，以后每节课都照着来。 */
 /** `effort`：举手提问用哪一档推理等级。空着是用主页「模型」里给平时回答选的，那里没选就和这门课一样。 */
-export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string; readonly pace: Pace; readonly rate: number }
+/** `closedBook`：随堂题刚出现时先盖住白板；只记在本机，题卡上仍可以看一眼。 */
+export interface BoardPrefs { readonly font: string; readonly size: BoardSize; readonly voice: string; readonly trying: Trying; readonly sound: boolean; readonly read: boolean; readonly effort: string; readonly pace: Pace; readonly rate: number; readonly closedBook: boolean }
 const KEY = 'dsh-diagnostic-tutor:board'
-const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '', pace: 'flow', rate: 1 }
+const DEFAULTS: BoardPrefs = { font: CMU, size: 'medium', voice: '', trying: 'ask', sound: true, read: false, effort: '', pace: 'flow', rate: 1, closedBook: false }
 
 function stored(): BoardPrefs {
   try {
@@ -79,6 +80,7 @@ function stored(): BoardPrefs {
       effort: typeof saved.effort === 'string' ? saved.effort.slice(0, 100) : DEFAULTS.effort,
       pace: saved.pace === 'step' ? 'step' : DEFAULTS.pace,
       rate: RATES.find((rate) => rate === saved.rate) ?? DEFAULTS.rate,
+      closedBook: saved.closedBook === true,
     }
   } catch { return DEFAULTS }
 }

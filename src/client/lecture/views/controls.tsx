@@ -114,7 +114,7 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
   const copy = useText()
   const [open, setOpen] = useState(false)
   const look = useLocale()
-  const { trying } = useBoardPrefs()
+  const { trying, closedBook } = useBoardPrefs()
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!open) return undefined
@@ -148,6 +148,12 @@ export function Tune({ player, view, listen, locale, onListen, shared = false, t
               {TRYING.map((way) => <button key={way} type="button" className="dt2-seg-item" aria-pressed={trying === way} data-dt2-trying={way} onClick={() => setBoardPrefs({ trying: way })}>{copy.tryings[way]}</button>)}
             </div>
           </div>
+          {!shared && <div className="dt2-wb-pop-row">{copy.coverAsk}
+            <div className="dt2-seg" data-of="2" data-at={closedBook ? 0 : 1}>
+              {([true, false] as const).map((value) => <button key={String(value)} type="button" className="dt2-seg-item" aria-pressed={closedBook === value} data-dt2-cover-ask={value ? 'on' : 'off'} onClick={() => setBoardPrefs({ closedBook: value })}>{value ? copy.coverOn : copy.coverOff}</button>)}
+            </div>
+            <small>{copy.coverAskHint}</small>
+          </div>}
           <Type />
           <div className="dt2-wb-pop-row"><PlainSwitch locale={look} /></div>
           {!shared && <div className="dt2-wb-pop-row"><GlassSwitch locale={look} /></div>}

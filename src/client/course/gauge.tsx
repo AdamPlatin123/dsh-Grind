@@ -12,6 +12,7 @@ import type { Block, Heap, Placed } from '../../model/course/gauge.js'
 import { isSprint, sprintMinutes, walkTime } from '../../model/course/sprint.js'
 import { isNewcomer } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
+import { useTitle } from '../study/title.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
 import { Line, Roomy, Words } from '../ui/words.js'
@@ -144,11 +145,12 @@ function Result({ view }: { readonly view: CourseView }): ReactNode {
 export function Gauge({ view, onChat }: { readonly view: CourseView; readonly onChat: (() => void) | undefined }): ReactNode {
   const copy = useGaugeText()
   const course = useCourseText()
+  const title = useTitle(view.course)
   /** 正回头改哪一块。改完了就回到没答的地方。 */
   const [back, setBack] = useState<string | null>(null)
   if (!view.course.gauge) {
     const listing = isNewcomer(view.course)
-    return <Waiting topic={view.course.topic} say={listing ? copy.listing : copy.writing} {...(listing ? copy.listingHint : copy.writingHint)} onChat={onChat} />
+    return <Waiting topic={view.course.topic} title={title} say={listing ? copy.listing : copy.writing} {...(listing ? copy.listingHint : copy.writingHint)} onChat={onChat} />
   }
   const blocks = blocksOf(view.course)
   const now = blocks.find(({ id }) => id === back) ?? nextBlock(view.course)
@@ -163,7 +165,7 @@ export function Gauge({ view, onChat }: { readonly view: CourseView; readonly on
       <div className="dt2-grill-main">
         <div className="dt2-grill-say">
           <TutorFace size={34} />
-          <div><p>{copy.title}</p><p className="dt2-muted"><Line text={at === 0 ? copy.hint : course.setupTopic(view.course.topic)} /></p></div>
+          <div><p>{copy.title}</p><p className="dt2-muted"><Line text={at === 0 ? copy.hint : course.setupTopic(title)} /></p></div>
         </div>
         <Question key={now.id} block={now} at={at} total={blocks.length} passed={passed} onBack={last && (() => setBack(last.id))} onDone={() => setBack(null)} />
       </div>

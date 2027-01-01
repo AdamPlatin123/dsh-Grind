@@ -16,6 +16,7 @@ import { readLoose } from '../circle/words.js'
 import { inBox, middle, regionOf, type Dot } from '../circle/shape.js'
 import { activeRow, followPair } from './pair.js'
 import { AskCard } from './ask.js'
+import { AskCover, useAskCover } from './ask-cover.js'
 import { BarsCard } from './bars.js'
 import { SchematicCard } from '../../circuit/board.js'
 import { CircuitCard } from './circuit.js'
@@ -89,7 +90,6 @@ const MAIN_SHARE = 0.56
 const HEAD_ROOM = 72
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
-
 export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   // 笔记的工具条打开时，底下多压住一条
@@ -109,14 +109,14 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
   const halted = view.halted === undefined ? undefined : focusOf(groups, view.beats, view.beats.findIndex(({ key }) => key === view.halted))
   /** 眼睛该看哪：正讲的是实线，停着等回来的是虚线。书页和真题自己会涂亮，不再加。 */
   const lineOf = (at: string, kind: Item['kind']): string | undefined => (plain || talk || over || SHEETS.has(kind) ? undefined : at === halted ? 'halted' : at === now && /^(playing|paused)$/.test(view.phase) ? 'now' : undefined)
-  const { font, size } = useBoardPrefs()
+  const { font, size, closedBook } = useBoardPrefs()
   const { text, figure } = SIZE_PX[size]
+  const gate = useAskCover({ groups, view, closedBook, plain, talk, shared: end.shared })
   const desk = talk?.desk ?? null
   const kinds = useMemo(() => kindsIn(view.beats, reading), [view.beats, reading])
   const split = useMemo(() => (width >= SPLIT_WIDTH ? splitting(kinds) : new Set<string>()), [kinds, width])
   const over = view.phase === 'done' && !plain && !talk
   const focus = over ? 'end' : now
-
   useEffect(() => {
     // 量内容区而不是外面的滚动区：滚动条出现时会吃掉几像素，只有内容区知道
     const el = sheet.current
@@ -130,7 +130,6 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-
   /** 正讲的那一份。插话打断过的那一段，同一张图上下各有一份，看下面那份。 */
   const placed = (at: string | undefined): HTMLElement | undefined => (at === undefined ? undefined : [...(scroller.current?.querySelectorAll<HTMLElement>('[data-beat]') ?? [])].findLast(({ dataset }) => dataset.beat === at))
   const spotted = (): HTMLElement | undefined => placed(focus)
@@ -300,7 +299,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'said': return <div className="dt2-wb-said"><Spoken text={item.action.text} /></div>
-      case 'ask': return <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
+      case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
     }
   }
 
@@ -394,6 +393,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
         {!follow && !talk && !reading && view.active >= 0 && <button type="button" className="dt2-btn dt2-wb-follow" onClick={() => setFollow(true)}><Icon name="down" size={16} />{over ? copy.followEnd : copy.follow}</button>}
         {jots?.on && <JotBar jots={jots} />}
       </div>
+      {gate.item && <AskCover key={gate.item.at} item={gate.item} covered={gate.covered} canCover={gate.canCover} away={gate.away} onToggle={gate.toggle} onReply={onReply} scroller={scroller} />}
     </div>
   )
 }

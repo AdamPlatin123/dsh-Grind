@@ -320,6 +320,7 @@ export function courseSummary(view: CourseView, lecture: LectureView | undefined
   const lines = [
     '[Course State]',
     `Topic: ${JSON.stringify(course.topic)}`,
+    ...(course.brief ? [`The learner's request in their own words: ${JSON.stringify(course.brief)}`] : []),
     ...(course.source ? [`Material: ${course.source.kind === 'file' ? `the file ${JSON.stringify(course.source.path)}` : 'the text quoted in the learner\'s first message'}`] : []),
     ...(course.books ? ['The learner\'s own material:', ...course.books.flatMap((book) => [bookLine(book), ...partLines(book, phase === 'learning' || phase === 'finished')])] : []),
     ...(course.exam ? examLines(course.exam) : []),

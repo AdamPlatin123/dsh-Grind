@@ -124,7 +124,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
   readonly lecture: LectureView | null | undefined
   readonly running: boolean
   /** 念一句话，念完叫一声。返回停止函数。 */
-  readonly speak: (text: string, onEnd: () => void) => () => void
+  readonly speak: (text: string, onEnd: () => void, ahead?: string) => () => void
 }): RetellSide | undefined {
   const [on, setOn] = useState(false)
   const [telling, setTelling] = useState(false)
@@ -291,7 +291,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
         const saying = says[i]
         if (saying === undefined) { hush(); return }
         setHearing({ id: gap.id, saying: saying.text })
-        quiet.current = speak(saying.aloud, () => next(i + 1))
+        quiet.current = speak(saying.aloud, () => next(i + 1), says[i + 1]?.aloud)
       }
       next(0)
     },

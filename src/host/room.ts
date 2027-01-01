@@ -38,11 +38,16 @@ const ROOT: unique symbol = Symbol.for('cordis.root') as never
 
 export class NoRoomError extends Error {}
 
-/** `own`：学习者单独给 DSH-Grind 选的模型。没有就用 DSH 的默认模型，档位也照它的。 */
-export async function openRoom(ctx: Context, workspaceId: string, own?: ModelPick): Promise<string> {
+/** 工作区 ID 对应的文件夹；0.4 起也可能放在它的默认环境里。 */
+export function workspaceDirectory(ctx: Context, workspaceId: string): string | undefined {
   const registry = (ctx.get as (name: string) => unknown)('workspaceRegistry') as Workspaces | undefined
   const { path, defaultEnvironmentId } = registry?.get(workspaceId) ?? {}
-  return openRoomAt(ctx, path ?? (defaultEnvironmentId === undefined ? undefined : registry?.environments?.mainDirectory(defaultEnvironmentId)), own)
+  return path ?? (defaultEnvironmentId === undefined ? undefined : registry?.environments?.mainDirectory(defaultEnvironmentId))
+}
+
+/** `own`：学习者单独给 DSH-Grind 选的模型。没有就用 DSH 的默认模型，档位也照它的。 */
+export async function openRoom(ctx: Context, workspaceId: string, own?: ModelPick): Promise<string> {
+  return openRoomAt(ctx, workspaceDirectory(ctx, workspaceId), own)
 }
 
 export async function openRoomAt(ctx: Context, cwd: string | undefined, own?: ModelPick): Promise<string> {
