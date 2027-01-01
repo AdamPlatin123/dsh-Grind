@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BOOK_ID, MAX_BOOKS } from './types.js'
+import { BOOK_ID, MAX_BOOKS, MAX_SPANS } from './types.js'
 
 const text = z.string().trim().min(1).max(500)
 const pair = z.tuple([text, text]) // 中文、英文
@@ -17,8 +17,6 @@ export const Textbook = z.object({
 export type Title = z.infer<typeof Textbook>
 const page = z.number().int().positive()
 const span = z.tuple([page, page]).refine(([a, b]) => a <= b)
-/** 按页码选，除了第一段最多再加几段。 */
-export const MAX_SPANS = 40
 export const DraftBooks = z.array(z.object({
   id: z.string().regex(BOOK_ID), chosen: z.array(z.number().int().nonnegative().max(299)).max(300),
   byPage: z.boolean().optional(), range: span, more: z.array(span).max(MAX_SPANS).optional(), out: z.boolean().optional(),

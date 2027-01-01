@@ -1,7 +1,6 @@
 /** 勾目录：勾一章就是勾它下面的几节；勾好的章节算成要学的页。纯函数，两边都用。 */
-import { MAX_SPANS } from './textbook.js'
 import type { DraftBook } from './textbook.js'
-import { mergeSpans, within } from './types.js'
+import { MAX_SPANS, mergeSpans, within } from './types.js'
 import type { Book, Chapter, CourseBook, Span } from './types.js'
 
 /** 目录里的一章，带着它的几节。`at` 是它在目录里排第几。 */

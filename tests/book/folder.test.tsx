@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { droppedFolders, sortFolder, walkFolders } from '../../src/client/book/folder.js'
 import { PaperPicker } from '../../src/client/book/picker.js'
-import { addFiles, addFolder, borrowTray, broughtNow, confirmFolder, dismissFolder, resetTrayForTests, trayState, traysNow } from '../../src/client/book/tray.js'
+import { borrowTray } from '../../src/client/book/draft.js'
+import { addFiles, addFolder, broughtNow, confirmFolder, dismissFolder, resetTrayForTests, trayState, traysNow } from '../../src/client/book/tray.js'
 import { setLocale } from '../../src/client/text.js'
 import { MAX_BOOKS } from '../../src/model/book/types.js'
 

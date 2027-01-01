@@ -9,8 +9,7 @@ import { useSyncExternalStore } from 'react'
 
 import { isPaged, isPicture } from '../../model/book/formats.js'
 import { allLeaves, onlyChapter, picksOf, toggled } from '../../model/book/pick.js'
-import { MAX_SPANS } from '../../model/book/textbook.js'
-import { countPages, MAX_BOOKS, mergeSpans, SCANNED, shortName, unreadYet, within } from '../../model/book/types.js'
+import { countPages, MAX_BOOKS, MAX_SPANS, mergeSpans, SCANNED, shortName, unreadYet, within } from '../../model/book/types.js'
 import type { DraftBook as Draft } from '../../model/book/textbook.js'
 import type { FoundArticle } from '../../model/book/article.js'
 import type { Book, PaperRole, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
@@ -74,9 +73,11 @@ export const MUCH = 120
 let tray: Tray = { papers: [], kept: null, ways: null }
 let last = 0
 const listeners = new Set<() => void>()
-const put = (next: Partial<Tray>): void => { tray = { ...tray, ...next }; for (const listener of [...listeners]) listener() }
+/** 桌上一有变化就叫一声。 */
+export const watchTray = (fn: () => void): (() => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
+export const put = (next: Partial<Tray>): void => { tray = { ...tray, ...next }; for (const listener of [...listeners]) listener() }
 export const traysNow = (): Tray => tray
-export const useTray = (): Tray => useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener) } }, traysNow, traysNow)
+export const useTray = (): Tray => useSyncExternalStore(watchTray, traysNow, traysNow)
 const change = (key: number, next: Partial<Paper>): void => put({ papers: tray.papers.map((paper) => (paper.key === key ? { ...paper, ...next } : paper)) })
 
 /** 卷子和论文整份都要，不算在「选了几页」里。 */
@@ -145,7 +146,7 @@ function fresh(book: Book): Partial<Paper> {
   while (start <= book.pages && todo.has(start)) start++
   while (end >= 1 && todo.has(end)) end--
   const from = Math.max(1 + (book.shift ?? 0), start <= book.pages ? start : 1)
-  return { book, name: book.name, role: desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
+  return { book, name: book.name, role: borrowed.desk ? 'book' : book.article?.likely ? 'article' : book.exam?.likely ? 'exam' : 'book', chosen: book.pages <= THIN || book.kind === 'web' ? allLeaves(book.chapters) : [], range: [from, Math.max(from, Math.min(end || book.pages, from + THIN - 1))] }
 }
 /** 读好了，摆上桌。同一份放了两次，只留一份。 */
 async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft): Promise<boolean> {
@@ -434,61 +435,13 @@ export function clearTray(): void {
   for (const { book } of tray.papers) if (book && !gone.has(book.id)) stopIndex(book)
   put({ papers: [], folder: undefined, pending: undefined, kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
 }
-export function resetTrayForTests(): void { lately.clear(); tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
-
-/** 补书时借用主页的目录和扫描。按课程分桌，本机只暂存书架编号和勾选，不存书页。 */
-let desk: string | undefined
-const draftKey = (session: string): string => 'diagnostic-tutor:textbooks:' + session
-let saving = Promise.resolve()
-/** 这一页里勾好的。存进课程以后，界面手里的课程还是旧的，回来时要从这里拿。 */
-const lately = new Map<string, readonly Draft[]>()
-export function closeDraft(session: string): void {
-  if (desk === session) desk = undefined
-  lately.delete(session)
-  try { localStorage.removeItem(draftKey(session)) } catch { /* 存储被禁用 */ }
+/** 照存着的勾选摆上一份，书去问宿主要。回的是它在桌上的号。 */
+export function layDraft(draft: Draft): number {
+  const key = last += 1
+  put({ papers: [...tray.papers, { key, name: '', role: 'book', chosen: draft.chosen, range: draft.range }] })
+  void fetchInto(key, () => request<Found>(`/one?id=${draft.id}`, undefined, 'book'), draft)
+  return key
 }
-export function borrowTray(session: string, savedRows: readonly Draft[] = []): () => void {
-  const home = tray.papers
-  const homeFolder = tray.folder
-  const homePending = tray.pending
-  const key = draftKey(session)
-  desk = session
-  put({ papers: [], folder: undefined, pending: undefined })
-  let drafts = lately.get(session) ?? savedRows
-  // 浏览器里仅暂存还没落盘的勾选。宿主重启换端口也能从课程中恢复。
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Draft[] | null
-    if (Array.isArray(saved)) drafts = saved.filter((row) => /^b[\da-f]{10}$/.test(row?.id) && Array.isArray(row.chosen) && Array.isArray(row.range)).slice(0, MAX_BOOKS)
-  } catch { /* 本地缓存不可用 */ }
-  const restoring = new Set<number>()
-  let previous = JSON.stringify(savedRows)
-  const save = (): void => {
-    if (desk !== session || tray.papers.some(({ book, trouble, key }) => !book && (!trouble || restoring.has(key)))) return
-    const rows = tray.papers.flatMap(({ book, chosen, range, more, byPage, out }): Draft[] => book ? [{ id: book.id, chosen: [...chosen], range: [range[0], range[1]], ...(more?.length ? { more: more.map(([a, b]) => [a, b] as Span) } : {}), ...(byPage ? { byPage } : {}), ...(out ? { out } : {}) }] : [])
-    const value = JSON.stringify(rows)
-    if (value === previous) return
-    previous = value
-    lately.set(session, rows)
-    try { localStorage.setItem(key, value) } catch { /* 仍然可以选书 */ }
-    saving = saving.then(async () => {
-      if (previous !== value) return
-      const body = JSON.stringify({ sessionId: session, draft: rows })
-      await request('/textbooks/draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }, 'course')
-      try { if (localStorage.getItem(key) === value) localStorage.removeItem(key) } catch { /* 课程里已有 */ }
-    }).catch(() => { if (previous === value) previous = '' })
-  }
-  for (const draft of drafts) {
-    const { id, chosen, range } = draft
-    const n = last += 1
-    restoring.add(n)
-    put({ papers: [...tray.papers, { key: n, name: '', role: 'book', chosen, range }] })
-    void fetchInto(n, () => request<Found>(`/one?id=${id}`, undefined, 'book'), draft)
-  }
-  listeners.add(save)
-  return () => {
-    listeners.delete(save)
-    for (const paper of tray.papers) dropPaper(paper.key)
-    desk = undefined
-    put({ papers: home, folder: homeFolder, pending: homePending })
-  }
-}
+/** `desk`：桌子借给了哪门课补书。`lately`：每门课在这一页里勾好的。见 `draft.ts`。 */
+export const borrowed: { desk: string | undefined; readonly lately: Map<string, readonly Draft[]> } = { desk: undefined, lately: new Map() }
+export function resetTrayForTests(): void { borrowed.lately.clear(); tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
