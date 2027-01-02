@@ -112,6 +112,19 @@ function tableShown(material: Material, steps: readonly Step[], at: number, onBo
   })
 }
 
+/** 样本里每个数减谁，跟假设成立时样本均值落在哪，是两张不同的图。
+ * 仅因整课题目想起分布时，别打断板上正在做的离差计算。 */
+function workingOnSpread(steps: readonly Step[]): boolean {
+  if (steps.at(-1)?.do?.type !== 'ask') return false
+  const speech = steps.map(s => s.say).join('\n')
+  if (!/标准差|偏差|离差|平方和|平方后|standard deviation|squared deviations?/i.test(speech)) return false
+  if (/分布|标准误|临界|显著|拒绝|[双单]侧|尾部?|阴影|面积|[tpz]\s*值|置信|检验统计量|尾概率|分位|distribution|standard error|critical|p[- ]?value|tail|reject|significan/i.test(steps.map(wordsOf).join('\n'))) return false
+  return steps.flatMap(stepActions).some(a =>
+    (a.type === 'derive' && a.lines.some(({tex}) => /(?:\\sum|∑|\))[^=]*\^\{?2/.test(tex))) ||
+    (a.type === 'table' && /偏差|离差|减\s*[-−\d]|deviation/i.test(a.rows[0]?.join(' ') ?? '') &&
+      a.rows.slice(1).filter(row => row.filter(c => /\d/.test(c)).length >= 2).length >= 2))
+}
+
 /** 标题就在说它，或者有两步在说它，才是这一段的正事；顺口提一句的不算。 */
 export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   readonly kind: SegmentKind; readonly title: string; readonly steps: readonly Step[]; readonly onBoard: ReadonlyMap<string, Element>
@@ -128,6 +141,7 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   const named = materialsIn([title, told.join('\n')]).filter((one) => times(one) >= 2 && told.some((text) => one.cue.test(text))).sort((a, b) => times(b) - times(a))[0]
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
+  if (meant?.name === 'sample-vs-claim' && workingOnSpread(steps)) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
   // 没有点名时只按课题核对这一段。已经指着表讲时，后面的表不能替前一步作证。
   if (tableShown(material, steps, step || steps.length, onBoard)) return undefined
