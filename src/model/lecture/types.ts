@@ -199,7 +199,7 @@ export const LEARN_WAYS: readonly LearnWay[] = ['listen', 'try', 'tell']
 export const isLearnWay = (text: string | undefined): text is LearnWay => LEARN_WAYS.some((way) => way === text)
 /** 课型，按学完以后能做什么分：弄懂一个道理、会解这类题、会动手做、看懂来龙去脉、用的时候想得起来。 */
 export const LESSON_KINDS = ['idea', 'solve', 'make', 'past', 'keep'] as const
-/** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。`kind`、`needs`、`doubts`、`see` 以前的卡没有。 */
+/** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。`kind`、`needs`、`see` 以前的卡没有。 */
 export interface LessonCard {
   kind?: (typeof LESSON_KINDS)[number] | undefined
   /** 学习者想办到的那件事，从头用到尾。 */
@@ -211,8 +211,8 @@ export interface LessonCard {
   breaks?: string | undefined // 什么时候不灵
   /** 这一节的新词，和一句大白话。 */
   words: { word: string; en?: string | undefined; plain: string; def?: string | undefined }[]
-  needs?: { word: string; plain: string }[] | undefined // 这一节要用到、可看不出他会的词、记号和本事，和换成他会的话怎么说
-  doubts?: { ask: string; why: string }[] | undefined // 他会追着问「凭什么」的那一两处：开课前最想弄懂的排第一，`why` 是答他的话
+  /** 这一节会说到、写到，可看不出他会的词、记号和本事（`words` 里的不算），按出场先后，各带一句他会的话。 */
+  needs?: { word: string; plain: string }[] | undefined
   /** 学习者得亲眼看见才明白的，和用什么让他看见（板书动作的名字，或者现成实验的名字）。一句话就明白的课没有。 */
   see?: { what: string; with: string; id?: string | undefined; at?: number | string | undefined }[] | undefined
   /** 最后换一个没见过的情形，让学习者做什么。 */
@@ -247,8 +247,8 @@ export interface Segment {
   steps: Step[]
   /** 这一段讲到了这节课的第几个知识点，从 1 数起。 */
   covers?: number[] | undefined
-  explains?: number[] | undefined // 备课卡上 `doubts` 的第几处，在这一段讲清了凭什么，从 1 数起
-  lost?: number[] | undefined // 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画
+  /** 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画。 */
+  lost?: number[] | undefined
   /** 没有可靠图可用时给导师留的原句，便于学生在同一拍请它重画。不进分享文件。 */
   redraw?: { index: number; line: string }[] | undefined
   /** 这份 `answer` 是补讲某个知识点的，已经听完了。 */

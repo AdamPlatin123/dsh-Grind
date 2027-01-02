@@ -73,16 +73,25 @@ describe('他没学过的词', () => {
     expect(untold(word, [], [{ say: '标准差是 6 克。', do: { type: 'term', id: 't', word: '标准差', def: '方差的算术平方根。' } }])).toEqual([])
     expect(untold(word, says('标准差是 6 克。') as unknown as Segment[], [{ say: '标准差还是 6 克。' }])).toEqual([])
   })
-})
-
-describe('他会追问凭什么的那一步', () => {
-  const card = { kind: 'idea', words: [], doubts: [{ ask: '为什么除以 6？', why: '36 袋里轻的重的互相抵消' }] } as unknown as LessonCard
-  const told = (explains?: number[], dropped?: boolean) => ({ title: '', steps: [{ say: '好。' }], explains, dropped }) as unknown as Segment
-  it('哪一段都没标讲过，就一直提醒；标了就不提，作废的那段不算', () => {
-    expect(reminders(card, [], told()).doubts).toContain('1) 为什么除以 6？ = 36 袋里轻的重的互相抵消')
-    expect(reminders(card, [told([1], true)], told()).doubts).toBeDefined()
-    expect(reminders(card, [], told([1])).doubts).toBeUndefined()
-    expect(reminders(card, [told([1])], told()).doubts).toBeUndefined()
+  it('单子上写「t 分布」，课上写「$t$ 分布」，认得是同一个词；单个字母要自己站着才算', () => {
+    const at = (word: string, ...steps: Step[]) => untold(needs(word), [], steps).map(({ step }) => step)
+    // 也是真课里的：词先躲在别的词的定义里，后面就直接用了
+    const card: Step = { say: '差几个标准误，这个数叫 $t$ 统计量。', do: { type: 'term', id: 't', word: 't 统计量', def: '原假设成立时服从自由度为 n−1 的 t 分布。' } }
+    for (const word of ['自由度', 't 分布']) expect(at(word, card), word).toEqual([1])
+    expect(at('t分布', { say: '好。' }, { say: '查自由度为 $35$ 的 $t$ 分布，得到约 $1.1\\%$。' })).toEqual([2])
+    expect(at('膜电位', { say: '带正电的离子流入，让下一个细胞膜电位升高、更容易兴奋。' })).toEqual([1])
+    expect(at('t 分布', { say: '反复抽很多次，算出来的 $t$ 堆成一座小山，这座小山叫 $t$ 分布。' })).toEqual([])
+    expect(at('n', { say: '水平的分力是 $\\sin30^\\circ$。' }, { say: '袋数 $n=36$。' })).toEqual([2])
+    expect(stillNew(needs('t 分布'), says('查 $t$ 分布表。'))).toBeUndefined()
+  })
+  it('收下一段以后，没说是什么就用了的、还没说到的，一起提醒', () => {
+    const { needs: said } = reminders(needs('标准差', '自由度'), [], { title: '', steps: [{ say: '标准差是 6 克。' }] })
+    expect(said).toMatch(/^Used in this part without saying what it is: "标准差" = .*Not learned yet, not come up yet: "自由度" = /)
+  })
+  it('英文示范课的单子上，列的是后面才会说到的词', () => {
+    const { card, steps, title } = TeachArgsSchema.parse(JSON.parse(/## Example call\n.*\n([\s\S]*?)\n\n## /.exec(LECTURE_PROTOCOL)![1]!))
+    expect(stillNew(card!, [{ title, steps }])).toContain('"card balance"')
+    expect(untold(card!, [], steps)).toEqual([])
   })
 })
 

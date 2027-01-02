@@ -2,7 +2,7 @@
  * an interruption to the tutor. Only the host can disambiguate this case.
  * Never reinterpret anything attached to an existing session or an answer
  * carrying a learner reference. Check again inside the serialized write. */
-import { CardSchema, MAX_DOUBTS, MAX_NEEDS } from '../../model/lecture/schema.js'
+import { CardSchema, MAX_NEEDS } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
 import type { LectureView } from '../../model/lecture/types.js'
 
@@ -38,12 +38,8 @@ export function cardWords(raw:unknown):unknown {
   })
 }
 
-/** 「哪些词他没学过」「他会追问哪一处」写得不合格式的那几条拿掉，别的照收，不为它退回整段。 */
-export function cardNotes(card:Record<string,unknown>,plain:(raw:unknown)=>unknown):Record<string,unknown> {
-  const {needs,doubts}=CardSchema.shape
-  const kept=(raw:unknown,one:{safeParse(value:unknown):{success:boolean}},most:number)=>Array.isArray(raw)?raw.filter(item=>one.safeParse(item).success).slice(0,most):undefined
-  return {
-    ...('needs' in card?{needs:kept(plain(card.needs),needs.unwrap().element,MAX_NEEDS)}:{}),
-    ...('doubts' in card?{doubts:kept(plain(card.doubts),doubts.unwrap().element,MAX_DOUBTS)}:{}),
-  }
+/** 「哪些词他没学过」只是提醒。写得不合格式的那几条拿掉，别的照收，不为它退回整段。 */
+export function cardNeeds(raw:unknown):unknown[]|undefined {
+  const one=CardSchema.shape.needs.unwrap().element
+  return Array.isArray(raw)?raw.filter(need=>one.safeParse(need).success).slice(0,MAX_NEEDS):undefined
 }

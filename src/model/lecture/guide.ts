@@ -19,7 +19,7 @@ import { boardThrough } from './board-through.js'
 import { heardEnd, stepActions } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
 import { needsRedraw, unshown } from './seen.js'
-import { cardOf, unanswered, unsaid } from './talk.js'
+import { cardOf, unsaid } from './talk.js'
 import { stillNew } from './turns.js'
 import { aloudOf } from './said.js'
 import { drawingMs, speechMs } from './timing.js'
@@ -208,7 +208,6 @@ function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
   const { want, stuck, because, breaks, words, see = [], next } = card
   const left = unsaid(card, segments)
   const needs = stillNew(card, segments)
-  const owed = new Set(unanswered(card, segments).map(({ no }) => no))
   const missing = (parts: Segment[]) => new Set(unshown(card, parts, name => modelOf(name) !== undefined))
   const lessons = (parts: Segment[]) => parts.filter(s => s.kind === 'lesson' && !s.dropped)
   const unseen = missing(lessons(segments))
@@ -222,7 +221,6 @@ function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
     `- to get done: ${want}`, `- gets stuck: ${stuck}`, `- why it works: ${because}`, ...(breaks ? [`- fails when: ${breaks}`] : []),
     `- new words: ${words.map(({ word, en, plain }) => `${JSON.stringify(en ? `${word} (${en})` : word)} = ${plain}`).join('; ') || 'none'}${left.length ? `. Not said yet: ${left.map((word) => JSON.stringify(word)).join(', ')}` : ''}`,
     ...(needs ? [`- ${needs}`] : []),
-    ...(card.doubts?.length ? [`- they will ask: ${card.doubts.map(({ ask, why }, i) => `${i + 1}) ${ask} = ${why}${owed.has(i + 1) ? ' (reason not given yet)' : ''}`).join('; ')}`] : []),
     ...(see.length > 0 ? [`- they have to see: ${see.map((one) => `${one.what} (${one.with}${one.id ? ` #${one.id}` : ''}${one.at !== undefined ? ` at ${one.at}` : ''}${unseen.has(one) ? ', not shown yet' : ''})`).join('; ')}`] : []),
     ...(prepared.length ? [`- See items prepared, not shown yet: ${prepared.join(', ')}. Do not assume the learner has seen them.`] : []),
     ...(privateOnly.length ? [`- See items in an answer only: ${privateOnly.join(', ')}. Not part of the shared lesson.`] : []),

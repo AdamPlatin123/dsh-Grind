@@ -4,7 +4,7 @@
  * 随收下的结果发，不退回：什么时候交给他最合适，导师比程序清楚。
  */
 import { aloudOf } from './said.js'
-import { cameUp, saidIn, unanswered, untold } from './talk.js'
+import { cameUp, saidIn, untold } from './talk.js'
 import { actionMs, speechMs } from './timing.js'
 import type { LessonCard, Segment, Step } from './types.js'
 
@@ -32,18 +32,13 @@ export function stillNew({ needs = [] }: LessonCard, parts: Parameters<typeof sa
   return left.length ? `Not learned yet, not come up yet: ${left.join('; ')}. At first use say the thing in their words, then the word.` : undefined
 }
 
-/** 收下一段之后提醒导师的几句：还没轮到他自己做、没学过的词、他会追问的那几处。 */
-export function reminders(card: LessonCard | undefined, before: readonly Segment[], part: Pick<Segment, 'title' | 'steps' | 'explains'>): { turn?: string; needs?: string; doubts?: string } {
+/** 收下一段之后提醒导师的几句：还没轮到他自己做、没学过的词。 */
+export function reminders(card: LessonCard | undefined, before: readonly Segment[], part: Pick<Segment, 'title' | 'steps'>): { turn?: string; needs?: string } {
   const turn = stillTheirs(card, before, part.steps)
   if (!card) return turn ? { turn } : {}
-  const all = [...before, part]
   const bare = untold(card, before, part.steps).map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`)
-  const needs = [bare.length ? `Used in this part without saying what it is: ${bare.join('; ')}. Say so in the first steps of the next part, unless you did.` : '', stillNew(card, all) ?? ''].filter(Boolean).join(' ')
-  const owed = unanswered(card, all).map(({ no, ask, why }) => `${no}) ${ask} = ${why}`)
-  return {
-    ...(turn ? { turn } : {}), ...(needs ? { needs } : {}),
-    ...(owed.length ? { doubts: `No part has given this reason yet: ${owed.join('; ')}. Where it comes up, give it steps of its own and put its number in "explains" of that part.` } : {}),
-  }
+  const needs = [bare.length ? `Used in this part without saying what it is: ${bare.join('; ')}. Say so in the first steps of the next part, unless you did.` : '', stillNew(card, [...before, part]) ?? ''].filter(Boolean).join(' ')
+  return { ...(turn ? { turn } : {}), ...(needs ? { needs } : {}) }
 }
 
 /** 停下来答一道题，大约多久。 */

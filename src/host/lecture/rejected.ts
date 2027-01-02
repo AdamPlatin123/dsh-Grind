@@ -50,7 +50,7 @@ export class LocalDrafts {
        new Set(positions).size!==positions.length||positions.some(n=>n>original.steps.length))
       throw new Error('Edit only the listed positions, once each. One complete replacement step per position.')
     for(const key of Object.keys(other)){
-      if(!['card','wonder','notes','explains'].includes(key)&&JSON.stringify(other[key])!==JSON.stringify(original[key]))
+      if(!['card','wonder','notes'].includes(key)&&JSON.stringify(other[key])!==JSON.stringify(original[key]))
         throw new Error(stale)
     }
     const view=current(original)
@@ -75,12 +75,12 @@ export class LocalDrafts {
     try{view=current(value)}catch{return error}
     const ticket='d'+(++this.#number)
     const lines=[...new Set([...error.message.matchAll(/^- step ([1-9])\b/gm)].map(m=>m[1]!))]
-    if(!lines.length&&!/card|title|wonder|notes|explains/.test(error.message))return error
+    if(!lines.length&&!/card|title|wonder|notes/.test(error.message))return error
     const repair=ticket+':'+lines.join(',')
     this.#drafts.set(tutor,{edits,ticket:repair,board:view.lecture.sessionId,stamp:stamp(view),value,expires:Date.now()+lifetime})
     const fragment=lines.length?'the complete replacement {say,do?} steps, one per listed position in order':'an empty array for a header-only fix'
     const advice='To keep the other steps, call whiteboard_teach with the same kind, title, repair:"'+repair+
-      '", and steps containing '+fragment+'. Include corrected card/wonder/notes/explains only if needed. For a new length, send the whole part without repair.'
+      '", and steps containing '+fragment+'. Include corrected card/wonder/notes only if needed. For a new length, send the whole part without repair.'
     return new Error(error.message.replace('Fix and send the whole part again:', 'Fix the items below:')+'\n'+advice)
   }
 }

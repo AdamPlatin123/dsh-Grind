@@ -244,19 +244,6 @@ describe('怎么讲', () => {
     expect(await again.use(again.a, 'whiteboard_teach', bare)).toMatchObject({ ok: true, needs: expect.stringContaining('Used in this part without saying what it is: "斜率"') as string })
   })
 
-  it('他会追问的那一步写在卡上，没有哪一段讲清就下不了课；标了是哪一段讲的就放行', async () => {
-    const it = await planned()
-    await it.post('/lesson', { lessonId: 'l1' })
-    const doubts = [{ ask: '为什么越来越近却到不了？', why: '每次只走剩下的一半，总还剩一半' }, { ask: '没写完的' }]
-    const sent = await it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: { ...PREPARED.card, doubts } })) as { doubts?: string }
-    expect(sent.doubts).toContain('1) 为什么越来越近却到不了？ = 每次只走剩下的一半')
-    expect((await it.sees(it.a)).text).toContain('- they will ask: 1) 为什么越来越近却到不了？ = 每次只走剩下的一半，总还剩一半 (reason not given yet)')
-    const end = { ...TEACH, steps: [{ say: '剩下的每次都砍掉一半，总还剩一半，所以到不了。' }], card: undefined, covers: [1, 2], last: true }
-    await expect(it.use(it.a, 'whiteboard_teach', end)).rejects.toThrow(/would end without the reason they will ask for: 1\) 为什么越来越近却到不了/)
-    expect(await it.use(it.a, 'whiteboard_teach', { ...end, explains: [1] })).toMatchObject({ ok: true })
-    expect((await it.sees(it.a)).text).not.toContain('reason not given yet')
-  })
-
   it('要直接讲重点的，名字一开口就能说', async () => {
     const it = await planned()
     await it.post('/way', { way: 'direct' })

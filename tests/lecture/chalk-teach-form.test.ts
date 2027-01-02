@@ -19,7 +19,7 @@ function declared() {
 describe('whiteboard_teach as projected by DSH', () => {
   it('keeps the previous wire constraints and all actions, with one small syntax guide', () => {
     const form = declared()
-    const baseline = parameterSchemaSpecToJsonSchema((expected(expected(expected(toSpec(TeachArgsSchema), 'card', 'see'), 'card', 'needs'), 'card', 'doubts') as { properties: ParameterSchemaSpec }).properties)
+    const baseline = parameterSchemaSpecToJsonSchema((expected(expected(toSpec(TeachArgsSchema), 'card', 'see'), 'card', 'needs') as { properties: ParameterSchemaSpec }).properties)
     const bare = JSON.stringify(form, (key, value) => key === 'description' || key === 'examples' ? undefined : value)
     const previous=JSON.parse(bare)
     const {repair}=previous.properties
