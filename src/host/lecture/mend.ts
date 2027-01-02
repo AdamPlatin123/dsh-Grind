@@ -129,8 +129,13 @@ export function mendAction(raw: unknown): unknown {
     const options = action['options'] as string[]
     return { ...action, ...(typeof action['answer'] === 'string' ? tidied({ options, answer: action['answer'] }) : { options: bareOptions(options) }) }
   }
-  // 说了要圈哪几个字，没说怎么圈，就画圈
-  if (action['type'] === 'mark' && !STYLES.has(action['style'] as string)) return { ...action, style: 'circle' }
+  // 标注沿用目标编号。只消掉原样重复的字段，目标不同仍让校验指出冲突。
+  if (action.type === 'mark') {
+    const mark = { ...action }
+    if (typeof raw.target === 'string' && raw.id === raw.target) delete mark.id
+    if (!STYLES.has(mark.style as string)) mark.style = 'circle'
+    return mark
+  }
   // 推导只有一行，就是写一个式子
   const { type, id, lines } = action
   const line: unknown = type === 'derive' && Array.isArray(lines) && lines.length === 1 ? lines[0] : undefined

@@ -36,6 +36,9 @@ describe('小毛病由程序补好', () => {
   it('没说怎么圈就画圈；只有一行的推导写成一个式子', () => {
     expect(mendAction({ type: 'mark', target: 'a', snippet: '好' })).toMatchObject({ style: 'circle' })
     expect(mendAction({ type: 'mark', target: 'a', snippet: '好', style: 'underline' })).toMatchObject({ style: 'underline' })
+    const cue = { type: 'mark', target: 'v', snippet: '两边的面积', style: 'highlight', note: '比较' }
+    expect(mendAction({ ...cue, id: 'v' })).toEqual(cue)
+    expect(mendAction({ ...cue, id: 'w' })).toEqual({ ...cue, id: 'w' })
     const one = mendAction({ type: 'derive', id: 'b', lines: [{ tex: '$z=2$', why: '第 3 个方程' }] })
     expect(one).toEqual({ type: 'write', id: 'b', text: '$$z=2$$\n第 3 个方程' })
     expect(issues(one as Action, mark('b', '第 3 个'))).toEqual([])
