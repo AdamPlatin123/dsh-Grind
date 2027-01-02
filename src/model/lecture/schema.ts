@@ -156,12 +156,13 @@ const Observation = z.strictObject({
 }).refine(goal => typeof goal.at !== 'string' || Id.safeParse(goal.at).success || walkGoal(goal), {
   path: ['at'], message: 'Use a moment key, or visit:n (BFS/DFS) or settle:n (Dijkstra) for a graph walk.',
 })
-export const MAX_NEEDS = 6
+export const [MAX_NEEDS, MAX_DOUBTS] = [6, 2] as const
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export const CardSchema = z.strictObject({
   kind: z.enum(LESSON_KINDS).optional(), want: Thought, stuck: Thought, because: Thought, breaks: Thought.optional(),
   words: z.array(z.strictObject({ word: Term, en: English.optional(), plain: z.string().trim().min(1).max(160), def: Definition.optional() })).max(8),
   needs: z.array(z.strictObject({ word: Term, plain: z.string().trim().min(1).max(160) })).max(MAX_NEEDS).optional(),
+  doubts: z.array(z.strictObject({ ask: z.string().trim().min(1).max(160), why: z.string().trim().min(1).max(400) })).max(MAX_DOUBTS).optional(),
   see: z.array(Observation).max(4).optional(),
   try: Thought, next: Thought.optional(),
 }) satisfies z.ZodType<LessonCard>
@@ -191,6 +192,8 @@ export const TeachArgsSchema = z.strictObject({
   correction: z.boolean().optional(),
   /** 这一段讲到这节课的第几个知识点，从 1 数起。 */
   covers: z.array(PointNo).max(8).optional(),
+  /** 备课卡上他会追问的第几处，这一段讲清了凭什么。 */
+  explains: z.array(PointNo).max(8).optional(),
   /** 回应学习者自己写的回答时：他哪几个知识点讲错了，从 1 数起。 */
   missed: z.array(PointNo).max(8).optional(),
   /** 在一门课里时，这一段属于哪一节。 */
@@ -240,7 +243,7 @@ export const LectureSchema: z.ZodType<Lecture> = z.object({
 })
 export const SegmentSchema: z.ZodType<Segment> = z.object({
   v: z.literal(1), id: Key, sessionId: Key, seq: z.number().int().positive(), kind: z.enum(['lesson', 'answer']),
-  title: z.string(), steps: z.array(StoredStep).min(1), covers: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
+  title: z.string(), steps: z.array(StoredStep).min(1), covers: z.array(z.number().int()).optional(), explains: z.array(z.number().int()).optional(), lost: z.array(z.number().int().nonnegative()).optional(), heard: z.boolean().optional(), last: z.boolean().optional(), dropped: z.boolean().optional(), correction: z.boolean().optional(), more: z.boolean().optional(),
   redraw: z.array(z.object({ index:z.number().int().nonnegative(), line:z.string().max(400) })).max(MAX_STEPS.lesson).optional(),
   replyTo: z.array(Key).max(16).optional(), answeredHands: z.array(HandSchema).max(16).optional(), repairFor: z.string().max(40).optional(),
   frame: CursorSchema.optional(), anchor: z.string().max(160).optional(), circled: CircledSchema.optional(), question: z.string().max(QUESTION_MAX).optional(), wonder: z.array(z.string().max(60)).max(3).optional(), card: CardSchema.optional(), sheet: SheetSchema.optional(), owed: z.boolean().optional(), instant: z.boolean().optional(), reply: z.string().max(2000).nullable().optional(), repliedAt: z.string().optional(), missed: z.array(z.number().int()).optional(), mends: z.string().max(40).optional(), fixBypassed: z.boolean().optional(),

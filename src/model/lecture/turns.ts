@@ -4,7 +4,7 @@
  * 随收下的结果发，不退回：什么时候交给他最合适，导师比程序清楚。
  */
 import { aloudOf } from './said.js'
-import { mentions, saidIn } from './talk.js'
+import { cameUp, saidIn, unanswered, untold } from './talk.js'
 import { actionMs, speechMs } from './timing.js'
 import type { LessonCard, Segment, Step } from './types.js'
 
@@ -25,13 +25,25 @@ export function stillTheirs(card: LessonCard | undefined, before: readonly Segme
   return 'So far the learner has listened or picked an option, and has not done the whole thing once. Make one of the next parts theirs, before the last one: a fresh task like the goal of the lesson, from its first line, ending in an open "ask" (no options). Say what they need for it, not how it comes out. The part after it works it out on the board.'
 }
 
-/** 备课时列出来的、看不出他会的那几个词，还没说到的提醒导师先用他会的话讲。说到过就不再提；讲没讲明白程序认不出，所以不为这个退回。 */
+/** 备课时列出来的、看不出他会的那几个词，还没说到的提醒导师先用他会的话讲。说到过就不再提。 */
 export function stillNew({ needs = [] }: LessonCard, parts: Parameters<typeof saidIn>[0]): string | undefined {
   const said = saidIn(parts)
-  // 「自由度（df）」按「自由度」认；单个记号（σ、∫）只要出现过就算
-  const came = (word: string): boolean => { const name = word.replace(/[（(].*$/, '').trim() || word; return name.length > 1 ? mentions(said, name) : said.includes(name) }
-  const left = needs.filter(({ word }) => !came(word)).map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`)
+  const left = needs.filter(({ word }) => !cameUp(said, word)).map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`)
   return left.length ? `Not learned yet, not come up yet: ${left.join('; ')}. At first use say the thing in their words, then the word.` : undefined
+}
+
+/** 收下一段之后提醒导师的几句：还没轮到他自己做、没学过的词、他会追问的那几处。 */
+export function reminders(card: LessonCard | undefined, before: readonly Segment[], part: Pick<Segment, 'title' | 'steps' | 'explains'>): { turn?: string; needs?: string; doubts?: string } {
+  const turn = stillTheirs(card, before, part.steps)
+  if (!card) return turn ? { turn } : {}
+  const all = [...before, part]
+  const bare = untold(card, before, part.steps).map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`)
+  const needs = [bare.length ? `Used in this part without saying what it is: ${bare.join('; ')}. Say so in the first steps of the next part, unless you did.` : '', stillNew(card, all) ?? ''].filter(Boolean).join(' ')
+  const owed = unanswered(card, all).map(({ no, ask, why }) => `${no}) ${ask} = ${why}`)
+  return {
+    ...(turn ? { turn } : {}), ...(needs ? { needs } : {}),
+    ...(owed.length ? { doubts: `No part has given this reason yet: ${owed.join('; ')}. Where it comes up, give it steps of its own and put its number in "explains" of that part.` } : {}),
+  }
 }
 
 /** 停下来答一道题，大约多久。 */

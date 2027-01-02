@@ -227,6 +227,36 @@ describe('怎么讲', () => {
     expect((await it.sees(it.a)).text).toContain('- Not learned yet, not come up yet: "自由度" = 袋数减 1.')
   })
 
+  it('第一段用了没学过的词又没说它是什么，退一次，只改那一步就行；觉得已经讲明白了，原样再送也收', async () => {
+    const it = await planned()
+    await it.post('/lesson', { lessonId: 'l1' })
+    const bare = opening('这条线的斜率是 2。', { card: { ...PREPARED.card, needs: [{ word: '斜率', plain: '往右一格，往上几格' }] } })
+    const error = await it.use(it.a, 'whiteboard_teach', bare).then(() => '', String)
+    expect(error).toMatch(/step 1: your card says they have not learned "斜率"/)
+    const repair = /repair:"([^"]+)"/.exec(error)![1]!
+    expect(repair).toMatch(/:1$/)
+    const sent = await it.use(it.a, 'whiteboard_teach', { kind: 'lesson', title: '杯子里的茶', repair, steps: [{ say: '这条线往右一格，往上两格，这叫斜率。' }] })
+    expect(sent).toMatchObject({ ok: true })
+    expect(sent).not.toHaveProperty('needs')
+    const again = await planned()
+    await again.post('/lesson', { lessonId: 'l1' })
+    await expect(again.use(again.a, 'whiteboard_teach', bare)).rejects.toThrow(/have not learned/)
+    expect(await again.use(again.a, 'whiteboard_teach', bare)).toMatchObject({ ok: true, needs: expect.stringContaining('Used in this part without saying what it is: "斜率"') as string })
+  })
+
+  it('他会追问的那一步写在卡上，没有哪一段讲清就下不了课；标了是哪一段讲的就放行', async () => {
+    const it = await planned()
+    await it.post('/lesson', { lessonId: 'l1' })
+    const doubts = [{ ask: '为什么越来越近却到不了？', why: '每次只走剩下的一半，总还剩一半' }, { ask: '没写完的' }]
+    const sent = await it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: { ...PREPARED.card, doubts } })) as { doubts?: string }
+    expect(sent.doubts).toContain('1) 为什么越来越近却到不了？ = 每次只走剩下的一半')
+    expect((await it.sees(it.a)).text).toContain('- they will ask: 1) 为什么越来越近却到不了？ = 每次只走剩下的一半，总还剩一半 (reason not given yet)')
+    const end = { ...TEACH, steps: [{ say: '剩下的每次都砍掉一半，总还剩一半，所以到不了。' }], card: undefined, covers: [1, 2], last: true }
+    await expect(it.use(it.a, 'whiteboard_teach', end)).rejects.toThrow(/would end without the reason they will ask for: 1\) 为什么越来越近却到不了/)
+    expect(await it.use(it.a, 'whiteboard_teach', { ...end, explains: [1] })).toMatchObject({ ok: true })
+    expect((await it.sees(it.a)).text).not.toContain('reason not given yet')
+  })
+
   it('要直接讲重点的，名字一开口就能说', async () => {
     const it = await planned()
     await it.post('/way', { way: 'direct' })

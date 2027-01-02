@@ -35,6 +35,10 @@ export interface TalkInput {
   readonly points?: readonly string[] | undefined
   /** 这一段标了讲到第几个知识点，从 1 数起。 */
   readonly covers?: readonly number[] | undefined
+  /** 这一段标了讲清备课卡上第几处「凭什么」，从 1 数起。 */
+  readonly explains?: readonly number[] | undefined
+  /** 没解释的词，这回能不能为它退一次：开头第一段，或者他手上还有够听的，而且这一段还没为讲法退过。 */
+  readonly strict?: boolean | undefined
   /** 这一节之前已经写好的几段。 */
   readonly before: readonly Segment[]
 }
@@ -71,6 +75,37 @@ export function unsaid(card: LessonCard, segments: readonly Segment[]): string[]
   return card.words.flatMap(({ word }) => (mentions(said, word) ? [] : [word]))
 }
 
+/** 「自由度（df）」按「自由度」认；单个记号（σ、∫）只要出现过就算。 */
+const nameOf = (word: string): string => word.replace(/[（(].*$/, '').trim() || word
+export const cameUp = (text: string, word: string): boolean => { const name = nameOf(word); return name.length > 1 ? mentions(text, name) : text.includes(name) }
+
+/** 话里有没有当场说它是什么：「这叫……」「……，也就是……」。「标准差是 6 克」只报了个数，不算。 */
+function explained(text: string, word: string): boolean {
+  const plain = text.replace(/[$*“”「」]/g, ''), name = nameOf(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return [
+    `(?:叫做?|称为|称作|名字|就是|即|记作|所谓|(?:是|为)(?=[^。，]{0,8}[，。]))[^。！？；\\n]{0,8}${name}`,
+    `${name}(?:（[^）]*）)?(?:：|(?:，|——)?[^。！？；，：\\n]{0,4}(?:就是|是指|指的?是|英文[叫是]|意思是|说的是|量的是|管的是|表示|衡量|代表|决定|用来|相当于|好比|是(?!不是|[^一二两三]?[\\d.−-])))`,
+    `\\b(?:called|named|known as|that is|or)\\s+(?:an?\\s+|the\\s+)?${name}`,
+    `${name}(?: \\([^)]*\\))?(?::|,? (?:that is|which is|meaning|means|measures|tells|stands for|is (?:an?|the|what|how|where|when)\\b))`,
+  ].some((pattern) => new RegExp(pattern, 'i').test(plain))
+}
+/** 备课卡上「他没学过」的词，在这几步里头一回说出来，前后一步都没说它是什么的。 */
+export function untold({ needs = [] }: Pick<LessonCard, 'needs'>, before: readonly Segment[], steps: readonly Step[]): { step: number; word: string; plain: string }[] {
+  const said = saidIn(before), texts = steps.map(textOf)
+  return needs.flatMap(({ word, plain }) => {
+    const at = cameUp(said, word) ? -1 : texts.findIndex((text) => cameUp(text, word))
+    if (at < 0) return []
+    const near = steps.slice(Math.max(0, at - 1), at + 2)
+    const told = explained(near.map(textOf).join('\n'), word) || near.some(({ do: action }) => action?.type === 'term' && cameUp(action.word, word))
+    return told ? [] : [{ step: at + 1, word, plain }]
+  })
+}
+/** 他会追问的那几处，还没有哪一段标着讲清了凭什么。 */
+export const unanswered = ({ doubts = [] }: Pick<LessonCard, 'doubts'>, segments: readonly Pick<Segment, 'explains' | 'dropped'>[]): { no: number; ask: string; why: string }[] => {
+  const done = new Set(segments.flatMap(({ dropped, explains = [] }) => (dropped ? [] : explains)))
+  return doubts.flatMap((doubt, i) => (done.has(i + 1) ? [] : [{ no: i + 1, ...doubt }]))
+}
+
 const PHRASES: readonly (readonly [RegExp, string])[] = [
   [/显然(?!没|不想|不打算|想|打算|以为|希望)|众所周知|不难看出|不难发现|毋庸置疑|可以证明|规定如此|就是这么规定的|\b(?:obviously|trivially|needless to say|as we all know|it can be (?:shown|proved|proven))\b/i, 'skips the reason. Say why, in words a newcomer would accept'],
   // 英文夸人的话单独成一句才算：牛排的 well done 是全熟
@@ -93,7 +128,7 @@ const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => acti
 const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', asked = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
+export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', asked = '', zh = false, points = [], covers = [], explains = [], strict = false, before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -128,7 +163,10 @@ export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = f
     const taught = new Set([...covers, ...lessons.flatMap(({ covers: own = [] }) => own)])
     const left = points.flatMap((point, i) => (taught.has(i + 1) ? [] : [`${i + 1}) ${point}`]))
     if (left.length > 0) tell(0, `the lesson would end with points no part covers: ${left.join('; ')}. Teach them here, or in one more part before the last one, and give their numbers in "covers". If an earlier part already taught one, only add its number here, without going over it again; never add the number of something no part explains`)
+    const owed = card ? unanswered(card, [...before, { explains: [...explains] }]) : []
+    if (owed.length > 0) tell(0, `the lesson would end without the reason they will ask for: ${owed.map(({ no, ask, why }) => `${no}) ${ask} = ${why}`).join('; ')}. Give it here in steps of its own, or in one more part before the last one, and put its number in "explains". If an earlier part already gave it, only add the number`)
   }
+  if (strict && card) for (const { step, word, plain } of untold(card, before, steps)) tell(step, `your card says they have not learned "${word}", and this is its first use without a word on what it is. Say it in this step in their words (${plain}), or do without the word. If the steps around it already make it clear, send it unchanged`)
   if (first && wonder.length === 0) tell(0, 'the first part needs "wonder": 2 or 3 short questions a newcomer would have right now, in the learner\'s own words; one of them asks what this is good for')
   if (first && OPENERS.test(steps[0]!.say.trim())) tell(1, `do not announce the lesson. ${walks ? 'Open with the situation itself: what is going on and what has to be done' : 'Lead up to it: say what one wants to settle here, and why what they have so far does not settle it'}`)
 

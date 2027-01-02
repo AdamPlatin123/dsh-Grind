@@ -7,7 +7,8 @@ import { VOICE_ZH, voiceFor } from '../../src/host/lecture/voice.js'
 import { namedOnce } from '../../src/model/course/once.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import { crowded, spokenAdvice } from '../../src/model/lecture/spoken.js'
-import { pacing, stillNew, stillTheirs } from '../../src/model/lecture/turns.js'
+import { untold } from '../../src/model/lecture/talk.js'
+import { pacing, reminders, stillNew, stillTheirs } from '../../src/model/lecture/turns.js'
 import type { LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
 
 const derive: Step['do'] = { type: 'derive', id: 'd', lines: [{ tex: 'x^2+6x+9=16', why: '两边加 9' }, { tex: '(x+3)^2=16', why: '写成平方' }, { tex: 'x+3=\\pm4', why: '开方' }] }
@@ -54,6 +55,34 @@ describe('他没学过的词', () => {
     expect(stillNew(needs('自由度（df）', 'σ'), says('袋数减 1，叫自由度。'))).toMatch(/^Not learned yet, not come up yet: "σ" = /)
     expect(stillNew(needs('自由度（df）', 'σ'), says('自由度是 35，σ 是 2.5。'))).toBeUndefined()
     expect(stillNew({} as unknown as LessonCard, says('好。'))).toBeUndefined()
+  })
+
+  it('头一回说出来，旁边没说它是什么的，认得出是第几步；只报了个数不算说过', () => {
+    const at = (word: string, ...say: string[]) => untold(needs(word), [], say.map((one) => ({ say: one }))).map(({ step }) => step)
+    // 两句都是真课里的：列进了「没学过」，还是一上来就用
+    expect(at('标准差', '厂家说每袋平均 500 克。', '这 36 袋的袋重标准差是 6 克。', '先假设厂家没有装少。')).toEqual([2])
+    expect(at('向量', '我们只给“它”算一个新向量。', '数字是我编的例子。')).toEqual([1])
+    for (const [word, say] of [
+      ['动作电位', '电信号，也就是动作电位，沿着轴突传到了末端。'], ['离子通道', '它要靠离子通道，也就是让特定离子通过的小门。'], ['平方根', '6 乘自己等于 36，这个 6 叫 36 的平方根。'],
+      ['虚数单位', '$i$ 是虚数单位，$i^2=-1$。'], ['点积', '这个算法有个名字：点积，英文叫 dot product。'], ['standard deviation', 'That 6 is called the standard deviation.'], ['σ', '袋和袋差多少，记作 $σ$。'],
+    ] as const) expect(at(word, say), say).toEqual([])
+  })
+  it('下一步才说它是什么，或者贴了名词卡，都算当场说了；前面几段说过的不再查', () => {
+    const word = needs('标准差')
+    expect(untold(word, [], [{ say: '标准差是 6 克。' }, { say: '标准差衡量每袋之间差多少。' }])).toEqual([])
+    expect(untold(word, [], [{ say: '标准差是 6 克。', do: { type: 'term', id: 't', word: '标准差', def: '方差的算术平方根。' } }])).toEqual([])
+    expect(untold(word, says('标准差是 6 克。') as unknown as Segment[], [{ say: '标准差还是 6 克。' }])).toEqual([])
+  })
+})
+
+describe('他会追问凭什么的那一步', () => {
+  const card = { kind: 'idea', words: [], doubts: [{ ask: '为什么除以 6？', why: '36 袋里轻的重的互相抵消' }] } as unknown as LessonCard
+  const told = (explains?: number[], dropped?: boolean) => ({ title: '', steps: [{ say: '好。' }], explains, dropped }) as unknown as Segment
+  it('哪一段都没标讲过，就一直提醒；标了就不提，作废的那段不算', () => {
+    expect(reminders(card, [], told()).doubts).toContain('1) 为什么除以 6？ = 36 袋里轻的重的互相抵消')
+    expect(reminders(card, [told([1], true)], told()).doubts).toBeDefined()
+    expect(reminders(card, [], told([1])).doubts).toBeUndefined()
+    expect(reminders(card, [told([1])], told()).doubts).toBeUndefined()
   })
 })
 

@@ -18,8 +18,8 @@ function describe(node: JsonSchemaNode, notes: Record<string, string>) {
 }
 
 export function teachParameters(): ToolDefinition['parameters'] {
-  // 「这一节要让学生看见什么」「哪些词他没学过」写成必填，每次都想一想；漏了照样收
-  const spec = expected(expected(toSpec(TeachArgsSchema), 'card', 'see'), 'card', 'needs') as { properties: ParameterSchemaSpec }
+  // 「这一节要让学生看见什么」「哪些词他没学过」「他会追问哪一处」写成必填，每次都想一想；漏了照样收
+  const spec = ['see', 'needs', 'doubts'].reduce((form, field) => expected(form, 'card', field), toSpec(TeachArgsSchema)) as { properties: ParameterSchemaSpec }
   const form = parameterSchemaSpecToJsonSchema(spec.properties)
   form.properties.repair = { type:'string', description:'Only after rejection. Copy the ticket and step numbers. Replace just those steps.' }
   describe(form, {
