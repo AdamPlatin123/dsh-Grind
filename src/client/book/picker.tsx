@@ -183,6 +183,7 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
         )}
         {(trouble === 'web-closed' || trouble === 'web-thin') && paper.link && <WebRetry id={key} link={paper.link} tried={!!paper.triedPaid} />}
         {book?.source && <p data-dt2-source={book.source.by}>{web.pages(book.source.from)}{book.source.by === 'deepseek' && ` · ${web.paid}`} · <a href={book.source.url} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
+        {paper.link && !book?.source && (book || trouble === 'web-pdf') && <p><a href={paper.link} target="_blank" rel="noopener noreferrer">{web.site} ↗</a></p>}
         {book && !unread && !textbook && book.kind !== 'web' && (
           <div className="dt2-seg" role="group" aria-label={copy.role} data-of={rolesOf(book).length} data-at={rolesOf(book).indexOf(role)}>
             {rolesOf(book).map((one) => <button key={one} type="button" className="dt2-seg-item" aria-pressed={role === one} data-dt2-role={one} onClick={() => readAs(key, one)}>{copy.roles[one]}</button>)}

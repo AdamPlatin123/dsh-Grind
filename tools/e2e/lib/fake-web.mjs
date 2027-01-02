@@ -5,7 +5,7 @@
  */
 import dns from 'node:dns/promises'
 import { EventEmitter } from 'node:events'
-import { appendFileSync, existsSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import https from 'node:https'
 import { syncBuiltinESMExports } from 'node:module'
 import { join } from 'node:path'
@@ -26,7 +26,16 @@ const site = (title) => ({
   '/labs.html': `<title>实验</title>${NAV}<h1>实验</h1>${TOPICS.filter(([, , lab]) => lab).map(([topic, , lab]) => `<h2>${lab}</h2><p>${note(topic).repeat(5)}</p>`).join('')}`,
 })
 const guide = site('操作系统工程')
+/** 教务处的网站：一份考纲，旁边挂着别的科目的；往年卷是走查现做的文件，见 `lib/heat-exam.mjs`。 */
+const paper = (i, file) => { try { return readFileSync(join(process.env.DSH_HOME ?? '.', '..', 'papers', `exam-${i}`, file)) } catch { return undefined } }
+const SCOPE = ['变凉有多快：牛顿冷却定律，会用半差时间算温度', '热怎么跑：传导、对流、辐射，能说出每一种怎么挡', '水往哪边走：半透膜、渗透', '温度是什么：分子动得有多快', '热量算一算：比热容、混合以后的温度']
+const office = {
+  '/outline.html': `<title>教务处</title><nav><a href="/physics-syllabus.html">大学物理考试大纲</a></nav><h1>《热学》期末考试大纲</h1><p>考试时间 120 分钟，满分 100 分，闭卷。</p>${SCOPE.map((one, i) => `<h2>第 ${i + 1} 部分</h2><p>${one}。要求会判断、会计算，也能用自己的话说清道理。${'考到的题型有选择、填空和计算。'.repeat(5)}</p>`).join('')}`,
+  '/physics-syllabus.html': `<title>大学物理</title><h1>大学物理考试大纲</h1><p>${'力学、电磁学、光学。'.repeat(60)}</p>`,
+  get '/2022.pdf'() { return paper(0, '热学 2022 期末.pdf') },
+}
 const SITES = {
+  'jw.example.edu': office,
   'img.example.edu': { '/fringes.png': fringes(900, 560, [90, 190, 255]), '/small.png': fringes(90, 60) },
   'pdos.csail.mit.edu': new Proxy(guide, { get: (all, path) => all[path] ?? all[path.replace(/^.*\//, '/')] ?? all['/'] }),
   'os.example.edu': site('操作系统公开课'),
@@ -38,6 +47,18 @@ const HITS = [
   { title: '操作系统公开课：讲义和实验', url: 'https://os.example.edu/', snippet: '八讲，从进程讲到文件系统，每一讲配一个实验。', content: text, date: '2026-02-20T00:00:00' },
   { title: '操作系统原理（要登录）', url: 'https://closed.example.edu/', snippet: '课程大纲和每周的阅读材料。', content: text, date: null },
 ]
+const FOUND = {
+  考试大纲: [
+    { title: '《热学》期末考试大纲 - 教务处', url: 'https://jw.example.edu/outline.html', snippet: '考试时间、题型和五个部分的要求。', content: SCOPE.join('\n'), date: '2026-09-01T00:00:00' },
+    { title: '热学考研经验分享', url: 'https://thin.example.edu/', snippet: '我是怎么考到高分的。', content: '', date: null },
+  ],
+  往年试卷: [
+    { title: '热学期末试卷（文库）', url: 'https://wenku.baidu.com/view/1.html', snippet: '剩余 5 页请登录。', content: '', date: null },
+    { title: '2022 年秋季学期《热学》期末考试试卷', url: 'https://jw.example.edu/2022.pdf', snippet: '选择、填空、计算，共 12 题。', content: '', date: '2022-12-30T00:00:00' },
+    { title: '2019 年《热学》期末考试试卷', url: 'https://closed.example.edu/2019.pdf', snippet: '图书馆存的往年卷。', content: '', date: null },
+    { title: '热学历年期末题整理', url: 'https://os.example.edu/papers', snippet: '网页上抄的题。', content: text, date: null },
+  ],
+}
 
 const IMAGES = [
   { image: { url: 'https://img.example.edu/small.png', thumbnail_url: null, image_alt: '缩略图' }, url: 'https://thin.example.edu/a', title: '太小的一张', snippet: '', site_name: '' },
@@ -61,14 +82,14 @@ globalThis.fetch = async (input, init) => {
   appendFileSync(calls, `${JSON.stringify({ path: url.pathname, body, signed: Object.keys(init.headers).some((name) => /^(authorization|x-api-key)$/i.test(name)) })}\n`)
   await new Promise((resolve) => setTimeout(resolve, 700))
   if (body.type === 'text_to_image') return Response.json({ results: IMAGES })
-  return Response.json(url.pathname.endsWith('/search') ? { results: HITS.map((hit) => ({ summary: '', site_name: '', site_icon: '', authority: 3, rerank_score: 2, ...hit })) } : { title: '要跑脚本的课', content: text })
+  return Response.json(url.pathname.endsWith('/search') ? { results: (Object.entries(FOUND).find(([word]) => body.query?.includes(word))?.[1] ?? HITS).map((hit) => ({ summary: '', site_name: '', site_icon: '', authority: 3, rerank_score: 2, ...hit })) } : { title: '要跑脚本的课', content: text })
 }
 // 和开着代理软件的电脑一样，域名解析成虚拟地址
 dns.lookup = async (host, options) => (Object.hasOwn(SITES, host) ? [{ address: '198.18.0.9', family: 4 }] : own.lookup(host, options))
 https.get = (url, options, done) => {
   if (!Object.hasOwn(SITES, url?.hostname ?? '')) return own.get(url, options, done)
   const page = SITES[url.hostname][url.pathname]
-  setTimeout(() => done(Object.assign(Readable.from(page ? [Buffer.from(page)] : []), { statusCode: page ? 200 : 403, headers: { 'content-type': url.pathname.endsWith('.png') ? 'image/png' : 'text/html; charset=utf-8' } })), 250)
+  setTimeout(() => done(Object.assign(Readable.from(page ? [Buffer.from(page)] : []), { statusCode: page ? 200 : 403, headers: { 'content-type': url.pathname.endsWith('.png') ? 'image/png' : url.pathname.endsWith('.pdf') ? 'application/pdf' : 'text/html; charset=utf-8' } })), 250)
   return Object.assign(new EventEmitter(), { destroy() {} })
 }
 syncBuiltinESMExports()

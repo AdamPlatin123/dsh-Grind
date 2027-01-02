@@ -24,9 +24,10 @@ const PATIENCE = 40_000
 export const isLink = (text: string): boolean => /^https?:\/\/\S+\.\S+$/i.test(text.trim()) || /^[\w-]+(\.[\w-]+)*\.(com|org|net|edu|cn|io|wiki|dev|ai|uk|jp|de|fr|ch|tw|hk|me|info)(\/\S*)?$/i.test(text.trim())
 /** 从 App 里分享出来的是一整段：「【课名】 https://…」。里面有网址就用那个网址。 */
 export const linkIn = (text: string): string | undefined => (isLink(text) ? text.trim() : /https?:\/\/[^\s<>"'“”‘’（）【】，。；]+\.[^\s<>"'“”‘’（）【】，。；]+/i.exec(text)?.[0])
-const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
+export const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
 
-function Item({ title, facts, about, url, taken, onTake }: { readonly title: string; readonly facts: string; readonly about?: string | undefined; readonly url: string; readonly taken: boolean; readonly onTake?: (() => void) | undefined }): ReactNode {
+/** 搜到的、推荐的一条。没有 `onTake` 就只能点开看。 */
+export function Item({ title, facts, about, url, taken, onTake }: { readonly title: string; readonly facts: string; readonly about?: string | undefined; readonly url: string; readonly taken?: boolean; readonly onTake?: (() => void) | undefined }): ReactNode {
   const copy = useWebText()
   return (
     <li className="dt2-web-item">

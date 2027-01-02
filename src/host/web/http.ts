@@ -1,16 +1,18 @@
 /**
  * 网上的课：从指南里挑、用 DeepSeek 搜、把一个网址读成资料。
  *
- * - 花钱的只有两样：`/search`，和带着 `paid` 的 `/add`。界面上写着价钱，学习者点了才会来。
+ * - 花钱的只有三样：`/search`，找考纲和往年卷的 `POST /materials`，和带着 `paid` 的 `/add`。界面上写着价钱，学习者点了才会来。
  * - 搜索时正文已经一起带回来，留在这里，选中哪条就用哪条，不再收第二次钱。同一句话十分钟内再搜，直接给上次的。
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
+import type { Ask } from '../ask-model.js'
 import type { Books } from '../book/shelf.js'
 import { BookError } from '../book/shelf.js'
 import { webBook } from '../book/web-book.js'
 import type { WebServerLike } from '../http.js'
+import type { bytesAt } from '../textbooks/public-web.js'
 import { guarded } from '../trust-fence.js'
 import { coursesFor, siteOfCourse } from './courses.js'
 import { DeepSeekError } from './deepseek.js'
@@ -18,6 +20,8 @@ import type { DeepSeekWeb, Hit } from './deepseek.js'
 import { plainPage, sizeOf, THIN } from './page.js'
 import { linkOf, readSite, SiteError } from './site.js'
 import type { Reader, Site } from './site.js'
+import { booksFor, bring, gather, queriesOf, WANTS } from './materials.js'
+import type { Gathered } from './materials.js'
 
 export const WEB_PREFIX = '/diagnostic-tutor/web'
 const KEEP_MS = 10 * 60_000
@@ -27,15 +31,16 @@ const ABOUT = 160
 const Locale = z.enum(['zh', 'en'])
 const Words = z.string().trim().min(2).max(120)
 const Search = z.object({ words: Words, locale: Locale })
-const Add = z.union([z.strictObject({ url: z.string().trim().min(4).max(2000), paid: z.literal(true).optional() }), z.strictObject({ hit: z.string().max(40) }), z.strictObject({ course: z.string().max(200), locale: Locale })])
+const Add = z.union([z.strictObject({ url: z.string().trim().min(4).max(2000), paid: z.literal(true).optional() }), z.strictObject({ hit: z.string().max(40), as: z.enum(WANTS).optional() }), z.strictObject({ course: z.string().max(200), locale: Locale })])
 
 /** 真正发出去的那句。界面上照原样给他看。 */
 export const queryOf = (words: string, locale: 'zh' | 'en'): string => `${words.replace(/\s+/g, ' ').trim()} ${locale === 'zh' ? '课程 大纲 讲义' : 'course syllabus lecture notes'}`
 
-interface Deps { readonly books: Books; readonly deepseek: DeepSeekWeb; readonly read?: Reader | undefined; readonly now?: () => number }
+interface Deps { readonly books: Books; readonly deepseek: DeepSeekWeb; readonly read?: Reader | undefined; readonly now?: () => number; /** 请他平时用的模型挑一遍。 */ readonly ask?: Ask | undefined; readonly download?: typeof bytesAt | undefined }
 
-export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps): ReturnType<typeof guarded> {
+export function createWebHandler({ books, deepseek, read, now = Date.now, ask, download }: Deps): ReturnType<typeof guarded> {
   const kept = new Map<string, { readonly no: number; readonly at: number; readonly hits: Promise<Hit[]> }>()
+  const gathered = new Map<string, { readonly at: number; readonly all: Promise<Gathered> }>()
   let last = 0
   const json = (res: ServerResponse, status: number, body: unknown): void => { res.statusCode = status; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)) }
   const bodyOf = async (req: IncomingMessage): Promise<unknown> => {
@@ -56,10 +61,23 @@ export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps
     for (const old of [...kept.keys()].slice(0, -KEEP)) kept.delete(old)
     return hits
   }
+  const found = async (query: string): Promise<{ no: number; hits: Hit[] }> => { const hits = await search(query); return { no: kept.get(query)?.no ?? 0, hits } }
+  /** 考纲和往年卷。搜过、挑过的留一会儿，再点不花第二次钱；有一类没搜成就不留，下次只补那一类。 */
+  function materials(words: string, locale: 'zh' | 'en'): Promise<Gathered> {
+    for (const [key, { at }] of gathered) if (now() - at > KEEP_MS) gathered.delete(key)
+    const key = JSON.stringify(queriesOf(words, locale))
+    const had = gathered.get(key)
+    if (had) return had.all
+    const all = gather(words, locale, { search: found, ask })
+    const drop = (): void => { if (gathered.get(key)?.all === all) gathered.delete(key) }
+    gathered.set(key, { at: now(), all })
+    all.then(({ missed, picked }) => { if (missed.length > 0 || !picked) drop() }, drop)
+    return all
+  }
   async function hitOf(id: string): Promise<Hit | undefined> {
     const [, search, at] = /^(\d+)-(\d+)$/.exec(id) ?? []
-    const found = [...kept.values()].find(({ no }) => String(no) === search)
-    return found && (await found.hits.catch(() => []))[Number(at)]
+    const one = [...kept.values()].find(({ no }) => String(no) === search)
+    return one && (await one.hits.catch(() => []))[Number(at)]
   }
   const siteOf = async (wanted: z.infer<typeof Add>, signal: AbortSignal): Promise<Site> => {
     const hit = 'hit' in wanted ? await hitOf(wanted.hit) : undefined
@@ -93,15 +111,30 @@ export function createWebHandler({ books, deepseek, read, now = Date.now }: Deps
           const wanted = Search.safeParse(await bodyOf(req))
           if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
           const query = queryOf(wanted.data.words, wanted.data.locale)
-          const hits = await search(query)
-          const { no: round } = kept.get(query) ?? { no: 0 }
+          const { no: round, hits } = await found(query)
           // 有正文的在前：没正文的多半也读不出来
           const order = hits.map((hit, at) => ({ hit, at })).sort((a, b) => Number(b.hit.text.length >= THIN) - Number(a.hit.text.length >= THIN))
           return json(res, 200, { ok: true, hits: order.slice(0, SHOWN).map(({ hit: { title, url: link, about, date }, at }) => ({ id: `${round}-${at}`, title: title.slice(0, 160), url: link, about: about.replace(/\s+/g, ' ').slice(0, ABOUT), ...(date ? { date: date.slice(0, 10) } : {}) })) })
         }
+        // 先说清楚要搜哪两句，再列几本核对过出处的教材。都不花钱
+        case 'GET /materials': {
+          const locale = Locale.catch('zh').parse(url.searchParams.get('locale'))
+          const words = Words.safeParse(url.searchParams.get('words') ?? '')
+          return json(res, 200, { ok: true, direct: await deepseek.ready(), queries: words.success ? queriesOf(words.data, locale).map(({ query }) => query) : [], books: words.success ? booksFor(words.data, locale) : [] })
+        }
+        case 'POST /materials': {
+          const wanted = Search.safeParse(await bodyOf(req))
+          if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+          return json(res, 200, { ok: true, ...await materials(wanted.data.words, wanted.data.locale) })
+        }
         case 'POST /add': {
           const wanted = Add.safeParse(await bodyOf(req))
           if (!wanted.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
+          if ('hit' in wanted.data && wanted.data.as) {
+            const hit = await hitOf(wanted.data.hit)
+            if (!hit) throw new SiteError('web-link')
+            return json(res, 200, { ok: true, ...await bring(books, hit, wanted.data.as, gone.signal, { read, download }) })
+          }
           return json(res, 200, { ok: true, book: await books.adopt(webBook(await siteOf(wanted.data, gone.signal))) })
         }
         default: return json(res, 404, { ok: false, error: { code: 'not-found' } })
