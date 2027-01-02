@@ -26,6 +26,7 @@ it('先核对每个观测值减谁，讲到抽样分布时才需要检验图，�
   const data = { type:'table' as const, id:'readings', rows:[['温度','减 8'],['7','−1'],['9','1']] }
   expect(check(data)).toBeUndefined()
   expect(check({ type:'derive', id:'sum', lines:[{ tex:'\\sum(x_i-8)^2=2' }] })).toBeUndefined()
+  expect(check({ type:'write', id:'sum', text:'$\\sum(x_i-8)^2=2$' })).toBeUndefined()
   expect(check({ ...data, rows:[['温度','减 8'],['7','?'],['9','?']] })?.material.name).toBe('sample-vs-claim')
   expect(check(data, '这次落在拒绝域里吗？')?.material.name).toBe('sample-vs-claim')
   expect(check(data, '双侧各取多少？')?.material.name).toBe('sample-vs-claim')
