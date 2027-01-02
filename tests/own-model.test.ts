@@ -12,17 +12,18 @@ async function start(dir?: string) {
   const it = await boot(dir === undefined ? {} : { dir })
   const providers = [{ id: 'deepseek-official', name: 'DeepSeek' }, { id: 'kimi', name: 'Kimi' }, { id: 'down', name: 'Down' }]
   const catalog: Record<string, { id: string; name: string }[]> = { 'deepseek-official': [{ id: 'flash', name: 'Flash' }], kimi: [{ id: 'k3', name: 'Kimi K3' }, { id: 'plain', name: 'Plain' }] }
+  const resolveModelInfo = vi.fn(async (_: string, id: string) => ({ ...(id === 'plain' ? {} : { reasoning: { efforts: EFFORTS, defaultEffort: 'high' } }) }))
   const listModels = vi.fn(async (provider: string) => { const models = catalog[provider]; if (!models) throw new Error('no answer'); return models })
   it.ctx.provide('llm' as never, {
     listProviders: () => providers, listModels,
-    resolveModelInfo: async (_: string, id: string) => ({ ...(id === 'plain' ? {} : { reasoning: { efforts: EFFORTS, defaultEffort: 'high' } }) }),
+    resolveModelInfo,
   } as never)
   it.ctx.provide('agentDefaultModel' as never, { currentSelection: () => ({ provider: 'deepseek-official', model: 'flash', reasoningEffort: 'high' }) } as never)
   it.ctx.provide('workspaceRegistry' as never, { get: () => ({ path: '/work' }), archivedSessionIds: [] } as never)
   const select = vi.fn()
   const create = vi.spyOn(it.ctx.get('agents')!, 'create').mockImplementation((async ({ sessionId }: { sessionId: string }) => ({ agent: { id: sessionId, model: { select } } })) as never)
   const room = () => it.call('/diagnostic-tutor/study/room', { workspaceId: 'w' })
-  return { ...it, providers, catalog, listModels, select, create, room, model: (body?: unknown) => it.call('/diagnostic-tutor/study/model', body), choices: () => it.call('/diagnostic-tutor/study/model/choices') }
+  return { ...it, providers, catalog, listModels, resolveModelInfo, select, create, room, model: (body?: unknown) => it.call('/diagnostic-tutor/study/model', body), choices: () => it.call('/diagnostic-tutor/study/model/choices') }
 }
 
 it('没选过就跟着 DSH；选过的，以后新开的课都用它，重开 DSH 也还在', async () => {
@@ -101,4 +102,91 @@ it('没有的模型、没有的档位存不进去，原来选的还在；存坏�
   await stop()
   await writeFile(join(root, 'diagnostic-tutor', 'model.json'), '{"provider":')
   expect((await (await start(root)).model()).body.own).toBeNull()
+})
+
+it('同一次打开选择框时，列表、默认模型和已选模型共用同一份清单快照', async () => {
+  const { model, choices, listModels, resolveModelInfo } = await start()
+  await model({ own: PRO })
+  let listReads = 0
+  listModels.mockImplementation(async (provider) => {
+    if (provider !== PRO.provider) return provider === 'deepseek-official' ? [{ id: 'flash', name: 'Flash' }] : []
+    listReads += 1
+    return listReads === 1 ? [{ id: 'k3', name: 'Kimi K3' }] : [{ id: 'plain', name: 'Plain' }]
+  })
+  let infoReads = 0
+  resolveModelInfo.mockImplementation(async (provider, id) => {
+    if (provider !== PRO.provider || id !== PRO.model) return { name: id === 'flash' ? 'Flash' : undefined }
+    const effort = ++infoReads === 1 ? 'max' : 'off'
+    return { reasoning: { efforts: [{ id: effort, name: effort }], defaultEffort: effort } }
+  })
+  const first = (await choices()).body
+  expect(first).toMatchObject({ gone: false, dsh: { name: 'Flash' }, groups: [{ id: 'deepseek-official' }, { id: 'kimi', models: [{ id: 'k3', efforts: [{ id: 'max' }] }] }] })
+  expect([listReads, infoReads]).toEqual([1, 1])
+  expect(resolveModelInfo.mock.calls.filter(([p, id]) => p === 'deepseek-official' && id === 'flash')).toHaveLength(1)
+  expect((await choices()).body.gone).toBe(true)
+  expect(listReads).toBe(2)
+})
+
+it('保存带平时回答档位的模型时，两档只查一次清单与档位且同步异常不外泄', async () => {
+  const { model, choices, listModels, resolveModelInfo } = await start()
+  let listReads = 0
+  let infoReads = 0
+  listModels.mockImplementation(async (provider) => {
+    if (provider !== PRO.provider) throw new Error('down')
+    return ++listReads === 1 ? [{ id: 'k3', name: 'Kimi K3' }] : []
+  })
+  resolveModelInfo.mockImplementation(async (provider, id) => {
+    if (provider !== PRO.provider || id !== PRO.model) return {}
+    return ++infoReads === 1
+      ? { reasoning: { efforts: [{ id: 'max', name: 'Max' }, { id: 'high', name: 'High' }], defaultEffort: 'high' } }
+      : { reasoning: { efforts: [{ id: 'off', name: 'Off' }], defaultEffort: 'off' } }
+  })
+  const saved = await model({ own: { ...PRO, answerEffort: 'high' } })
+  expect(saved.status).toBe(200)
+  expect(saved.body.own).toMatchObject({ ...PRO, answerEffort: 'high', effortName: 'Max', answerName: 'High' })
+  expect([listReads, infoReads]).toEqual([1, 1])
+
+  listModels.mockImplementation(() => { throw new Error('sync list error') })
+  resolveModelInfo.mockImplementation(() => { throw new Error('sync info error') })
+  expect((await choices()).body).toMatchObject({ gone: false, groups: [] })
+  expect((await model({ own: PRO })).status).toBe(200)
+})
+
+it('模型信息超时落在晚到的窗口里时，列表展示与已选判定仍保持同一超时边界', async () => {
+  vi.useFakeTimers()
+  try {
+    const { model, choices, listModels, resolveModelInfo } = await start()
+    await model({ own: PRO })
+    listModels.mockImplementation((provider) => new Promise((resolve) => {
+      setTimeout(() => resolve(provider === PRO.provider ? [{ id: 'k3', name: 'Kimi K3' }] : []), 1000)
+    }))
+    resolveModelInfo.mockImplementation((provider, id) => new Promise((resolve) => {
+      setTimeout(() => resolve(provider === PRO.provider && id === PRO.model
+        ? { reasoning: { efforts: [{ id: 'low', name: 'Low' }], defaultEffort: 'low' } }
+        : {}), 4300)
+    }))
+    const pending = choices()
+    await vi.advanceTimersByTimeAsync(5000)
+    const body = (await pending).body
+    expect(body.gone).toBe(false)
+    expect(body.groups).toEqual([{ id: 'kimi', name: 'Kimi', models: [{ id: 'k3', name: 'Kimi K3', efforts: [] }] }])
+
+    // 两档共用单次超时结果；信息超时不可用时沿用原有宽容策略，不再二次查询
+    listModels.mockImplementation(async (provider) => (provider === PRO.provider ? [{ id: 'k3', name: 'Kimi K3' }] : []))
+    let infoCalls = 0
+    resolveModelInfo.mockImplementation(() => {
+      infoCalls += 1
+      return new Promise((resolve) => {
+        setTimeout(() => resolve({ reasoning: { efforts: [{ id: 'low', name: 'Low' }], defaultEffort: 'low' } }), 4300)
+      })
+    })
+    const saving = model({ own: { provider: 'kimi', model: 'k3', reasoningEffort: 'invalid', answerEffort: 'low' } })
+    await vi.advanceTimersByTimeAsync(5000)
+    const saved = await saving
+    expect(saved.status).toBe(200)
+    expect(saved.body.own).toMatchObject({ effortName: 'invalid', answerName: 'low' })
+    expect(infoCalls).toBe(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })

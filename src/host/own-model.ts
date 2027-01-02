@@ -44,6 +44,31 @@ export class ModelGoneError extends Error {
 /** 等一会儿。没等到、出了错，就用 `instead`。 */
 export const soon = <T>(work: Promise<T>, instead: T): Promise<T> => Promise.race([work.catch(() => instead), new Promise<T>((resolve) => { setTimeout(() => resolve(instead), PATIENCE_MS).unref() })])
 
+const call = <T>(run: () => Promise<T>, instead: T): Promise<T> => soon(Promise.resolve().then(run), instead)
+type Catalog = ReturnType<typeof catalogOf>
+
+/** 同一次打开选择框共用这一刻的供应商、清单和超时边界，避免列表与状态不一致。 */
+function catalogOf(llm: Llm) {
+  const providers = [...llm.listProviders()]
+  const lists = new Map<string, Promise<Awaited<ReturnType<Llm['listModels']>>>>()
+  const infos = new Map<string, Map<string, Promise<Awaited<ReturnType<Llm['resolveModelInfo']>> | undefined>>>()
+  return {
+    providers,
+    models(provider: string) {
+      let pending = lists.get(provider)
+      if (!pending) { pending = call(() => llm.listModels(provider), []); lists.set(provider, pending) }
+      return pending
+    },
+    info(provider: string, model: string) {
+      let byModel = infos.get(provider)
+      if (!byModel) { byModel = new Map(); infos.set(provider, byModel) }
+      let pending = byModel.get(model)
+      if (!pending) { pending = call(() => llm.resolveModelInfo(provider, model), undefined); byModel.set(model, pending) }
+      return pending
+    },
+  }
+}
+
 export class OwnModels {
   #own: OwnModel | null = null
   /** 在上的每门课，上次跟到哪个。 */
@@ -112,31 +137,31 @@ export class OwnModels {
 
   /** `null` 是改回跟着 DSH。 */
   async pick(next: ModelChoice | null): Promise<void> {
-    const found = next && await this.#look(next)
-    const answers = next?.answerEffort === undefined ? undefined : await this.#look({ ...next, reasoningEffort: next.answerEffort })
-    if (next && (!found || (next.answerEffort !== undefined && !answers))) throw new ModelGoneError()
-    const own = next && found ? { ...next, ...found, ...(answers?.effortName === undefined ? {} : { answerName: answers.effortName }) } : null
+    const found = next ? await this.#look(next, undefined, next.answerEffort) : undefined
+    if (next && !found) throw new ModelGoneError()
+    const own = next && found ? { ...next, ...found } : null
     await this.#write('model.json', own)
     this.#own = own
   }
 
   async choices(): Promise<ModelChoices> {
     const llm = this.#service<Llm>('llm')
+    const catalog = llm && catalogOf(llm)
     const now = this.#service<Defaults>('agentDefaultModel')?.currentSelection()
     const own = this.#own
     const [groups, dsh, found] = await Promise.all([
-      Promise.all((llm?.listProviders() ?? []).map(async ({ id, name }): Promise<ModelGroup> => ({ id, name: name ?? id, models: await this.#models(llm!, id) }))),
-      now && llm ? soon(llm.resolveModelInfo(now.provider, now.model), {}) : undefined,
-      own ? this.#look(own) : undefined,
+      Promise.all((catalog?.providers ?? []).map(async ({ id, name }): Promise<ModelGroup> => ({ id, name: name ?? id, models: await this.#models(catalog!, id) }))),
+      now && catalog ? catalog.info(now.provider, now.model) : undefined,
+      own && catalog ? this.#look(own, catalog) : undefined,
     ])
     return { own, gone: own !== null && !found, dsh: now ? { name: dsh?.name ?? now.model } : null, groups: groups.filter(({ models }) => models.length > 0) }
   }
 
-  async #models(llm: Llm, provider: string): Promise<ModelGroup['models']> {
-    const models = await soon(llm.listModels(provider), [])
+  async #models(catalog: Catalog, provider: string): Promise<ModelGroup['models']> {
+    const models = await catalog.models(provider)
     return Promise.all(models.map(async ({ id, name }) => {
-      const { reasoning } = await soon(llm.resolveModelInfo(provider, id), {})
-      return { id, name: name ?? id, efforts: listed(provider, reasoning) }
+      const info = await catalog.info(provider, id)
+      return { id, name: name ?? id, efforts: listed(provider, info?.reasoning) }
     }))
   }
 
@@ -148,14 +173,27 @@ export class OwnModels {
   }
 
   /** 现在用得了就给出名字。清单一时问不到的不算用不了，真不行时模型那边会说。 */
-  async #look({ provider, model, reasoningEffort }: ModelPick): Promise<{ readonly name: string; readonly effortName?: string } | undefined> {
-    const llm = this.#service<Llm>('llm')
-    if (!llm?.listProviders().some(({ id }) => id === provider)) return undefined
-    const [list, info] = await Promise.all([soon(llm.listModels(provider), []), soon(llm.resolveModelInfo(provider, model), undefined)])
+  async #look({ provider, model, reasoningEffort }: ModelPick, catalog?: Catalog, answerEffort?: string): Promise<{ readonly name: string; readonly effortName?: string; readonly answerName?: string } | undefined> {
+    const llm = catalog ? undefined : this.#service<Llm>('llm')
+    const providers = catalog ? catalog.providers : llm?.listProviders()
+    if (!providers?.some(({ id }) => id === provider)) return undefined
+    const [list, info] = await Promise.all([
+      catalog ? catalog.models(provider) : call(() => llm!.listModels(provider), []),
+      catalog ? catalog.info(provider, model) : call(() => llm!.resolveModelInfo(provider, model), undefined),
+    ])
     const listed = list.find(({ id }) => id === model)
     if (list.length > 0 && !listed) return undefined
-    const effort = info?.reasoning?.efforts?.find(({ id }) => id === reasoningEffort)
-    if (reasoningEffort !== undefined && info && !effort) return undefined
-    return { name: listed?.name ?? info?.name ?? model, ...(reasoningEffort === undefined ? {} : { effortName: effort?.name ?? reasoningEffort }) }
+    const effortOf = (wanted: string | undefined): string | false | undefined => {
+      if (wanted === undefined) return undefined
+      const found = info?.reasoning?.efforts?.find(({ id }) => id === wanted)
+      return info && !found ? false : found?.name ?? wanted
+    }
+    const [effortName, answerName] = [effortOf(reasoningEffort), effortOf(answerEffort)]
+    if (effortName === false || answerName === false) return undefined
+    return {
+      name: listed?.name ?? info?.name ?? model,
+      ...(effortName === undefined ? {} : { effortName }),
+      ...(answerName === undefined ? {} : { answerName }),
+    }
   }
 }
