@@ -1,7 +1,7 @@
 /** 现场造图的说明常驻在讲课规则里。随进度只报：眼前是哪块板、怎么接着改。 */
 import { describe, expect, it } from 'vitest'
 
-import { boardHint, LIVE_BOARD, liveFacts } from '../../src/host/lecture/live-board.js'
+import { boardHint, LIVE_BOARD, liveFacts, shelfHint } from '../../src/host/lecture/live-board.js'
 import { boardGuidance } from '../../src/host/lecture/demo-guidance.js'
 import { engines } from '../../src/model/lecture/chalk/registry.js'
 import { inspect } from '../../src/model/lecture/chalk/state.js'
@@ -54,6 +54,8 @@ describe('现场造图的说明', () => {
     expect(boardGuidance({ ...scope, title: '注意力' }, [], new Map([['attention','model']]))).toMatch(/counterexample.*normalized weights/)
     expect(boardGuidance({ title: '两个独立样本 t 检验' }, [], new Map())).toBe('')
     expect(boardGuidance({ title: '劳斯表整行消去' }, [], new Map())).toContain('zero remainder')
+    expect(shelfHint({ title: '劳斯表整行都是 0' }, ['routh-table'], 3000)).not.toContain('routh-table')
+    expect(shelfHint({ title: '劳斯表的符号变化' }, [], 3000)).toContain('routh-table')
     expect(boardGuidance({ title: '俄罗斯，第一列火车' }, [], new Map())).toBe('')
     expect(boardGuidance({ title: '螺旋弹簧', now: '换成另一根呢' }, [], new Map())).not.toContain('sample minus null')
   })

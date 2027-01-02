@@ -61,3 +61,18 @@ it('表题写原式也能当步认出边讲边填的表，不能用后面才出�
   expect(check('other', '1', '1.5')?.step).toBe(1)
   expect(check('work', '……', '…')?.step).toBe(1)
 })
+
+it('零行超过专用素材的范围，普通表已摆出连续两行系数时不再打回；缺数就告诉老师补表', () => {
+  const issue = (power:string, value:string) => undrawnMaterial({
+    kind:'lesson',onBoard:new Map(),title:'第三行消失了',topic:'为什么劳斯表整行全为 0？',steps:[
+      {say:'先把原式的前两行排出来。',do:{type:'table',id:'t',rows:[
+        ['阶次','左列','右列'],['$s^{3}$','2','$-6$'],[power,'3',value],['s','',''],
+      ]}},
+      {say:'第一列算出零。',do:{type:'fill',target:'t',row:3,col:2,values:['0','0']}},
+      {say:'看上一行。'},
+    ],
+  })
+  expect(issue('s²','−9')).toBeUndefined()
+  expect(issue('s¹','−9')?.message).toContain('native table')
+  expect(issue('s²','…')?.message).toContain('native table')
+})

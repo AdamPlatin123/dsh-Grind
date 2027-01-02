@@ -6,6 +6,7 @@
  */
 import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
+import { specialRouth } from '../../model/lecture/undrawn.js'
 import { spokenIn, standing } from '../../model/lecture/chalk/kit-said.js'
 import { materialLine, materialOf, materialsIn } from '../../model/lecture/chalk/kit-shelf.js'
 import { engines } from '../../model/lecture/chalk/registry.js'
@@ -64,7 +65,8 @@ export function shelfHint(scope: ShelfLesson, asked: readonly string[], room: nu
   const { now, selected, points = [], segment, title, ask } = scope
   const named = asked.flatMap((name) => materialOf(name) ?? [])
   const found = materialsIn([now, selected ? points[selected - 1] : undefined, segment, title, ask, ...(selected ? [] : points)])
-  const fit = [...new Set([...named, ...found])].slice(0, 4)
+  const zero = specialRouth([now, selected ? points[selected-1] : undefined, segment, title, ask, scope.topic].join(' '))
+  const fit = [...new Set([...named, ...found])].filter(m=>!zero||m.name!=='routh-table').slice(0, 4)
   if (!fit.length) return ''
   const head = '\nKit materials that fit this lesson. chalk {id, domain:"kit", parts:[{id:"m", kind:"use", of:name, ...inputs}, ...your own parts]}. Fill in the values of the case you teach. Put the one you will use in "see" by its name:'
   const lines: string[] = []

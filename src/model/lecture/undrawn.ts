@@ -74,6 +74,24 @@ export interface Undrawn { readonly step: number; readonly material: Material; r
 // can cover cases outside the kit's limits (e.g. a zero row). A list of
 // voltages still cannot show how a circuit is wired.
 const TABULAR = new Set(['routh-table', 'truth-table', 'operation-table', 'string-table', 'confusion-grid'])
+/** The stock array stops at a zero pivot. Do not route its own error back to it. */
+export function specialRouth(text: string) {
+  return /劳斯|罗斯判据|routh/i.test(text) &&
+    /全(?:部)?(?:都|是|为)?\s*[零〇0]|整行|零行|一行.{0,6}(?:消去|没了|是[零0])|(?:首[项列]|第一列|头一个数).{0,8}[零0]|辅助多项式|zero (?:pivot|row|in the first)|row of zero/i.test(text)
+}
+const NATIVE_ROUTH = 'The stock Routh array cannot show a zero pivot. Use a native table labelled 劳斯表 or Routh array, with descending powers and the first two coefficient rows already visible. Fill the affected row in place. Keep the original coefficients.'
+
+// A teacher can say “this row” without repeating the table name. Verify the
+// characteristic descending powers and the coefficients visible at this step.
+function routhRows(rows: string[][]): boolean {
+  const power = (s: string) => {
+    const v = s.normalize('NFKC').replace(/[\s$^{}]/g, '')
+    return /^s\d*$/.test(v) ? Number(v.slice(1) || '1') : NaN
+  }
+  const [a,b] = rows
+  if (!a || !b || a.length<3 || a.length!==b.length || power(a[0]!) - power(b[0]!)!==1) return false
+  return [a,b].every(row=>row.slice(1,3).every(c=>/^[+−-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(c.replace(/[\s$]/g,''))))
+}
 function tableShown(material: Material, steps: readonly Step[], at: number, onBoard: ReadonlyMap<string, Element>): boolean {
   if (!TABULAR.has(material.name)) return false
   const actions = steps.flatMap(stepActions)
@@ -83,9 +101,10 @@ function tableShown(material: Material, steps: readonly Step[], at: number, onBo
     // The label often gives the problem itself. The tutor can name the table
     // aloud while building it. The data must already be on screen at that step.
     const named = material.cue.test([table.label, ...table.rows[0]!].join(' '))
-    const building = material.cue.test(steps[at - 1]!.say) && actions.some(a => a.type === 'fill' && a.target === table.id)
-    if (!named && !building) return false
+    const filling = actions.some(a => a.type === 'fill' && a.target === table.id)
     const data = table.rows.slice((table.style ?? 'table') === 'table' ? 1 : 0)
+    if (!named && !(filling && (material.cue.test(steps[at - 1]!.say) ||
+        (material.name==='routh-table' && !table.label && routhRows(data))))) return false
     return data.filter(row => row.filter(cell => /[\p{L}\p{N}]/u.test(cell)).length >= 2).length >= 2
   })
 }
@@ -106,6 +125,8 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   if (!material) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
   if (tableShown(material, steps, step || 1, onBoard)) return undefined
+  if (material.name==='routh-table' && specialRouth([topic,title,...told].join(' ')))
+    return {step:step||1,material,message:NATIVE_ROUTH}
   // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
   const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
   if (old) {
