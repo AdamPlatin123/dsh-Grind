@@ -71,11 +71,23 @@ import { LATCHES } from './kit-latches.js'
 import { COMMS } from './kit-comms.js'
 import { STEER } from './kit-steer.js'
 import { GRID } from './kit-grid.js'
+import { BONDS } from './kit-bonds.js'
+import { LABS } from './kit-lab.js'
+import { ELECTRONS } from './kit-electrons.js'
+import { SPECTRA } from './kit-spectra.js'
+import { ORGANELLES } from './kit-organelles.js'
+import { HEREDITY } from './kit-heredity.js'
+import { PROTEIN } from './kit-protein.js'
+import { FUEL } from './kit-fuel.js'
+import { ORGANS } from './kit-organs.js'
+import { BALANCE } from './kit-balance.js'
+import { ILLNESS } from './kit-illness.js'
+import { CLINIC } from './kit-clinic.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
   ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES,
-  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID])
+  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID, ...BONDS, ...LABS, ...ELECTRONS, ...SPECTRA, ...ORGANELLES, ...HEREDITY, ...PROTEIN, ...FUEL, ...ORGANS, ...BALANCE, ...ILLNESS, ...CLINIC])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
