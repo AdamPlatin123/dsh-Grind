@@ -186,16 +186,18 @@ export function copyTexFrom(selection: Selection | null): CopiedMath | null {
   return touched ? { text: texts.join('\n'), html: htmls.join('') } : null
 }
 
-/** 挂到文档上监听 `copy`，返回卸载函数。 */
-export function bindCopyTex(doc: Document = document): () => void {
+/** 挂到文档上监听 `copy`，返回卸载函数。没有 DOM 的环境（纯 node 测试、SSR）不做任何事。 */
+export function bindCopyTex(doc?: Document): () => void {
+  const target = doc ?? (typeof document === 'undefined' ? undefined : document)
+  if (!target) return () => {}
   const onCopy = (event: ClipboardEvent): void => {
     if (event.defaultPrevented || !event.clipboardData || editable(event.target)) return
-    const copied = copyTexFrom(doc.getSelection())
+    const copied = copyTexFrom(target.getSelection())
     if (!copied) return
     event.clipboardData.setData('text/plain', copied.text)
     event.clipboardData.setData('text/html', copied.html)
     event.preventDefault()
   }
-  doc.addEventListener('copy', onCopy)
-  return () => doc.removeEventListener('copy', onCopy)
+  target.addEventListener('copy', onCopy)
+  return () => target.removeEventListener('copy', onCopy)
 }
