@@ -7,7 +7,8 @@ import { VOICE_ZH, voiceFor } from '../../src/host/lecture/voice.js'
 import { namedOnce } from '../../src/model/course/once.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import { crowded, spokenAdvice } from '../../src/model/lecture/spoken.js'
-import { pacing, stillTheirs } from '../../src/model/lecture/turns.js'
+import { untold } from '../../src/model/lecture/talk.js'
+import { pacing, reminders, stillNew, stillTheirs } from '../../src/model/lecture/turns.js'
 import type { LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
 
 const derive: Step['do'] = { type: 'derive', id: 'd', lines: [{ tex: 'x^2+6x+9=16', why: '两边加 9' }, { tex: '(x+3)^2=16', why: '写成平方' }, { tex: 'x+3=\\pm4', why: '开方' }] }
@@ -45,6 +46,55 @@ describe('让学生自己从头做一遍', () => {
     expect(stillTheirs(card, [part({ type: 'write', id: 'w', text: '答案：……?' }), part()], [{ say: '好。' }])).toBeUndefined()
   })
   it('讲历史的课不提醒', () => { expect(stillTheirs({ kind: 'past' } as unknown as LessonCard, [part(), part(), part()], [{ say: '好。' }])).toBeUndefined() })
+})
+
+describe('他没学过的词', () => {
+  const says = (say: string) => [{ title: '', steps: [{ say }] }]
+  const needs = (...words: string[]) => ({ needs: words.map((word) => ({ word, plain: '……' })) }) as unknown as LessonCard
+  it('带括号的、单个记号的，说到过也认得出；以前的卡没有这一栏，照常读', () => {
+    expect(stillNew(needs('自由度（df）', 'σ'), says('袋数减 1，叫自由度。'))).toMatch(/^Not learned yet, not come up yet: "σ" = /)
+    expect(stillNew(needs('自由度（df）', 'σ'), says('自由度是 35，σ 是 2.5。'))).toBeUndefined()
+    expect(stillNew({} as unknown as LessonCard, says('好。'))).toBeUndefined()
+  })
+
+  it('头一回说出来，旁边没说它是什么的，认得出是第几步；只报了个数不算说过', () => {
+    const at = (word: string, ...say: string[]) => untold(needs(word), [], say.map((one) => ({ say: one }))).map(({ step }) => step)
+    // 两句都是真课里的：列进了「没学过」，还是一上来就用
+    expect(at('标准差', '厂家说每袋平均 500 克。', '这 36 袋的袋重标准差是 6 克。', '先假设厂家没有装少。')).toEqual([2])
+    expect(at('向量', '我们只给“它”算一个新向量。', '数字是我编的例子。')).toEqual([1])
+    expect(at('钙离子内流', '接下来是钙离子内流（calcium influx）。')).toEqual([1])
+    for (const [word, say] of [
+      ['动作电位', '电信号，也就是动作电位，沿着轴突传到了末端。'], ['离子通道', '它要靠离子通道，也就是让特定离子通过的小门。'], ['平方根', '6 乘自己等于 36，这个 6 叫 36 的平方根。'],
+      ['虚数单位', '$i$ 是虚数单位，$i^2=-1$。'], ['点积', '这个算法有个名字：点积，英文叫 dot product。'], ['钙通道', '细胞膜上让钙离子通过的小门——钙通道——就打开了。'], ['细胞外液', '缝里充满细胞外液——细胞外面那层含盐的液体。'], ['神经末梢', '它到了神经末梢（轴突最末端那一小段）就停了。'],
+      ['standard deviation', 'That 6 is called the standard deviation.'], ['σ', '袋和袋差多少，记作 $σ$。'],
+    ] as const) expect(at(word, say), say).toEqual([])
+  })
+  it('下一步才说它是什么，或者贴了名词卡，都算当场说了；前面几段说过的不再查', () => {
+    const word = needs('标准差')
+    expect(untold(word, [], [{ say: '标准差是 6 克。' }, { say: '标准差衡量每袋之间差多少。' }])).toEqual([])
+    expect(untold(word, [], [{ say: '标准差是 6 克。', do: { type: 'term', id: 't', word: '标准差', def: '方差的算术平方根。' } }])).toEqual([])
+    expect(untold(word, says('标准差是 6 克。') as unknown as Segment[], [{ say: '标准差还是 6 克。' }])).toEqual([])
+  })
+  it('单子上写「t 分布」，课上写「$t$ 分布」，认得是同一个词；单个字母要自己站着才算', () => {
+    const at = (word: string, ...steps: Step[]) => untold(needs(word), [], steps).map(({ step }) => step)
+    // 也是真课里的：词先躲在别的词的定义里，后面就直接用了
+    const card: Step = { say: '差几个标准误，这个数叫 $t$ 统计量。', do: { type: 'term', id: 't', word: 't 统计量', def: '原假设成立时服从自由度为 n−1 的 t 分布。' } }
+    for (const word of ['自由度', 't 分布']) expect(at(word, card), word).toEqual([1])
+    expect(at('t分布', { say: '好。' }, { say: '查自由度为 $35$ 的 $t$ 分布，得到约 $1.1\\%$。' })).toEqual([2])
+    expect(at('膜电位', { say: '带正电的离子流入，让下一个细胞膜电位升高、更容易兴奋。' })).toEqual([1])
+    expect(at('t 分布', { say: '反复抽很多次，算出来的 $t$ 堆成一座小山，这座小山叫 $t$ 分布。' })).toEqual([])
+    expect(at('n', { say: '水平的分力是 $\\sin30^\\circ$。' }, { say: '袋数 $n=36$。' })).toEqual([2])
+    expect(stillNew(needs('t 分布'), says('查 $t$ 分布表。'))).toBeUndefined()
+  })
+  it('收下一段以后，没说是什么就用了的、还没说到的，一起提醒', () => {
+    const { needs: said } = reminders(needs('标准差', '自由度'), [], { title: '', steps: [{ say: '标准差是 6 克。' }] })
+    expect(said).toMatch(/^Used in this part without saying what it is: "标准差" = .*Not learned yet, not come up yet: "自由度" = /)
+  })
+  it('英文示范课的单子上，列的是后面才会说到的词', () => {
+    const { card, steps, title } = TeachArgsSchema.parse(JSON.parse(/## Example call\n.*\n([\s\S]*?)\n\n## /.exec(LECTURE_PROTOCOL)![1]!))
+    expect(stillNew(card!, [{ title, steps }])).toContain('"card balance"')
+    expect(untold(card!, [], steps)).toEqual([])
+  })
 })
 
 describe('讲够了没有', () => {
