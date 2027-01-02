@@ -25,6 +25,9 @@ export function drawsHere(steps: readonly Step[], onBoard: ReadonlyMap<string, E
   })
 }
 
+// 区分 LaTeX 的求和符号与 SQL 函数名，保留真正的 SUM(...)。
+const cueText = (s: string) => s.replace(/\\sum(?![a-zA-Z])/g, '∑')
+
 /** 这一步里听到的和写在板上的，式子也算：`x^2+2x` 就认得出是哪一样。 */
 function wordsOf(step: Step): string {
   return [step.say, ...stepActions(step).flatMap((action) => (
@@ -117,7 +120,9 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
 }): Undrawn | undefined {
   if (kind !== 'lesson' || steps.length < 3) return undefined
   if (steps.flatMap(stepActions).some((one) => shown('target' in one ? onBoard.get(one.target)?.type ?? '' : one.type))) return undefined
-  const told = steps.map(wordsOf)
+  const told = steps.map(step => cueText(wordsOf(step)))
+  title = cueText(title)
+  if (topic) topic = cueText(topic)
   // 说得最多的那一样才是正事
   const times = ({ cue }: Material): number => told.filter((text) => cue.test(text)).length + (cue.test(title) ? 1 : 0)
   const named = materialsIn([title, told.join('\n')]).filter((one) => times(one) >= 2 && told.some((text) => one.cue.test(text))).sort((a, b) => times(b) - times(a))[0]

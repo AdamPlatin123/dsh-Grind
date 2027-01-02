@@ -5,6 +5,18 @@ import { issueLines } from '../../src/model/lecture/check.js'
 import type { LectureView, Step } from '../../src/model/lecture/types.js'
 import { undrawnMaterial } from '../../src/model/lecture/undrawn.js'
 
+it('数学求和不催数据库分组图，SQL 里真正的 SUM 仍能匹配', () => {
+  const find = (tex: string, topic: string) => undrawnMaterial({
+    kind: 'lesson', title: '先算总和', topic, onBoard: new Map(), steps: [
+      { say: '先拆开。', do: { type: 'derive', id: 'a', lines: [{ tex }] } },
+      { say: '改一次中心。', do: { type: 'derive', id: 'b', lines: [{ tex }] } },
+      { say: '核对两次结果。' },
+    ],
+  })
+  expect(find('\\sum (x_i-27)^2','样本标准差，为什么要算 $\\sum(x_i-27)^2$？')).toBeUndefined()
+  expect(find('SUM(price)', 'SQL 分组统计')?.material.name).toBe('group-rows')
+})
+
 it('错误选项提到的东西不算老师又讲了一遍，题干真在讲时仍提醒', () => {
   const found = (question: string) => {
     const steps: Step[] = [
