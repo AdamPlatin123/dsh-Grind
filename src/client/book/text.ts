@@ -17,7 +17,7 @@ const zh = {
     pause: '暂停', go: '继续读整本', pick: (n: number) => `读选中的 ${n} 页`,
   },
   put: '放教材、往年卷子或论文', putPaper: '把论文放进来', putBook: '选教材文件', putFolder: '选文件夹',
-  folder: (added: number, left: number, skipped: number) => (added + left === 0 ? '这个文件夹里没找到 PDF、Word、PPT、Markdown、txt 或照片。' : `${added > 0 ? `从文件夹里放进来 ${added} 份。` : ''}${left > 0 ? `还有 ${left} 份没放：一门课最多带 ${MAX_BOOKS} 份。` : ''}${skipped > 0 ? `另有 ${skipped} 个文件没收，是别的格式，或是文档旁边的 txt。` : ''}`),
+  folder: (added: number, left: number, skipped: number) => (added + left === 0 ? '这个文件夹里没找到 PDF、Word、PPT、EPUB、Markdown、txt 或照片。' : `${added > 0 ? `从文件夹里放进来 ${added} 份。` : ''}${left > 0 ? `还有 ${left} 份没放：一门课最多带 ${MAX_BOOKS} 份。` : ''}${skipped > 0 ? `另有 ${skipped} 个文件没收，是别的格式，或是文档旁边的 txt。` : ''}`),
   skipped: (count: number) => `另有 ${count} 个文件没收，是别的格式，或是文档旁边的 txt。`,
   beside: (count: number) => `有 ${count} 张图和文档放在一起，怕是封面、插图，先没收。老师划的考试范围也在里面的话，就放进来。`, takeBeside: (count: number) => `放进这 ${count} 张图`,
   folderPick: {
@@ -30,7 +30,7 @@ const zh = {
     full: `这门课已经放满 ${MAX_BOOKS} 份，先拿掉几份再放。`,
     cancel: '取消',
   },
-  putHint: 'PDF、Word、PPT、Markdown、txt、拍的照片，文件夹也行，可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、自己的笔记、往年卷子、论文都行，拍的照片也行，可以一次放几份',
+  putHint: 'PDF、Word、PPT、EPUB、Markdown、txt、拍的照片，文件夹也行，可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、自己的笔记、往年卷子、论文都行，拍的照片也行，可以一次放几份',
   before: '以前放过的', use: (name: string) => `用「${name}」`, forget: (name: string) => `从这台电脑上删掉存着的「${name}」`, forgetHint: '只删这里存着的一份，你自己的原文件不动', inUse: '有课在用它，先留着',
   reading: '正在读，认一认目录…', remove: '不带这一份',
   photos: (count: number) => `照片（${count} 张）`, developing: '正在把照片摆正…', more: '再加几张照片',
@@ -72,7 +72,7 @@ const zh = {
   cutFrom: '剪自', lostExam: '这道题翻不出来了，卷子可能已经从这台电脑上删掉。', sharedExam: '讲的是往年卷子上的这道题。卷子没有跟着课一起存，圈出来的是这几句：', sharedExamPlain: '讲的是往年卷子上的这道题。卷子没有跟着课一起存。',
   lostClip: '论文上的这一块翻不出来了，论文可能已经从这台电脑上删掉。', sharedClip: '讲的是论文上的这一块。论文没有跟着课一起存，圈出来的是这几句：', sharedClipPlain: '讲的是论文上的这一块。论文没有跟着课一起存。',
   trouble: {
-    type: '认不出这种文件。能放 PDF、Word、PPT、Markdown、txt 和照片。', empty: '这个文件里没有字。', 'too-big': '文件超过了 DSH 的上传限制。', 'office-size': 'DSH 转换 Word 和 PPT 时每份最多 50 MB。先另存成 PDF 再放进来。', incomplete: '文件没传完，再放一次试试。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
+    type: '认不出这种文件。能放 PDF、Word、PPT、EPUB、Markdown、txt 和照片。', empty: '这个文件里没有字。', 'too-big': '文件超过了 DSH 的上传限制。', 'office-size': 'DSH 转换 Word 和 PPT 时每份最多 50 MB。先另存成 PDF 再放进来。', incomplete: '文件没传完，再放一次试试。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
     'bad-photo': '有一张照片打不开，换一张再放。', faint: '没认出字来，可能太糊、太暗，或者拍歪得太厉害。拍清楚一点再放一次。',
     locked: '这一份加了密码。先去掉密码，再放进来。', broken: '打不开，文件可能坏了。', heavy: '没能读完。可以另存想学的几页再放进来。', unread: '没读成，这回是 DSH-Grind 的毛病，不是你的文件坏了。把这里截个图发给我们。', 'too-long': '没能读出总页数。',
     'no-office': '这个 DSH 还不会读 Word 和 PPT。先存成 PDF 再放进来。', 'not-converted': '没读成。先存成 PDF 再放进来试试。', 'no-room': '这台电脑的硬盘空间不够，存不下这份文件。腾点地方再放一次。', full: `一门课最多带 ${MAX_BOOKS} 份。`, failed: '没读成，再放一次试试。',
@@ -93,7 +93,7 @@ const en: BookCopy = {
     pause: 'Pause', go: 'Resume reading all pages', pick: (n) => `Read ${n} selected pages`,
   },
   put: 'Add a textbook, past papers or a research paper', putPaper: 'Add the paper', putBook: 'Choose a textbook file', putFolder: 'Choose a folder',
-  folder: (added, left, skipped) => (added + left === 0 ? 'No PDF, Word, PowerPoint, Markdown, text files or photos in this folder.' : [added > 0 && `Added ${added} from the folder.`, left > 0 && `${left} left out: a course can use ${MAX_BOOKS} at most.`, skipped > 0 && `${skipped} other files were skipped: other formats, or text files next to documents.`].filter(Boolean).join(' ')),
+  folder: (added, left, skipped) => (added + left === 0 ? 'No PDF, Word, PowerPoint, EPUB, Markdown, text files or photos in this folder.' : [added > 0 && `Added ${added} from the folder.`, left > 0 && `${left} left out: a course can use ${MAX_BOOKS} at most.`, skipped > 0 && `${skipped} other files were skipped: other formats, or text files next to documents.`].filter(Boolean).join(' ')),
   skipped: (count) => `${count} other ${count === 1 ? 'file was' : 'files were'} skipped: other formats, or text files next to documents.`,
   beside: (count) => `${count} ${count === 1 ? 'picture sits' : 'pictures sit'} next to the documents and ${count === 1 ? 'was' : 'were'} left out as likely covers or figures. If one shows what the exam covers, add it.`, takeBeside: (count) => `Add ${count === 1 ? 'this picture' : `these ${count} pictures`}`,
   folderPick: {
@@ -106,7 +106,7 @@ const en: BookCopy = {
     full: `This course already has ${MAX_BOOKS} files. Remove some before adding more.`,
     cancel: 'Cancel',
   },
-  putHint: 'PDF, Word, PowerPoint, Markdown, text files, photos or a whole folder. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, your own notes, past exam papers, research papers or photos of them, several at once if you like',
+  putHint: 'PDF, Word, PowerPoint, EPUB, Markdown, text files, photos or a whole folder. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, your own notes, past exam papers, research papers or photos of them, several at once if you like',
   before: 'Added earlier', use: (name) => `Use “${name}”`, forget: (name) => `Delete the stored copy of “${name}” from this computer`, forgetHint: 'Only the copy kept here. Your own file stays', inUse: 'A course still uses it, so it stays',
   reading: 'Reading it and finding the contents…', remove: 'Leave this one out',
   photos: (count) => `Photos (${count})`, developing: 'Straightening the photos…', more: 'Add more photos',
@@ -148,7 +148,7 @@ const en: BookCopy = {
   cutFrom: 'Cut from', lostExam: 'This question is gone. The paper may have been removed from this computer.', sharedExam: 'This part is about a question from a past paper. The paper was not saved with the lesson. The marked words:', sharedExamPlain: 'This part is about a question from a past paper. The paper was not saved with the lesson.',
   lostClip: 'This piece of the paper is gone. The file may have been removed from this computer.', sharedClip: 'This part is about a piece of the paper. The paper was not saved with the lesson. The marked words:', sharedClipPlain: 'This part is about a piece of the paper. The paper was not saved with the lesson.',
   trouble: {
-    type: 'This kind of file cannot be read. PDF, Word, PowerPoint, Markdown, text files and photos work.', empty: 'There are no words in this file.', 'too-big': 'This exceeds the DSH upload limit.', 'office-size': 'DSH can convert Word and PowerPoint files up to 50 MB. Save it as a PDF first.', incomplete: 'The upload was interrupted. Please try again.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
+    type: 'This kind of file cannot be read. PDF, Word, PowerPoint, EPUB, Markdown, text files and photos work.', empty: 'There are no words in this file.', 'too-big': 'This exceeds the DSH upload limit.', 'office-size': 'DSH can convert Word and PowerPoint files up to 50 MB. Save it as a PDF first.', incomplete: 'The upload was interrupted. Please try again.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
     'bad-photo': 'One of the photos would not open. Try another one.', faint: 'No words could be read. The picture may be too blurry, dark or tilted. Take a clearer one and add it again.',
     locked: 'This file has a password. Remove it first, then add the file again.', broken: 'It would not open. The file may be damaged.', heavy: 'Reading stopped. You can save a few pages separately and add them.', unread: 'That did not work. The fault is in DSH-Grind, not in your file. Please send us a screenshot of this.', 'too-long': 'Could not determine the page count.',
     'no-office': 'This version of DSH cannot read Word or PowerPoint yet. Save it as a PDF first.', 'not-converted': 'That did not work. Save it as a PDF and try again.', 'no-room': 'The disk on this computer is full. Free up some space and add it again.', full: `A course can use ${MAX_BOOKS} files at most.`, failed: 'That did not work. Please add it again.',

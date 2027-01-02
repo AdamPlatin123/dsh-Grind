@@ -34,6 +34,7 @@ describe('工作区里能当教材的文件', () => {
     expect(found.files.every(({ path }) => path.startsWith(root))).toBe(true)
     expect(found.files.every(({ size }) => size > 0)).toBe(true)
     expect(importable('notes/x.markdown')).toBe(true)
+    expect(importable('notes/x.EPUB')).toBe(true)
     expect(importable('notes/x.txt')).toBe(true)
     expect(importable('notes/x.png')).toBe(false)
   })

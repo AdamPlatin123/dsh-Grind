@@ -291,7 +291,7 @@ export function WorkspacePicker({ onClose }: { readonly onClose: () => void }): 
       {state.phase === 'ready' && (
         <>
           {state.truncated && <p role="status" data-dt2-workspace-truncated="">{zh ? `只列了前 ${state.limit} 份` : `Only the first ${state.limit} files are listed.`}</p>}
-          {state.files.length === 0 ? <p>{zh ? '工作区里没有能直接导入的文件（PDF、Word、PPT、Markdown、文本）。' : 'No importable files in the workspace (PDF, Word, PowerPoint, Markdown or text).'}</p> : (
+          {state.files.length === 0 ? <p>{zh ? '工作区里没有能直接导入的文件（PDF、Word、PPT、EPUB、Markdown、文本）。' : 'No importable files in the workspace (PDF, Word, PowerPoint, EPUB, Markdown or text).'}</p> : (
             <>
               <p>{zh ? '点一份就收进来当教材，原文不改。' : 'Pick one to add it as a textbook. The file itself is not changed.'}</p>
               <ul>{state.files.map((file) => (

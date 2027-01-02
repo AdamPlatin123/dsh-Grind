@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { COURSE_PREFIX } from '../src/host/course/http.js'
+import { SharedCourseSchema } from '../src/model/course/schema.js'
 import { packCourse, sheetsApart } from '../src/model/course/shared.js'
 import type { SharedCourse } from '../src/model/course/shared.js'
 import type { CourseView } from '../src/model/course/types.js'
@@ -206,4 +207,13 @@ describe('是不是同一本', () => {
     const now = { id: other, pages: 80, chapters: [] }
     expect([sheetsApart(was, now), sheetsApart(was, now, true), sheetsApart(was, { ...now, pages: 81 }, true)]).toEqual([undefined, 0, undefined])
   })
+})
+
+it('超长目录导出后仍能导入，保留末章选区', () => {
+  const chapters = Array.from({ length: 1001 }, (_, i) => ({ title: '章'.repeat(120), level: 1 as const, from: i + 1, to: i + 1 }))
+  const file = packCourse({ kind: 'long', topic: '极限', locale: 'zh', plan: { rev: 3, note: '', by: 'tutor', lessons: Array.from({ length: 140 }, (_, i) => ({ id: 'l' + i, ...lesson('极限'), points: Array(8).fill('字'.repeat(200)) })) },
+    books: ['b0123456789', 'b0123456788', 'b0123456787'].map(id => ({ id, name: '教材.epub', kind: 'text' as const, pages: 1001, chapters, picks: [[1001, 1001] as [number, number]] })) })
+  expect(Buffer.byteLength(JSON.stringify({ file }))).toBeLessThan(1000000)
+  expect(file.books?.[0]?.chapters).toEqual([])
+  expect(SharedCourseSchema.parse(file).books?.[0]?.picks).toEqual([[1001, 1001]])
 })

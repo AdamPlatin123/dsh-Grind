@@ -1,7 +1,7 @@
 /**
  * 学习者放进来的教材和资料，都存在本机：DSH 数据目录下的 `diagnostic-tutor/books`，一份一个文件夹。
  *
- * - 里面有原文的 PDF、认出来的字和目录、画好的页。Word、PPT 和照片先变成 PDF，后面都一样。Markdown、txt 和网页只有字。
+ * - 里面有原文的 PDF、认出来的字和目录、画好的页。Word、PPT 和照片先变成 PDF，后面都一样。EPUB、Markdown、txt 和网页只有字。
  * - 扫描的页没有字，先收下，记着是哪几页。认字要学习者点了头才开始，在 `scans.ts`；认出来的交回这里存。
  * - 编号由内容算，同一个文件放两次还是同一份。
  * - 这里不联网。发给模型的，只有讲到的那几页的字，和学习者点了头请它认的那几页的图。
@@ -32,7 +32,7 @@ import { inkPagesOf } from './ink-boxes.js'
 import { turnedPng } from './png.js'
 import { drawPdf, readPdf, warmReader } from './read.js'
 import type { ReadReply } from './read.js'
-import { BookError, diskError, keepConverted, MAX_BYTES, preflight, stage, typeOf } from './upload.js'
+import { BookError, cleanedName, diskError, keepConverted, MAX_BYTES, preflight, stage, typeOf } from './upload.js'
 
 export { type AddTrouble, BookError, MAX_BYTES, typeOf } from './upload.js'
 
@@ -44,7 +44,6 @@ const SHARP = 2400
 const KEEP_OPEN = 4
 
 const KINDS: Readonly<Record<'pdf' | OfficeKind, BookKind>> = { pdf: 'pdf', doc: 'word', docx: 'word', odt: 'word', ppt: 'slides', pptx: 'slides', odp: 'slides' }
-const cleaned = (name: string): string => name.replace(/[\p{Cc}]/gu, '').trim().slice(0, 200)
 const idOf = (bytes: readonly Uint8Array[]): string => { const hash = createHash('sha256'); for (const one of bytes) hash.update(one); return `b${hash.digest('hex').slice(0, 10)}` }
 /** 少放最后几张时，这一份的编号会是什么。张数多的在前。 */
 function idsBefore(photos: readonly Uint8Array[]): string[] { const hash = createHash('sha256'); return photos.slice(0, -1).map((one) => `b${hash.update(one).copy().digest('hex').slice(0, 10)}`).reverse() }
@@ -151,7 +150,7 @@ export class Books {
     if (had) return renamed(had, (next) => this.#change(had.id, next))
     const type = typeOf(bytes, name)
     if (type === null) throw new BookError('type')
-    if (type === 'text') return this.#shelve(textBook(bytes, id, cleaned(name) || id))
+    if (type === 'text') return this.#shelve(textBook(bytes, id, cleanedName(name) || id))
     if (bytes.length > (type === 'pdf' ? MAX_BYTES.pdf : MAX_BYTES.office)) throw new BookError('too-big')
     let pdf = bytes
     if (type !== 'pdf') {
@@ -168,7 +167,7 @@ export class Books {
     const { marks, labels } = got
     const had = new Set(before ? before.pages.map((_, i) => i + 1).filter((no) => !before.book.scan!.todo.includes(no)) : [])
     const pages = got.pages.map((page, i) => (had.has(i + 1) ? before!.pages[i]! : page))
-    const name = cleaned(given) || id
+    const name = cleanedName(given) || id
     const total = got.total ?? pages.length
     if (!total) throw new BookError('broken')
     const index: Book['index'] = total > pages.length ? { done: pages.length, preview: pages.length, state: got.stopped ? 'stopped' : 'reading' } : undefined
@@ -199,7 +198,7 @@ export class Books {
     this.#open.set(book.id, Promise.resolve({ book, pages }))
     this.#trim()
   }
-  /** 只有字的一份：Markdown、txt，还有网页（`adopt`）。 */
+  /** 只有字的一份：EPUB、Markdown、txt，还有网页（`adopt`）。 */
   async #shelve({ book, pages }: { readonly book: Book; readonly pages: BookPage[] }): Promise<Book> {
     if (!await this.get(book.id)) await this.#store(book, pages, async (draft) => { await Promise.all([['text', pages], ['book', book]].map(([name, data]) => writeFile(join(draft, `${name as string}.json`), JSON.stringify(data)))) })
     return book
