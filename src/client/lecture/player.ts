@@ -127,8 +127,7 @@ export class LecturePlayer {
   }
   setVoice(voice: Voice): void {
     if (this.#voice === voice) return
-    this.#voice.cancelPrefetch?.()
-    this.#voice = voice; this.#primed = ''
+    this.#voice.cancelPrefetch?.(); this.#voice = voice; this.#primed = ''
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, this.#at())
     this.#prime(); this.#emit()
   }
@@ -302,8 +301,7 @@ export class LecturePlayer {
   #say(index: number, from = 0): void {
     this.#hush()
     if (this.#reading && this.#phase === 'playing') { this.#finish(true); return }
-    this.#sentence = index
-    this.#sentenceMs = this.#heard = this.#from = 0
+    this.#sentence = index; this.#sentenceMs = this.#heard = this.#from = 0
     this.#spoke = false
     this.#rest = this.#waited = 0
     this.#live = this.#speechDone = false
@@ -321,8 +319,8 @@ export class LecturePlayer {
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
-        this.#voice.cancelPrefetch?.()
-        this.#voice = silentVoice; this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
+        this.#voice.cancelPrefetch?.(); this.#voice = silentVoice
+        this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
       },
     })
     this.#voice.prepare?.(this.#coming(index))
