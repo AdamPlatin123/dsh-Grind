@@ -61,7 +61,7 @@ interface ClipRequest {
   readonly legacy?: boolean | undefined
 }
 
-async function clip({ text, voice, locale, priority, legacy }: ClipRequest): Promise<string> {
+async function clip({ text, voice, locale, priority, legacy }: ClipRequest): Promise<Blob> {
   const payload = legacy
     ? { text, voice }
     : { text, voice, ...(locale ? { locale } : {}), ...(priority ? { priority } : {}) }
@@ -74,7 +74,7 @@ async function clip({ text, voice, locale, priority, legacy }: ClipRequest): Pro
     const body = (await reply.json().catch(() => ({}))) as { error?: { code?: string; message?: string } }
     throw new RemoteVoiceError(body.error?.code ?? 'failed', body.error?.message)
   }
-  return URL.createObjectURL(await reply.blob())
+  return reply.blob()
 }
 
 export interface RemoteVoiceOptions {
@@ -95,7 +95,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   const isGptSovits = choice.startsWith('gptsovits:')
   /** 排着队一句一句来。 */
   const inLine = isGptSovits || here
-  const clips = new Map<string, Promise<string>>()
+  // 只缓存音频。播放地址由每次播放单独创建和释放，预取和迟到的响应都不占地址。
+  const clips = new Map<string, Promise<Blob>>()
   let warmed = initiallyWarm === true || !isGptSovits
   const prefetchQueue: string[] = []
   let prefetching = false
@@ -111,7 +112,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
     if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined }
   }
 
-  const load = (text: string, priority: 'play' | 'prefetch'): Promise<string> => {
+  const load = (text: string, priority: 'play' | 'prefetch'): Promise<Blob> => {
     const known = clips.get(text)
     if (known) return known
     const spoken = read ? read(text) : text
@@ -119,10 +120,9 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
     clips.set(text, next)
     // 没拿到的不留着，下次再要
     next.catch(() => clips.delete(text))
-    for (const [old, url] of clips) {
+    for (const old of clips.keys()) {
       if (clips.size <= KEEP) break
       clips.delete(old)
-      void url.then((href) => URL.revokeObjectURL(href), () => undefined)
     }
     return next
   }
@@ -151,6 +151,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   return {
     silent: false,
     prefetchCount: ahead,
+    cancelPrefetch: () => { cancelPrefetchTimer(); prefetchQueue.length = 0 },
     markWarmed: () => { warmed = true; schedulePrefetch() },
     prepare: (texts) => {
       if (off()) return
@@ -217,11 +218,11 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
         if (pendingPlays === 0 && warmed) schedulePrefetch()
       }
       load(text, 'play').then(
-        (url) => {
+        (blob) => {
           fetched()
           if (!live || given) return
           clearStatus()
-          stop = play(url, text, options, () => {
+          stop = play(blob, text, options, () => {
             clearTimeout(late)
             warmed = true
             if (missed > 0) onStatus?.('ready')
@@ -245,7 +246,8 @@ export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble:
   return remoteVoice(id, { backup, onTrouble, legacy: true, read })
 }
 
-function play(url: string, text: string, { rate, from = 0, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {
+function play(blob: Blob, text: string, { rate, from = 0, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {
+  const url = URL.createObjectURL(blob)
   const audio = new Audio(url)
   let live = true
   let frame = 0
@@ -267,7 +269,15 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
     if (still >= STALL_MS) over(fail)()
     else if (still > 0 && audio.paused) audio.play().catch(() => undefined)
   }, 1_000)
-  const over = (then: () => void) => () => { if (live) { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause(); then() } }
+  const over = (then?: () => void) => () => {
+    if (!live) return
+    live = false
+    cancelAnimationFrame(frame)
+    clearInterval(watch)
+    audio.pause()
+    URL.revokeObjectURL(url)
+    then?.()
+  }
   // 缓冲或暂停后恢复会再触发 playing，同一句只启动一次进度跟踪。
   audio.onplaying = () => {
     if (!live) return
@@ -280,5 +290,5 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
   const ready = keepOutlet()
   if (ready) void ready.then(begin)
   else begin()
-  return () => { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause() }
+  return over()
 }

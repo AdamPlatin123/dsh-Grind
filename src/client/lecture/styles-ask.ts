@@ -74,4 +74,8 @@ export const ASK_STYLES = `
 .dt2-wb-answer-head .dt2-wb-asked .dt2-wb-caught { min-height: 24px; padding: 2px 8px; font-size: 12px; }
 .dt2-wb-answer-head .dt2-wb-asked span.dt2-wb-caught { cursor: default; }
 .dt2-wb-answer-head .dt2-wb-asked span.dt2-wb-caught:hover { background: var(--dt2-amber-tint); }
+/* 一段讲完，「接着讲下一段」左边多一个「上一步」：地方不够，旁边的按钮只留图标 */
+.dt2-wb-bar:has([data-dt2-wb-act="back"] + [data-dt2-wb-act="next-part"] ~ [data-dt2-wb-act="hold"]) .dt2-wb-hand-label { display: none; }
+@container dt2-wb (max-width: 700px) { .dt2-wb-bar:has([data-dt2-wb-act="back"] + .dt2-btn-lg) .dt2-wb-hand-label { display: none; } }
+@container dt2-wb (max-width: 660px) { .dt2-wb-main:has(> [data-dt2-wb-act="back"] + .dt2-btn-lg) { gap: 4px; } .dt2-wb-main > [data-dt2-wb-act="back"] + .dt2-btn-lg { padding-inline: 10px; } .dt2-wb-main > [data-dt2-wb-act="back"] + .dt2-btn-lg > svg { display: none; } }
 `

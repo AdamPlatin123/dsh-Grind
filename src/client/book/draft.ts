@@ -40,7 +40,7 @@ export function borrowTray(session: string, savedRows: readonly Draft[] = []): (
     saving = saving.then(async () => {
       if (previous !== value) return
       const body = JSON.stringify({ sessionId: session, draft: rows })
-      await request('/textbooks/draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }, 'course')
+      await request('/textbooks/draft', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: new Blob([body]).size <= 64 * 1024 }, 'course')
       try { if (localStorage.getItem(key) === value) localStorage.removeItem(key) } catch { /* 课程里已有 */ }
     }).catch(() => { if (previous === value) previous = '' })
   }

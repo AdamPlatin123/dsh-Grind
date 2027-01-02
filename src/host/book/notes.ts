@@ -1,15 +1,16 @@
 /**
- * Markdown 和 txt 变成一份资料：只存字，标题当目录。
+ * EPUB、Markdown 和 txt 变成一份资料：只存字，标题当目录。
  *
  * - 照原文留着：公式还是 LaTeX，代码的缩进不动，导师看得懂。
  * - 代码块里的 `#` 是注释，不是标题。
  * - 图片在别的文件里，跟不过来，只留一句「这里有张图」。
  */
-import { isMarkdown } from '../../model/book/formats.js'
+import { isEpub, isMarkdown } from '../../model/book/formats.js'
 import type { Book, BookPage } from '../../model/book/types.js'
 import type { Row } from '../web/page.js'
+import { epubBook } from './epub.js'
 import { BookError, MAX_BYTES } from './upload.js'
-import { layOut } from './web-book.js'
+import { CHAPTER, layOut } from './web-book.js'
 
 /** 国内老一点的 txt 多半是 GBK。 */
 export function wordsOf(bytes: Uint8Array): string {
@@ -60,13 +61,11 @@ export function markdownLines(text: string): Line[] {
   return out
 }
 
-/** txt 没有记号，只认「第三章」「Chapter 3」这样自己占一行的。 */
-const CHAPTER = /^\s*(?:第\s*[\d一二三四五六七八九十百零〇两]+\s*([章讲课篇节]|单元|部分)|(?:chapter|lecture|unit|part)\s+\d+\b)[\s：:、.].{0,50}$|^\s*第\s*[\d一二三四五六七八九十百零〇两]+\s*([章讲课篇节]|单元|部分)\s*$/i
 export const textLines = (text: string): Line[] => text.replace(/^\uFEFF/, '').split(/\r\n?|\n/).flatMap((raw): Line[] => {
   const line = raw.replaceAll('\t', '    ').trimEnd()
   if (line.trim() === '') return []
   const found = CHAPTER.exec(line)
-  return [found ? { text: line.trim(), level: (found[1] ?? found[2]) === '节' ? 2 : 1 } : { text: line }]
+  return [found ? { text: line.trim(), level: found[1] === '节' ? 2 : 1 } : { text: line }]
 })
 
 /** 哪一级标题算「一章」：最大的、不止一个的那一级。全文只有一个大标题的，那是文章的名字。 */
@@ -91,6 +90,10 @@ function chaptersFrom(lines: readonly Line[], name: string): { title: string; ro
 /** `id` 由原文件的内容定，和别的资料一样。 */
 export function textBook(bytes: Uint8Array, id: string, name: string, now = new Date()): { readonly book: Book; readonly pages: BookPage[] } {
   if (bytes.length > MAX_BYTES.text) throw new BookError('heavy')
+  if (isEpub(name)) {
+    const epub = epubBook(bytes, name)
+    return fromText(id, epub.name, now, epub.pages, epub.chapters)
+  }
   const words = wordsOf(bytes)
   const lines = isMarkdown(name) ? markdownLines(words) : textLines(words)
   if (!lines.some(({ text }) => SAYS.test(text))) throw new BookError('empty')
@@ -98,5 +101,9 @@ export function textBook(bytes: Uint8Array, id: string, name: string, now = new 
   // 一个标题都没有的，拿每一段的头几个字当目录，不然没法说要学哪里
   const named = lines.some(({ level }) => level !== undefined) || pages.length < 2 ? chapters
     : pages.map(({ lines: [first] }, i) => { const said = first!.runs[0]![2].trim(); return { title: said.length > 30 ? `${said.slice(0, 30)}…` : said, level: 1 as const, from: i + 1, to: i + 1 } })
-  return { pages, book: { v: 1, id, name, kind: 'text', pages: pages.length, chapters: named, blank: [], tall: 1.414, exam: { likely: false, papers: [] }, article: { likely: false, parts: [] }, addedAt: now.toISOString() } }
+  return fromText(id, name, now, pages, named)
+}
+
+function fromText(id: string, name: string, now: Date, pages: BookPage[], chapters: Book['chapters']): { book: Book; pages: BookPage[] } {
+  return { pages, book: { v: 1, id, name, kind: 'text', pages: pages.length, chapters, blank: [], tall: 1.414, exam: { likely: false, papers: [] }, article: { likely: false, parts: [] }, addedAt: now.toISOString() } }
 }

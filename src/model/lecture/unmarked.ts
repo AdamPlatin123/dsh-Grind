@@ -44,7 +44,7 @@ const PLAIN_VALUE = /^(?:[a-zA-Z]{1,2}\d*|[α-ωΑ-Ω])\s*[=≈≤≥≠]\s*(?:[
 const PRODUCT = '^[a-zA-Z]\\s?=\\s?[a-zA-Z]{2}$'
 /** `i=i+1` 是程序在数数。 */
 const COUNTING = /^(\w+)\s*=\s*\1\s*[-+−]\s*\w+$/
-const EVIDENCE = new RegExp(`${PRODUCT}|[α-ωΑ-Ω√∫∑∏∂½∞${SMALL}${RAISED}]|[a-zA-Z)\\]′']\\s*[-+−·×÷/]|[-+−·×÷/]\\s*[a-zA-Z(]|\\d[a-zA-Z(]`)
+const EVIDENCE = new RegExp(`${PRODUCT}|[α-ωΑ-Ω√∫∑∏∂∇⊗⊕½∞${SMALL}${RAISED}]|[a-zA-Z)\\]′']\\s*[-+−·×÷/]|[-+−·×÷/]\\s*[a-zA-Z(]|\\d[a-zA-Z(]`)
 /** 两头是算符的，只是半条：另一半导师写了 $，或者是电路里的量名。 */
 const HALF = /[-+−·×÷/([=≈≤≥≠∝Σ∑∏∫√]$|^[·×÷/)\]=≈≤≥≠∝]/
 /** 两个小写字母单独站着的，多半是别的语言里的词。`dx`、`uv` 留着。 */
@@ -66,8 +66,10 @@ function lowered(body: string): string {
     || !(/^[01]$/.test(digits!) || numbers.get(letter)!.size > 1 || /^[²³]/.test(whole.slice(at + all.length))) ? all : `${letter}_{${digits}}`))
 }
 
-/** 没有等号，可是带编号的希腊字母在和别的量一起算：`μ0I/(2πr)`、`(n−1)S²/σ0²`。 */
-const reckons = (body: string): boolean => new RegExp(NUMBERED.source).test(body) && /[+−·×÷/]|[\d)]-/.test(body)
+/** 只有式子里才写的记号，挨着一个量：`∇u`、`∇·E`、`∂u/∂t`、`u⊗v`。颜文字 `(≧∇≦)` 挨着的不是字母。 */
+const CALCULUS = /∇[²·×]?\s?[a-zA-Zα-ωΑ-Ω(]|∂[²³]?[a-zA-Zα-ωΑ-Ω]|[a-zA-Zα-ωΑ-Ω\d)]\s?[⊗⊕]\s?[a-zA-Zα-ωΑ-Ω\d(]/
+/** 没有等号，可是带编号的希腊字母在和别的量一起算：`μ0I/(2πr)`、`(n−1)S²/σ0²`；或者有上面那几个记号。 */
+const reckons = (body: string): boolean => CALCULUS.test(body) || (new RegExp(NUMBERED.source).test(body) && /[+−·×÷/]|[\d)]-/.test(body))
 
 /** 一整条式子写成 LaTeX。不像式子的返回 undefined。 */
 function equation(written: string): string | undefined {
@@ -86,7 +88,7 @@ const outside = (text: string, change: (piece: string) => string): string => tex
  * 没认出式子的话，只放低希腊字母后面的编号。
  */
 export function unmarked(text: string, around = text): string {
-  if (!/[=≈≤≥≠∝]|[α-ωϕΦΨ][\u0302\u0304]?\d/.test(text)) return text
+  if (!/[=≈≤≥≠∝∇∂⊗⊕]|[α-ωϕΦΨ][\u0302\u0304]?\d/.test(text)) return text
   const names = new Set<string>()
   const circuit = aboutCircuits(around)
   const whole = text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[^$]*\$\$)/).map((piece, i) => (i % 2 === 1 ? piece : piece.replace(RUN, (run) => {

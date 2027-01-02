@@ -12,6 +12,8 @@ import type { Course, CourseKind, PlanLesson } from './types.js'
 
 export const SHARED_FORMAT = 'dsh-grind-course'
 export const SHARED_VERSION = 1
+export const SHARED_CHAPTERS = 1000
+export const MOST_COURSE = 1000 * 1000
 
 /** 这门课照着的一份资料：叫什么、有哪些章节、用了哪几页。没有正文。 */
 export interface SharedBook {
@@ -39,21 +41,24 @@ export interface FromOther { at: string; lacks: Lack[] }
 const lessonOf = ({ kind, title, en, ask, goal, points, minutes, day, unit }: Omit<SharedLesson, 'pages'>): Omit<SharedLesson, 'pages'> => ({
   kind, title, ...(en === undefined ? {} : { en }), ...(ask === undefined ? {} : { ask }), goal, points: [...points], minutes, day, ...(unit === undefined ? {} : { unit }),
 })
-const bookOf = ({ id, name, kind, pages, shift, chapters, picks, article, source }: CourseBook): SharedBook => ({
-  id, name: (article?.title || name).slice(0, 200), kind, pages, ...(shift === undefined ? {} : { shift }), chapters: chapters.map(({ title, level, from, to }) => ({ title: title.slice(0, 200), level, from, to })), picks: picks.map(([from, to]) => [from, to]),
+const bookOf = ({ id, name, kind, pages, shift, chapters, picks, article, source }: CourseBook, limit: number): SharedBook => ({
+  id, name: (article?.title || name).slice(0, 200), kind, pages, ...(shift === undefined ? {} : { shift }), chapters: chapters.slice(0, limit).map(({ title, level, from, to }) => ({ title: title.slice(0, 200), level, from, to })), picks: picks.map(([from, to]) => [from, to]),
   ...(article ? { article: true as const } : {}), ...(source && /^https?:\/\/\S{1,1990}$/.test(source.url) ? { url: source.url } : {}),
 })
 
 /** 别人给的课里还缺的资料，再发给下一个人时也要带上，不然页码就断在这里。 */
 function booksOf({ books = [], fromOther }: Pick<Course, 'books' | 'fromOther'>): SharedBook[] {
-  return [...books.map(bookOf), ...(fromOther?.lacks ?? []).map(({ lessons: _, ...book }) => book)]
+  // 目录只用于匹配不同版本的教材。多本书共用预算，选区始终完整保留。
+  const missing = fromOther?.lacks ?? []
+  const limit = Math.floor(SHARED_CHAPTERS / Math.max(1, books.length + missing.length))
+  return [...books.map(book => bookOf(book, limit)), ...missing.map(({ lessons: _, ...book }) => ({ ...book, chapters: book.chapters.slice(0, limit) }))]
 }
 
 /** `topic`：学习者给这门课改过名字的，用改过的。 */
 export function packCourse(course: Pick<Course, 'kind' | 'locale' | 'topic' | 'books' | 'plan' | 'fromOther'>, topic = course.topic): SharedCourse {
   const books = booksOf(course)
   const missing = new Map((course.fromOther?.lacks ?? []).flatMap(({ id, lessons }) => lessons.map((one) => [one.id, { book: id, from: one.from, to: one.to }] as const)))
-  return {
+  const file: SharedCourse = {
     format: SHARED_FORMAT, v: SHARED_VERSION, topic, kind: course.kind, locale: course.locale,
     lessons: (course.plan?.lessons ?? []).map((lesson) => {
       const pages = lesson.pages ?? missing.get(lesson.id)
@@ -62,6 +67,12 @@ export function packCourse(course: Pick<Course, 'kind' | 'locale' | 'topic' | 'b
     }),
     ...(books.length > 0 ? { books } : {}),
   }
+  const fits = (): boolean => new TextEncoder().encode(JSON.stringify(file)).length <= MOST_COURSE
+  if (!fits()) {
+    for (const book of books) book.chapters = []
+    if (!fits()) throw new Error('course file too large')
+  }
+  return file
 }
 
 /** 放进来以后的样子：课号重新编，资料先都算缺，认出一份补一份。 */

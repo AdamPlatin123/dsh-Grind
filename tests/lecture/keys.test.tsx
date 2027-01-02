@@ -27,7 +27,7 @@ const fireEvent = {
   keyUp: (at: EventTarget, init: KeyboardEventInit) => fire(at, new KeyboardEvent('keyup', { bubbles: true, ...init })),
 }
 
-const view = { phase: 'playing', hasNext: true, rate: 1.25 }
+const view = { phase: 'playing', hasNext: true, rate: 1.25, reading: false }
 const player = { getView: () => view, skip: vi.fn(), back: vi.fn(), pause: vi.fn(), setRate: vi.fn((rate: number) => { view.rate = rate }) }
 const play = vi.fn()
 function Desk({ blocked = false }: { readonly blocked?: boolean }) {
@@ -35,7 +35,7 @@ function Desk({ blocked = false }: { readonly blocked?: boolean }) {
   const { fast, press } = useKeys({ root, player: player as unknown as LecturePlayer, blocked, play, usual: useRef<number | null>(null) })
   return <div ref={root} data-fast={fast ?? undefined} {...press}><p>板书</p><input /><button type="button">按钮</button></div>
 }
-beforeEach(() => { vi.useFakeTimers(); Object.assign(view, { phase: 'playing', rate: 1.25 }) })
+beforeEach(() => { vi.useFakeTimers(); Object.assign(view, { phase: 'playing', rate: 1.25, reading: false }) })
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); act(() => setPlain(false)) })
 const wait = (ms: number): void => { act(() => { vi.advanceTimersByTime(ms) }) }
 
@@ -70,6 +70,17 @@ it('空格和左键管用；打字、焦点在按钮上、正在圈画时不管�
   rerender(<Desk blocked />)
   fireEvent.keyDown(document.body, { key: ' ' })
   expect(player.pause).toHaveBeenCalledTimes(1)
+})
+it('一段讲完停着，左键也能退回上一步；自己读、等着作答时不管', () => {
+  render(<Desk />)
+  view.phase = 'part-end'
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+  expect(player.back).toHaveBeenCalledTimes(1)
+  view.reading = true
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+  Object.assign(view, { phase: 'asking', reading: false })
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+  expect(player.back).toHaveBeenCalledTimes(1)
 })
 it('鼠标点过按钮再按空格，是播放和暂停，不是又按一次那个按钮；用 Tab 走到按钮上才是按它', () => {
   const { container } = render(<><Desk /><header><button type="button">顶栏</button></header><div role="dialog"><button type="button">框里</button></div></>)

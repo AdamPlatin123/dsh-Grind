@@ -31,6 +31,9 @@ it('答完后等本人选书，重开保留书单，补书后工具、规则和�
   expect((await h.sees(h.a)).names).not.toContain('book_read')
   const draft = [{ id: h.books[0]!.id, chosen: [4, 5], range: [7, 10] }]
   const path = COURSE_PREFIX + '/textbooks/draft'
+  const chosen = Array.from({ length: 10000 }, (_, i) => i)
+  const large = Array.from({ length: 24 }, (_, i) => ({ id: 'b' + String(i).padStart(10, '0'), chosen, range: [1, 10000] }))
+  expect((await h.call(path, { sessionId: 'a', draft: large })).status).toBe(200)
   expect((await h.call(path, { sessionId: 'a', draft: [{ ...draft[0], id: '../private' }] })).status).toBe(400)
   expect((await h.call(path, { sessionId: 'a', draft })).status).toBe(200)
   const again = await boot({ dir: h.root })

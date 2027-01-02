@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 import { Line } from '../src/client/ui/words.js'
+import { COURSE_PROTOCOL } from '../src/host/course/protocol.js'
 import { REVIEW_PROTOCOL } from '../src/host/course/review-protocol.js'
 import { findSnippet, parseInk, unitsOf } from '../src/model/lecture/ink.js'
 import { dollared } from '../src/model/lecture/loose.js'
@@ -49,7 +50,20 @@ describe('没写 $，也没有 _ ^ \\ 的式子', () => {
     const units = unitsOf(parseInk('磁场 B=μ0I/(2πr)，根是 x=[−b±√(b²−4ac)]/(2a)。'))
     for (const words of ['B=μ0I/(2πr)', 'μ0I', '2πr', '√(b²−4ac)', 'b²−4ac']) expect(findSnippet(units, words), words).not.toBeNull()
   })
-  it('摸底这份说明也要求公式写在 $ 里', () => {
+  // issue 120：论文课的小测，题目里单独的 ∇u 和选项里的整条
+  it.each([
+    ['速度梯度 ∇u 应如何重构？', '速度梯度 $∇u$ 应如何重构？'], ['∇u = Gρu − u⊗Gρ', '$∇u = Gρu - u⊗Gρ$'], ['∇p = 0', '$∇p = 0$'], ['A⊗B = C', '$A⊗B = C$'],
+    ['把 ∂u/∂t 和 u·∇u 加起来', '把 $∂u/∂t$ 和 $u\\cdot ∇u$ 加起来'], ['the gradient ∇u of the velocity', 'the gradient $∇u$ of the velocity'], ['∇²φ', '$∇^{2}φ$'],
+  ])('梯度、偏导、张量积：%s', (written, shown) => {
+    expect(dollared(written)).toBe(shown)
+    expect(dollared(shown)).toBe(shown)
+    expect(failed(shown)).toEqual([])
+  })
+  it.each(['∇ 是梯度算子', '∂ 读作偏', '(≧∇≦)', '真好（≧∇≦）a', '⊗ B 向里', '⊙ 出纸面    ⊗ 入纸面'])('%s 只是提到记号，不动', (text) => {
+    expect(dollared(text)).toBe(text)
+  })
+  it('摸底和小测的说明都要求公式写在 $ 里', () => {
     expect(REVIEW_PROTOCOL).toContain('$B=\\mu_0 I/(2\\pi r)$')
+    expect(COURSE_PROTOCOL).toContain('\\mathbf{G}_{\\rho u}')
   })
 })
