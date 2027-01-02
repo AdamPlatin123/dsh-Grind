@@ -119,23 +119,14 @@ export class Study {
     }
   }
 
-  /** 置顶、改名、改分类、收起来。不算学过一次，排在哪里不变。 */
-  async arrange(sessionId: string, { title, subject, pinned, away }: Arrange): Promise<void> {
+  /** 置顶、改名、收起来。不算学过一次，排在哪里不变。 */
+  async arrange(sessionId: string, { title, pinned, away }: Arrange): Promise<void> {
     const before = this.#recordOf(sessionId)
     if (!before) return
-    const next = {
-      title: title === null ? undefined : title ?? before.title,
-      subject: subject === null ? undefined : subject ?? before.subject,
-      pinned: pinned ?? before.pinned,
-      away: away ?? before.away,
-    }
+    const next = { title: title === null ? undefined : title ?? before.title, pinned: pinned ?? before.pinned, away: away ?? before.away }
     const record: StudyRecord = {
       v: 1, sessionId, mode: before.mode, openedAt: before.openedAt,
-      ...(next.title === undefined ? {} : { title: next.title }),
-      ...(next.subject === undefined ? {} : { subject: next.subject }),
-      ...(next.pinned ? { pinned: true } : {}),
-      ...(next.away ? { away: true } : {}),
-      ...(before.deletedAt ? { deletedAt: before.deletedAt } : {}),
+      ...(next.title === undefined ? {} : { title: next.title }), ...(next.pinned ? { pinned: true } : {}), ...(next.away ? { away: true } : {}), ...(before.deletedAt ? { deletedAt: before.deletedAt } : {}),
     }
     this.#records.set(sessionId, record)
     await this.#save(record)

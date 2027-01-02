@@ -56,7 +56,7 @@ const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/quantity-names', 'lecture/f
 CLIENT_MODEL_FILES.push('lecture/moving', 'course/work', 'circuit/plan', 'circuit/drawn', 'circuit/solve', 'circuit/lesson', 'circuit/steps')
 CLIENT_MODEL_FILES.push('lecture/physics/analog', 'lecture/chalk/quantity', 'lecture/ware', 'lecture/scene-check', 'lecture/scene-view', 'lecture/found', 'lecture/forked')
 CLIENT_MODEL_FILES.push(...readdirSync(join(SRC,'model/lecture/chalk')).filter(f=>f.endsWith('.ts')).map(f=>'lecture/chalk/'+f.slice(0,-3)))
-CLIENT_MODEL_FILES.push('subjects', 'lecture/order', 'lecture/board-through', 'lecture/bonds', 'lecture/bring', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'sums/calculus', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips', 'course/figure', 'course/picks', 'course/shared', 'lecture/jots-limits', 'course/gauge', 'course/sprint', 'course/already', 'lecture/solid', 'tts-types', 'voice-packs', 'symbol-keys', 'voices/kind', 'voices/kinds', 'voices/kinds-cn', 'voices/kinds-abroad', 'voices/kinds-home')
+CLIENT_MODEL_FILES.push('lecture/order', 'lecture/board-through', 'lecture/bonds', 'lecture/bring', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'sums/calculus', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips', 'course/figure', 'course/picks', 'course/shared', 'lecture/jots-limits', 'course/gauge', 'course/sprint', 'course/already', 'lecture/solid', 'tts-types', 'voice-packs', 'symbol-keys', 'voices/kind', 'voices/kinds', 'voices/kinds-cn', 'voices/kinds-abroad', 'voices/kinds-home')
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []

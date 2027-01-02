@@ -59,7 +59,6 @@ beforeEach(() => {
         const current = server[id]!
         server[id] = arranged(current, {
           title: change.title === null ? undefined : change.title ?? current.title,
-          subject: change.subject === null ? undefined : change.subject ?? current.subject,
           pinned: change.pinned ?? current.pinned,
           away: change.away ?? current.away,
           deletedAt: current.deletedAt,
@@ -311,41 +310,6 @@ describe('home page', () => {
     })
     expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('RAG 工作原理')
     expect(posts.map(({ path, body: { sessionId: _, ...change } }) => ({ path, change }))).toEqual([{ path: 'study/arrange', change: { title: 'RAG 工作原理' } }])
-  })
-
-  it('以前学过的按分类出标签页，能切标签看全那一类，也能手动改分类并改回自动', async () => {
-    server = {
-      ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`m${i}`, topic(`m${i}`, `导数 ${i}`)])),
-      h: topic('h', '罗马共和国'),
-      u: topic('u', 'https://example.com/notes'),
-    }
-    const home = await render(<Home />)
-    const tabs = () => [...home.querySelectorAll<HTMLElement>('[data-dt2-tab]')].map((el) => el.dataset.dt2Tab)
-    // 网址带 https，自动认成「网络」
-    expect(tabs()).toEqual(['all', 'math', 'history', 'network'])
-    // 点数学标签：只看数学，并一次展开全部 6 条
-    await press($(home, '[data-dt2-tab="math"]'))
-    expect([...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-subject]')].map((el) => el.dataset.dt2Subject)).toEqual(['math'])
-    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(6)
-    // 键盘右键切到历史
-    await act(async () => { $(home, '[data-dt2-tab="math"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
-    expect($(home, '[data-dt2-tab="history"]').getAttribute('aria-selected')).toBe('true')
-    // 回到全部，把网址手动分到人工智能，再改回自动
-    await press($(home, '[data-dt2-tab="all"]'))
-    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
-    await press($(home, '[data-dt2-subject-pick="ai"]'))
-    expect(tabs()).toContain('ai')
-    expect($(home, '.dt2-shelf [data-dt2-subject="ai"]').textContent).toContain('https://example.com/notes')
-    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
-    await press($(home, '[data-dt2-subject-pick="auto"]'))
-    expect(tabs()).not.toContain('ai')
-    expect($(home, '.dt2-shelf [data-dt2-subject="network"]').textContent).toContain('https://example.com/notes')
-    // 在某一个标签里把唯一的课挪走后，自动回到「全部」
-    await press($(home, '[data-dt2-tab="network"]'))
-    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
-    await press($(home, '[data-dt2-subject-pick="ai"]'))
-    expect($(home, '[data-dt2-tab="all"]').getAttribute('aria-selected')).toBe('true')
-    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ subject: 'ai' }, { subject: null }, { subject: 'ai' }])
   })
 
   it('课程页上能直接改课件名，顶栏和书架用的标题跟着一起变', async () => {

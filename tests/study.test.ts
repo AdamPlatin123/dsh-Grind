@@ -191,23 +191,6 @@ describe('学习模式', () => {
     expect((await again.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'nobody', pinned: true })).status).toBe(404)
   })
 
-  it('手动改分类存得住，设成 null 改回自动认，乱写的拒绝', async () => {
-    const first = await boot()
-    await first.agent('a')
-    await first.call(...lecture('a', 'https://example.com/post'))
-    const topic = async (it = first) => (await it.call(`${STUDY_PREFIX}/topic?sessionId=a`)).body.topic
-    const arrange = (change: Record<string, unknown>, it = first) => it.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'a', ...change })
-    await arrange({ subject: 'ai' })
-    expect(await topic()).toMatchObject({ subject: 'ai' })
-    await first.stop()
-    const again = await boot({ dir: first.root })
-    await again.agent('a')
-    expect(await topic(again)).toMatchObject({ subject: 'ai' })
-    await arrange({ subject: null }, again)
-    expect(await topic(again)).not.toHaveProperty('subject')
-    expect((await arrange({ subject: 'nope' }, again)).status).toBe(400)
-  })
-
   it('讲课记录打不开时，诊断照常能用', async () => {
     const { agent, call, sees, routes } = await boot({ broken: 'wblecture' })
     const a = await agent('a')

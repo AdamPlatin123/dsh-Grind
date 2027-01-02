@@ -4,9 +4,6 @@
  */
 import type { ReactNode } from 'react'
 
-import type { Subject } from '../../model/study.js'
-export type { Subject }
-
 import ai from './art/ai.webp'
 import art from './art/art.webp'
 import astronomy from './art/astronomy.webp'
@@ -35,6 +32,10 @@ import stats from './art/stats.webp'
 
 /** 和画里那块底色同一支颜色，用在画的周围（见 `styles.ts` 的 ART）。 */
 type Palette = 'sea' | 'coral' | 'sun' | 'leaf' | 'slate'
+export type Subject =
+  | 'math' | 'stats' | 'ai' | 'code' | 'hardware' | 'network' | 'engineering'
+  | 'physics' | 'astronomy' | 'chemistry' | 'biology' | 'medicine' | 'geography' | 'psychology'
+  | 'economy' | 'business' | 'history' | 'law' | 'philosophy' | 'language' | 'art' | 'music' | 'sport' | 'life' | 'other'
 type Picture = readonly [words: RegExp, src: string, palette: Palette, subject: Subject]
 
 /**
@@ -70,19 +71,17 @@ const PICTURES: readonly Picture[] = [
 ]
 const OTHER: Picture = [/^/, other, 'sea', 'other']
 const pictureOf = (title: string): Picture => PICTURES.find(([words]) => words.test(title)) ?? OTHER
-const BY_SUBJECT: Partial<Record<Subject, Picture>> = Object.fromEntries([...PICTURES].reverse().map((pic) => [pic[3], pic]))
-const pickPicture = (title: string, subject?: Subject): Picture => (subject !== undefined ? BY_SUBJECT[subject] ?? OTHER : pictureOf(title))
 
-export const paletteOf = (title: string, subject?: Subject): Palette => pickPicture(title, subject)[2]
+export const paletteOf = (title: string): Palette => pictureOf(title)[2]
 export const subjectOf = (title: string): Subject => pictureOf(title)[3]
 
 /** 存成文件的课自己带着那一张封面，别的画不在文件里。 */
 let own: string | undefined
 export const provideCover = (src: string): void => { own = src }
-export const coverOf = (title: string, subject?: Subject): string => own ?? pickPicture(title, subject)[1]
+export const coverOf = (title: string): string => own ?? pictureOf(title)[1]
 
 /** `draw`：第一次出现时像刚印出来一样，从上往下露出来。 */
-export function Cover({ title, subject, draw = false, className = '' }: { readonly title: string; readonly subject?: Subject | undefined; readonly draw?: boolean; readonly className?: string }): ReactNode {
-  const palette = paletteOf(title, subject)
-  return <span className={`dt2-art dt2-art-${palette}${draw ? ' dt2-art-draw' : ''} ${className}`} aria-hidden="true"><img src={coverOf(title, subject)} alt="" draggable={false} /></span>
+export function Cover({ title, draw = false, className = '' }: { readonly title: string; readonly draw?: boolean; readonly className?: string }): ReactNode {
+  const palette = paletteOf(title)
+  return <span className={`dt2-art dt2-art-${palette}${draw ? ' dt2-art-draw' : ''} ${className}`} aria-hidden="true"><img src={coverOf(title)} alt="" draggable={false} /></span>
 }

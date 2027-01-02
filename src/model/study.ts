@@ -14,25 +14,15 @@ import type { LectureSummary } from './lecture/guide.js'
 import type { LectureView } from './lecture/types.js'
 import { LocaleSchema, SAFE_KEY } from './schema.js'
 import type { Locale } from './schema.js'
-import { SUBJECTS } from './subjects.js'
-import type { Subject } from './subjects.js'
-
-export { SUBJECTS }
-export type { Subject }
 
 export const StudyModeSchema = z.enum(['teach', 'review', 'course'])
 export type StudyMode = z.infer<typeof StudyModeSchema>
-
-export const SubjectSchema = z.enum(SUBJECTS)
 
 /** 每个对话记一条：现在是哪种模式，上次什么时候学的。 */
 export const StudyRecordSchema = z.object({
   v: z.literal(1), sessionId: z.string().regex(SAFE_KEY), mode: StudyModeSchema, openedAt: z.string(),
   /** 学习者自己起的名字；没有就用当时说的那句。 */
-  title: z.string().min(1).max(120).optional(),
-  /** 学习者自己选的分类；没有就按标题自动认。 */
-  subject: SubjectSchema.optional(),
-  pinned: z.boolean().optional(), away: z.boolean().optional(),
+  title: z.string().min(1).max(120).optional(), pinned: z.boolean().optional(), away: z.boolean().optional(),
   /** 学习者什么时候删掉的。删掉的先留着，过了 `KEEP_DAYS` 天才真的没有。 */
   deletedAt: z.string().optional(),
   /** 正从这个对话搬过来，`carried` 是抄齐了。搬完两个都去掉。 */
@@ -63,8 +53,6 @@ export interface StudyTopic {
   readonly title: string
   /** 改过名时，原来的那句。 */
   readonly original?: string
-  /** 学习者自己选的分类；没有就按标题自动认。 */
-  readonly subject?: Subject
   readonly pinned?: boolean
   /** 收起来了：不摆在主页外面，什么都没删。 */
   readonly away?: boolean
@@ -89,28 +77,15 @@ function summarizeCourse({ course, phase, lessons, next }: CourseView): CourseSu
   }
 }
 
-/** 学习者能自己改的几样。`title` 为 null 就是用回原来的名字，`subject` 为 null 就是改回自动认。 */
-export const ArrangeSchema = z.object({
-  title: z.string().trim().min(1).max(120).nullable().optional(),
-  subject: SubjectSchema.nullable().optional(),
-  pinned: z.boolean().optional(),
-  away: z.boolean().optional(),
-})
+/** 学习者能自己改的几样。`title` 为 null 就是用回原来的名字。 */
+export const ArrangeSchema = z.object({ title: z.string().trim().min(1).max(120).nullable().optional(), pinned: z.boolean().optional(), away: z.boolean().optional() })
 export type Arrange = z.infer<typeof ArrangeSchema>
 
-/** 套上学习者自己的整理：名字、分类、置顶、收起来、删掉。 */
-export function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'subject' | 'pinned' | 'away' | 'deletedAt'> | undefined): StudyTopic {
-  const { original = topic.title, subject: _, pinned: __, away: ___, deletedAt: ____, ...rest } = topic
+/** 套上学习者自己的整理：名字、置顶、收起来、删掉。 */
+export function arranged(topic: StudyTopic, record: Pick<StudyRecord, 'title' | 'pinned' | 'away' | 'deletedAt'> | undefined): StudyTopic {
+  const { original = topic.title, pinned: _, away: __, deletedAt: ___, ...rest } = topic
   const own = record?.title !== undefined && record.title !== original
-  return {
-    ...rest,
-    title: own ? record.title! : original,
-    ...(own ? { original } : {}),
-    ...(record?.subject ? { subject: record.subject } : {}),
-    ...(record?.pinned ? { pinned: true } : {}),
-    ...(record?.away ? { away: true } : {}),
-    ...(record?.deletedAt ? { deletedAt: record.deletedAt } : {}),
-  }
+  return { ...rest, title: own ? record.title! : original, ...(own ? { original } : {}), ...(record?.pinned ? { pinned: true } : {}), ...(record?.away ? { away: true } : {}), ...(record?.deletedAt ? { deletedAt: record.deletedAt } : {}) }
 }
 
 export function summarizeTopic(input: {
