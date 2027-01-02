@@ -1,6 +1,6 @@
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain';
 import type { Jot, JotChange } from '../../model/lecture/jots.js';
-import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Segment, Step, ToldLine } from '../../model/lecture/types.js';
+import type { AskFollowMove, Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Segment, Step, ToldLine } from '../../model/lecture/types.js';
 export declare const DOMAIN_NAME = "wblecture";
 declare const domainDef: {
     name: string;
@@ -136,6 +136,11 @@ export declare class LectureStore {
         view: LectureView;
         owed: boolean;
     }>;
+    /**
+     * 追问题只挂在原题上，不新建一节课或一次小考。开放、作答、跳过都排进同一个写队列；
+     * 相同请求重试是幂等的，答案和正确性不信任客户端传来的判断。
+     */
+    setFollowup(sessionId: string, id: string, move: AskFollowMove): Promise<LectureView>;
     /** 叫不到导师来专门补：还是说备好的那一句，不让学习者干等。没备的就没办法。 */
     sayPrepared(sessionId: string, id: string): Promise<LectureView>;
 }

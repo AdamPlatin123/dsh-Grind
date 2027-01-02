@@ -50,6 +50,26 @@ describe('走真的接口和工具', () => {
     return it
   }
 
+  it('排课工具把可选栏的空占位当作省略，保留真正的加课和替换目标', async () => {
+    const h = await start('long')
+    await h.use(h.a, 'course_ask', QUESTIONS)
+    const { view } = await h.post('/basics', { answers: BASICS })
+    await h.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    const plan = (args: object) => h.use(h.a, 'course_plan', { note: '按顺序排', after: '', instead_of: [], ...args })
+    const first = { ...lesson('极限'), exam: [], ask: '', unit: '', depth: null, pages: null, blocks: null }
+    await expect(plan({ lessons: [{ ...first, title: '' }] })).rejects.toThrow('lesson 1 title')
+    await expect(plan({ lessons: [] })).rejects.toThrow('lessons')
+    await expect(plan({ instead_of: ['bad'], lessons: [first] })).rejects.toThrow('instead_of[0]')
+    await expect(plan({ lessons: [{ ...first, exam: ['t1'] }] })).rejects.toThrow('no past papers')
+    expect(await plan({ lessons: [first] })).toMatchObject({ rev: 1, lessons: [{ id: 'l1' }] })
+    expect(first.exam).toEqual([])
+    expect(await plan({ after: 'l1', instead_of: '[]', lessons: JSON.stringify([{ ...lesson('导数'), exam: null }]) })).toMatchObject({ added: [{ id: 'l2' }] })
+    expect(await plan({ after: null, instead_of: ['l2'], lessons: [lesson('微分')] })).toMatchObject({ added: [{ id: 'l3' }] })
+    const { lessons } = (await h.post('/way', { way: 'direct' })).view
+    expect(lessons.map(({ id }) => id)).toEqual(['l1', 'l3'])
+    expect(lessons[0]!.exam).toBeUndefined()
+  })
+
   it('加了一次又一次，早就过了 60 节也行；别的课一个字不变，只报新加的', async () => {
     const it = await learning(58)
     const before = (await it.post('/way', { way: 'direct' })).view.lessons

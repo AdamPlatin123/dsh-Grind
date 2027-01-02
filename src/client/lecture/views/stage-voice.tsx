@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Locale } from '../../../model/lecture/types.js'
 import { launchVoiceFixSession } from '../../tts/dialog.js'
 import { problemOf } from '../../tts/sample.js'
-import { endpointName, ensureGptSovitsReady, openVoiceSettings, setVoiceBlocking } from '../../tts/store.js'
+import { computedHere, endpointName, ensureGptSovitsReady, openVoiceSettings, setVoiceBlocking, wakeGptSovits } from '../../tts/store.js'
 import { Icon } from '../../ui/icons.js'
 import { PASSING } from '../cloud-voice.js'
 import type { LecturePlayer } from '../player.js'
@@ -32,13 +32,15 @@ export interface StageVoice {
   readonly speak: (text: string, rate: number, onEnd: () => void, ahead?: string) => () => void
 }
 
-export function useStageVoice({ player, want, choice, sound, shared, failed }: {
+export function useStageVoice({ player, want, choice, sound, shared, early, failed }: {
   readonly player: LecturePlayer
   /** 这堂课用哪种语言讲。课还没拿到就是空的。 */
   readonly want: Locale | undefined
   readonly choice: string
   readonly sound: boolean
   readonly shared: boolean
+  /** 这堂课多半马上要听：GPT-SoVITS 先在后台启动。听完了回来翻的、存成文件的不用。 */
+  readonly early: boolean
   /** 播放器念到一半发现没声音，从这里说。 */
   readonly failed: { current: () => void }
 }): StageVoice {
@@ -75,8 +77,9 @@ export function useStageVoice({ player, want, choice, sound, shared, failed }: {
     const now = bound.current
     if (now?.locale !== want || now.choice !== choice) {
       const mine = (turn.current += 1)
+      const here = await computedHere(choice)
       const voice = await chosenVoice(want, choice, complain, {
-        warmed,
+        warmed, here,
         onStatus: (status) => {
           if (status === 'ready') { setVoiceBlocking(null); setTrouble(null) }
           else setVoiceBlocking(copy.gptsovitsStarting, () => { void standIn() }, copy.skipStarting)
@@ -109,6 +112,12 @@ export function useStageVoice({ player, want, choice, sound, shared, failed }: {
     if (bound.current?.standIn) bound.current = null
     return bind(true, true)
   }
+  /** 声音先备着，服务在后台启动；起来了就开始备开头几句。中间换了声音、点了「先用电脑自带的」，就不管它了。 */
+  const wake = async (): Promise<void> => {
+    await bind(false)
+    const mine = turn.current
+    if (await wakeGptSovits(choice) && mine === turn.current) await bind(false, true)
+  }
   const renew = (): void => { bound.current = null; restUntil.current = 0; turn.current += 1 }
 
   failed.current = () => { bound.current = bound.current && { ...bound.current, voice: undefined, told: true }; mute() }
@@ -116,8 +125,10 @@ export function useStageVoice({ player, want, choice, sound, shared, failed }: {
   useEffect(() => {
     renew()
     setTrouble(null)
-    if (sound) void bind(false)
+    if (sound) void (early && want && choice.startsWith('gptsovits:') ? wake() : bind(false))
     else player.setVoice(silentVoice)
+    // 走了就不再备：迟到的声音交不到播放器手上
+    return () => { turn.current += 1 }
   }, [want, sound, choice, player])
 
   return {

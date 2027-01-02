@@ -3,7 +3,7 @@
  * 所有主题都在这里，正在学的也在，免得点过一次就换了地方。能按学没学完筛、能搜；每个主题能置顶、改名、收起来。收起来只是不摆在外面，什么都不会删；真要删的先进「最近删除」。
  */
 import type { KeyboardEvent, ReactNode } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { isDone } from '../../model/done.js'
 import type { StudyTopic } from '../../model/study.js'
@@ -72,17 +72,20 @@ export function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly
 
 export function RenameInput({ topic, onClose }: { readonly topic: StudyTopic; readonly onClose: () => void }): ReactNode {
   const copy = useStudyText()
-  const save = (title: string): void => {
+  const settled = useRef(false)
+  const finish = (commit: boolean, title = ''): void => {
+    if (settled.current) return
+    settled.current = true
     onClose()
     // 清空就是用回原来的名字
-    if (title.trim() !== topic.title) void arrange(topic.sessionId, { title: title.trim() || null })
+    if (commit && title.trim() !== topic.title) void arrange(topic.sessionId, { title: title.trim() || null })
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === 'Enter') save(event.currentTarget.value)
-    if (event.key === 'Escape') onClose()
+    if (event.key === 'Enter') { event.preventDefault(); finish(true, event.currentTarget.value) }
+    if (event.key === 'Escape') { event.preventDefault(); finish(false) }
   }
-  return <input className="dt2-input" autoFocus aria-label={copy.rename} maxLength={120} defaultValue={topic.title} placeholder={topic.original} onKeyDown={onKeyDown} onBlur={(event) => save(event.currentTarget.value)} />
+  return <input className="dt2-input" autoFocus aria-label={copy.rename} maxLength={120} defaultValue={topic.title} placeholder={topic.original} onKeyDown={onKeyDown} onBlur={(event) => finish(true, event.currentTarget.value)} />
 }
 
 function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
@@ -100,7 +103,10 @@ function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
         <span className="dt2-topic-at">{progressText(copy, topic)}</span>
         <time dateTime={topic.lastAt}>{whenText(copy, locale, topic.lastAt)}</time>
       </button>
-      <Menu topic={topic} onRename={() => setNaming(true)} />
+      <div className="dt2-topic-actions">
+        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-topic-edit" data-dt2-action="rename" aria-label={copy.rename} title={copy.rename} onClick={() => setNaming(true)}><Icon name="edit" size={16} /></button>
+        <Menu topic={topic} onRename={() => setNaming(true)} />
+      </div>
     </li>
   )
 }

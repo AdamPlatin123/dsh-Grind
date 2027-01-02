@@ -20,6 +20,11 @@ function Desk({ hand = false }: { readonly hand?: boolean }): ReactNode {
       <div className="dt2-lab-below"><input type="range" /></div>
     </section>
     <div className="dt2-wb-note"><div className="dt2-wb-line"><div className="dt2-wb-line-body"><span data-u="0">板书</span></div></div></div>
+    <div className="dt2-wb-said"><div className="dt2-wb-spoken dt2-wb-line"><div className="dt2-wb-line-body"><span data-u="0">讲解</span></div></div></div>
+    <div className="dt2-wb-marked dt2-wb-derive-card"><ol className="dt2-wb-derive">
+      <li data-on=""><span className="dt2-math"><span>2x + x</span></span></li>
+      <li data-on=""><span className="dt2-math">= 3x</span><span className="dt2-wb-why">合并同类项</span></li>
+    </ol></div>
   </div></div></div>
 }
 const cleanup = (): void => { act(() => root?.unmount()); root = undefined; document.body.replaceChildren() }
@@ -80,6 +85,15 @@ it.each([
   ['.dt2-lab input', 0],
   ['.dt2-wb-line-body', 80],
   ['[data-u]', 0],
+  ['.dt2-wb-said', 80],
+  ['.dt2-wb-spoken', 80],
+  ['.dt2-wb-said .dt2-wb-line-body', 80],
+  ['.dt2-wb-said [data-u]', 0],
+  ['.dt2-wb-derive-card', 80],
+  ['.dt2-wb-derive', 80],
+  ['.dt2-wb-derive li', 80],
+  ['.dt2-wb-derive .dt2-math span', 0],
+  ['.dt2-wb-derive .dt2-wb-why', 0],
 ] as const)('静态图形和留白能起拖，控件和可选文字仍可操作（%s）', (selector, distance) => {
   const el = desk()
   expect(drag(el, -80, 'mouse', el.querySelector(selector)!)).toBe(distance)

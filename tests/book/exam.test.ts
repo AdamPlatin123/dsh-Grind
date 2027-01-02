@@ -153,6 +153,7 @@ describe('学习者挑', () => {
     await it.post('/exam/pick', { topics: ['t1', 't2'] })
     await it.post('/gauge/skip')
     await expect(it.use(it.a, 'course_plan', plan(['t1']))).rejects.toThrow('no lesson covers t2')
+    await expect(it.use(it.a, 'course_plan', plan(['t1'], []))).rejects.toThrow('no lesson covers t2')
     await expect(it.use(it.a, 'course_plan', plan(['t1'], ['t2'], ['t3']))).rejects.toThrow('left topic t3 out')
     await it.use(it.a, 'course_plan', plan(['t1'], ['t2']))
     const [first, second] = (await it.now()).lessons

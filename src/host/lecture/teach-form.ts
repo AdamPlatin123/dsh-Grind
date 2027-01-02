@@ -100,6 +100,16 @@ export function teachParameters(): ToolDefinition['parameters'] {
           point: '1-based point.',
           replies: 'One reply per option in order, then a skip reply. Close both ask and step.',
         })
+        // 收的时候放宽，写坏一条只丢一条；给导师看的格式要写全，空着它就不写
+        if (action.properties?.fixes) action.properties.fixes = {
+          description: 'For graded questions: one for the likeliest wrong option.', type: 'array', items: { type: 'object', additionalProperties: true, properties: {
+            for: { description: 'Wrong option, copied.', type: 'string' },
+            follow: { description: 'Fresh question on the same mistake.', type: 'object', additionalProperties: true, properties: {
+              question: { type: 'string' }, options: { type: 'array', items: { type: 'string' } }, answer: { description: 'Copied from options.', type: 'string' },
+              replies: { description: 'As above.', type: 'array', items: { type: 'string' } },
+            } },
+          } },
+        }
     }
   }
   return { ...form }

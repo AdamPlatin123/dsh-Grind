@@ -8,6 +8,7 @@ export const ASK_STYLES = `
 .dt2-wb-fast { position: absolute; z-index: 5; top: 14px; left: 50%; translate: -50% 0; margin: 0; padding: 6px 14px; border-radius: 999px; background: rgb(20 24 40 / 0.78); color: #fff; font-size: 13px; pointer-events: none; white-space: nowrap; }
 .dt2-wb-stage[data-fast] { user-select: none; -webkit-user-select: none; }
 .dt2-wb-options { display: grid; gap: inherit; }
+.dt2-wb-followup { display: grid; gap: 8px; } .dt2-wb-followup > p { margin: 0; } .dt2-wb-followup > .dt2-btn { justify-self: start; }
 .dt2-wb-options[data-pair] { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, 250px)), 1fr)); }
 /* 过一遍的课多出快点、慢点、来一道：和播放键放一排，不把上面的图顶掉一截。别的按钮只留小图，腾出地方 */
 .dt2-wb-dock:has(.dt2-wb-quick) { width: min(820px, calc(100% - 32px)); } .dt2-wb-bar:has(.dt2-wb-quick) .dt2-wb-hand-label { display: none; }
@@ -61,4 +62,16 @@ export const ASK_STYLES = `
 .dt2-wb-closed-note { margin: 0; color: var(--dt2-muted); font-size: 12px; line-height: 1.5; text-align: center; }
 .dt2-wb-closed .dt2-wb-ask { animation: dt2-arrive 420ms var(--dt2-spring) both; }
 .dt2-wb-peek { align-self: flex-start; min-height: 32px; padding: 0 12px; border-radius: 99px; font-size: 13px; }
+/* 举手提问的原话和导师回应摆在一起 */
+.dt2-wb-answer-by { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 100%; }
+.dt2-wb-asked { display: flex; flex-direction: column; gap: 8px; min-width: 0; max-width: min(100%, 760px); padding: 10px 14px 11px; border-radius: 4px 16px 16px 16px; background: var(--dt2-hover); box-shadow: inset 0 0 0 1px var(--dt2-line-soft); font-family: var(--dsw-font-family, system-ui); font-size: max(14px, 0.9em); line-height: 1.6; }
+.dt2-wb-asked-item { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; max-width: 100%; }
+.dt2-wb-asked-item + .dt2-wb-asked-item { padding-top: 8px; border-top: 0.5px solid var(--dt2-line); }
+.dt2-wb-asked-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; max-width: 100%; }
+.dt2-wb-asked-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--dt2-amber-ink); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.dt2-wb-asked-tag > svg { flex: none; }
+.dt2-wb-asked-text { margin: 0; color: var(--dt2-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dt2-wb-answer-head .dt2-wb-asked .dt2-wb-caught { min-height: 24px; padding: 2px 8px; font-size: 12px; }
+.dt2-wb-answer-head .dt2-wb-asked span.dt2-wb-caught { cursor: default; }
+.dt2-wb-answer-head .dt2-wb-asked span.dt2-wb-caught:hover { background: var(--dt2-amber-tint); }
 `

@@ -34,13 +34,27 @@ import { wantsWork } from '../../model/course/work.js'
 import { reviewed } from './work.js'
 import { WORK_DESCRIPTION } from './work-protocol.js'
 
+/** 有的模型用空值占住可选栏：空着就当没写。必填的照样要填，写了的照样查。 */
+function unpadded(plan: Record<string, unknown>): Record<string, unknown> {
+  const without = (from: object, optional: readonly string[]) => Object.fromEntries(Object.entries(from).filter(([key, value]) =>
+    !(optional.includes(key) && (value === null || value === '' || (Array.isArray(value) && value.length === 0)))))
+  const { lessons } = plan
+  return { ...without(plan, ['after', 'instead_of']), ...(Array.isArray(lessons) ? { lessons: lessons.map((lesson: unknown) =>
+    (lesson && typeof lesson === 'object' && !Array.isArray(lesson) ? without(lesson, ['en', 'ask', 'unit', 'pages', 'exam', 'depth', 'blocks']) : lesson)) } : {}) }
+}
+
 /** 有的模型会把整个数组写成一段 JSON 文字，先还原再查。 */
 function read<T>(schema: z.ZodType<T>, raw: unknown): T {
-  const plain = typeof raw === 'object' && raw !== null ? Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, unwrap(value)])) : raw
+  let plain = raw
+  if (typeof raw === 'object' && raw !== null) {
+    const fields = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, unwrap(value)]))
+    plain = Object.is(schema, PlanArgsSchema) ? unpadded(fields) : fields
+  }
   const parsed = schema.safeParse(plain)
   if (parsed.success) return parsed.data
   const problems = parsed.error.issues.slice(0, 8).map((issue) => {
     const [root, index, ...rest] = issue.path
+    if (root === 'instead_of' && typeof index === 'number') return `- instead_of[${index}]: ${issue.message}`
     const where = typeof index === 'number' ? `${root === 'lessons' ? 'lesson' : root === 'topics' ? 'topic' : root === 'missed' ? 'missed' : root === 'blocks' ? 'block' : 'question'} ${index + 1}${rest.length ? ` ${rest.join('.')}` : ''}` : issue.path.join('.') || 'arguments'
     return `- ${where}: ${issue.message}`
   })

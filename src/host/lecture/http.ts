@@ -19,6 +19,9 @@ import type { Waits, Wake, WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
 import type { LectureStore } from './store.js'
 
+/** 白板上「你的提问」显示的就是这一份。太长记不全的，末尾留个省略号，不让人以为只问了半句。 */
+const asAsked = (text: string): string => { const line = text.replace(/\s+/g, ' ').trim(); return line.length > QUESTION_MAX ? `${line.slice(0, QUESTION_MAX - 1)}…` : line }
+
 export const API_PREFIX = '/diagnostic-tutor/lecture'
 const MAX_BODY = 64 * 1024
 
@@ -54,6 +57,11 @@ const Start = Session.extend({ topic: z.string().trim().min(1).max(300), backgro
 const SetCursor = Session.extend({ cursor: CursorSchema, rate: z.number().min(0.25).max(4).optional() })
 const Anchor = Session.extend({ segmentId: z.string().regex(SAFE_KEY), anchor: z.string().max(160) })
 const Reply = Session.extend({ segmentId: z.string().regex(SAFE_KEY), text: z.string().trim().min(1).max(2000).nullable() })
+const Follow = z.union([
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('open') }),
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('answer'), reply: z.string().trim().min(1).max(120) }),
+  Session.extend({ segmentId: z.string().regex(SAFE_KEY), act: z.literal('skip') }),
+])
 const MakeGuess = Session.extend({ segmentId: z.string().regex(SAFE_KEY), target: z.string().regex(SAFE_KEY), guess: z.array(z.number()).max(60).nullable() })
 /** `known`：问的是已经记下来的事（猜偏的图、小测里答错的题），下课的清单里不再多记一处。 */
 const Place = z.string().regex(boardKey)
@@ -161,12 +169,18 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       if (!owed) return answer(res, await prepare(view))
       answer(res, view, wake(sessionId, mine, responseTo(sessionId, segmentId), true))
     },
+    // 订正练习：只写这道题自己的记录，不叫导师、不碰课程小测。
+    '/followup': async (body, res) => {
+      const parsed = Follow.parse(body)
+      const { sessionId, segmentId, ...move } = parsed
+      answer(res, await store.setFollowup(sessionId, segmentId, move))
+    },
     '/question': async (body, res) => {
       const { sessionId, text, circled, known, point, trial, edit, effort } = Question.parse(body)
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const onBoard = (at: string): boolean => stepAt(store.need(sessionId), at) !== undefined
       const spot = circled && onBoard(circled.at) ? { ...circled, ...(circled.more ? { more: circled.more.filter(({ at }) => onBoard(at)) } : {}) } : undefined
-      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
+      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : asAsked(text), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
       follow.track(view)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''

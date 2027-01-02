@@ -5,8 +5,9 @@
  */
 import { useSyncExternalStore } from 'react'
 
-import { parseVoiceChoice } from '../../model/tts-types.js'
+import { isLocalOrLanHost, parseVoiceChoice } from '../../model/tts-types.js'
 import type { GptSovitsView, OpenAiTtsEndpointView } from '../../model/tts-types.js'
+import { kindOf } from '../../model/voices/kinds.js'
 import { checkGptSovitsReady, fetchTtsState, prepareGptSovits } from './api.js'
 import type { RawVoiceState } from './api.js'
 
@@ -109,6 +110,22 @@ export function cancelVoiceBlocking(): void {
 export function endpointName(choice: string): string | undefined {
   const parsed = parseVoiceChoice(choice)
   return parsed.provider === 'openai' ? state.openai.find((one) => one.id === parsed.endpointId)?.name : undefined
+}
+
+/** 选的服务是不是在自己电脑（或家里另一台电脑）上现算的：不花钱，可以多备几句。转手问别家的、地址在外面的、看不出来的都不算。 */
+export async function computedHere(choice: string): Promise<boolean> {
+  const parsed = parseVoiceChoice(choice)
+  if (parsed.provider !== 'openai') return false
+  if (!state.loaded) await refreshTtsState()
+  const found = state.openai.find((one) => one.id === parsed.endpointId)
+  const kind = found && kindOf(found.kind)
+  if (!found || kind?.where !== 'home' || kind.relay) return false
+  try { return isLocalOrLanHost(new URL(found.baseUrl).hostname) } catch { return false }
+}
+
+/** 一进课堂就在后台把 GPT-SoVITS 叫起来。不挡画面，起不来也不说，回 `false`。没起好就点了播放，宿主会接着等这一次，不另起一个。 */
+export async function wakeGptSovits(choice: string): Promise<boolean> {
+  try { applyRawTtsState(await prepareGptSovits(choice.slice(10))); return true } catch { return false }
 }
 
 /** 用 GPT-SoVITS 的声音前，先把服务叫起来、模型加载好。不想等的可以点掉，那就回 `false`。 */

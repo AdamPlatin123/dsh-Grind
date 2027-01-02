@@ -28,11 +28,12 @@ export declare function nextPages(links: readonly Link[], home: URL, most?: numb
     readonly title: string;
     readonly url: string;
 }[];
-export declare function readSite(link: URL, outer: AbortSignal, { read, spare }?: {
+export declare function readSite(link: URL, outer: AbortSignal, { read, spare, alone }?: {
     readonly read?: Reader; /** 搜索时一起带回来的正文。 */
     readonly spare?: {
         readonly title: string;
         readonly text: string;
-    } | undefined;
+    } | undefined; /** 只读这一页，不顺着链接往下读。 */
+    readonly alone?: boolean;
 }): Promise<Site>;
 //# sourceMappingURL=site.d.ts.map

@@ -4,10 +4,12 @@ import type { Element } from '../../model/lecture/check.js';
 import type { Step } from '../../model/lecture/types.js';
 import type { CourseExam } from '../../model/book/exam.js';
 import type { CourseBook, Span } from '../../model/book/types.js';
+import type { Ask } from '../ask-model.js';
 import type { CourseStore } from '../course/store.js';
 import { Scans } from './scans.js';
 import { hostSeer } from './seer.js';
 import { Books } from './shelf.js';
+import type { WorkspaceListing } from './workspace.js';
 export interface BookSide {
     readonly uploadBytes?: () => number;
     readonly books: Books;
@@ -17,6 +19,10 @@ export interface BookSide {
     readonly examOf: (sessionId: string) => CourseExam | undefined;
     /** 有没有哪门课还带着这一份。 */
     readonly used: (id: string) => boolean;
+    /** 这个 DSH 工作区里能直接导入的文件；工作区不存在就没有。 */
+    readonly workspaceFiles?: (workspaceId: string) => Promise<WorkspaceListing | undefined>;
+    /** 用他平时用的模型问一句。找考纲和往年卷时，请它从搜到的里面挑。 */
+    readonly ask: Ask;
 }
 export declare const bookSide: (ctx: Context, courses: CourseStore, office?: import("./office.js").Office, own?: Parameters<typeof hostSeer>[1], eyes?: import("./eyes.js").Eyes, books?: Books) => BookSide;
 /** 开课和补书时照编号把书找出来，记下名字、目录和勾好的范围。有一本找不到就是 undefined。 */

@@ -3,6 +3,7 @@
  *
  * - 哪一句没拿到，就换电脑自带的声音接着讲，不让课停下来；念到一半断了，也从断的地方接着念。只换那一句，后面的接着试。
  * - 没有账号、余额不够、没设置好的，再试也没用，才一直换下去。
+ * - 在自己电脑上现算的（GPT-SoVITS、Kokoro 这些），一句一句排着队备，正在念的那句先来，不跟它抢显卡。
  * - GPT-SoVITS 头一次要加载模型，等得久一些，同时用 `onStatus('starting')` 说一声；加载好了才提前备后面的，不跟第一句抢显卡和内存。
  */
 import type { CloudVoice } from '../../model/lecture/timing.js'
@@ -28,8 +29,8 @@ const GPTSOVITS_AGAIN_MS = 10_000
 const RESTS_MS = [15_000, 60_000]
 /** 超过这么久没回就提示正在启动 GPT-SoVITS。 */
 const GPTSOVITS_HINT_MS = 1_500
-/** GPT-SoVITS 用的是自己的电脑，不花钱，多备几句；别的按字数收费，学习者中途走了就白花，只备两句。 */
-const GPTSOVITS_PREFETCH = 12
+/** 在自己电脑上现算的不花钱，多备几句；别的按字数收费，学习者中途走了就白花，只备两句。 */
+const HOME_PREFETCH = 12
 const PAID_PREFETCH = 2
 /** 开播或切句后的短暂防抖：连点下一句时避免触发无用预取占住单线程推理锁。 */
 const PREFETCH_DEBOUNCE_MS = 280
@@ -84,14 +85,18 @@ export interface RemoteVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly legacy?: boolean | undefined
   readonly warmed?: boolean | undefined
+  /** 学习者自己接的服务，是在自己电脑上现算的。 */
+  readonly here?: boolean | undefined
   /** 仅在发给远端合成接口前转换朗读文本，不影响字幕进度和本地兜底声音。 */
   readonly read?: ((text: string) => string) | undefined
 }
 
-export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm, read }: RemoteVoiceOptions): Voice {
+export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm, here = false, read }: RemoteVoiceOptions): Voice {
   const isGptSovits = choice.startsWith('gptsovits:')
+  /** 排着队一句一句来。 */
+  const inLine = isGptSovits || here
   const clips = new Map<string, Promise<string>>()
-  let warmed = initiallyWarm ?? !isGptSovits
+  let warmed = initiallyWarm === true || !isGptSovits
   const prefetchQueue: string[] = []
   let prefetching = false
   let pendingPlays = 0
@@ -100,7 +105,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   let missed = 0
   let restUntil = 0
   const off = (): boolean => broken || Date.now() < restUntil
-  const ahead = isGptSovits ? GPTSOVITS_PREFETCH : PAID_PREFETCH
+  const ahead = inLine ? HOME_PREFETCH : PAID_PREFETCH
 
   const cancelPrefetchTimer = (): void => {
     if (prefetchTimer !== undefined) { clearTimeout(prefetchTimer); prefetchTimer = undefined }
@@ -124,7 +129,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
 
   /** 串行预取队列：仅在无当前播放合成任务时后台逐句缓存，避免跟用户当前句抢单线程推理锁。 */
   const drainPrefetch = (): void => {
-    if (prefetching || pendingPlays > 0 || (isGptSovits && !warmed)) return
+    if (prefetching || pendingPlays > 0 || !warmed) return
     while (prefetchQueue.length > 0) {
       const next = prefetchQueue.shift()!
       if (clips.has(next)) continue
@@ -138,7 +143,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   }
 
   const schedulePrefetch = (): void => {
-    if (!isGptSovits || prefetching || pendingPlays > 0 || !warmed || prefetchQueue.length === 0) return
+    if (!inLine || prefetching || pendingPlays > 0 || !warmed || prefetchQueue.length === 0) return
     cancelPrefetchTimer()
     prefetchTimer = setTimeout(() => { prefetchTimer = undefined; drainPrefetch() }, PREFETCH_DEBOUNCE_MS)
   }
@@ -150,7 +155,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
     prepare: (texts) => {
       if (off()) return
       const batch = texts.slice(0, ahead)
-      if (!isGptSovits) {
+      if (!inLine) {
         for (const text of batch) load(text, 'prefetch').catch(() => undefined)
         return
       }
@@ -204,7 +209,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
       }
       const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : choice.startsWith('openai:') ? WAIT_OWN_MS : WAIT_MS
       const late = setTimeout(() => giveUp('busy'), patience)
-      const needsFetch = isGptSovits && !clips.has(text)
+      const needsFetch = inLine && !clips.has(text)
       if (needsFetch) pendingPlays += 1
       const fetched = (): void => {
         if (!needsFetch) return
@@ -263,7 +268,12 @@ function play(url: string, text: string, { rate, from = 0, onStart, onProgress, 
     else if (still > 0 && audio.paused) audio.play().catch(() => undefined)
   }, 1_000)
   const over = (then: () => void) => () => { if (live) { live = false; cancelAnimationFrame(frame); clearInterval(watch); audio.pause(); then() } }
-  audio.onplaying = () => { if (live) { heard(); onStart(); follow() } }
+  // 缓冲或暂停后恢复会再触发 playing，同一句只启动一次进度跟踪。
+  audio.onplaying = () => {
+    if (!live) return
+    audio.onplaying = null
+    heard(); onStart(); follow()
+  }
   audio.onended = over(onEnd)
   audio.onerror = over(fail)
   const begin = (): void => { if (live) audio.play().catch(over(fail)) }

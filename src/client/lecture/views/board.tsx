@@ -1,6 +1,6 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Revise, Segment } from '../../../model/lecture/types.js'
+import type { AskFollowMove, Revise, Segment } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
@@ -15,6 +15,7 @@ import { readBoard } from '../circle/read.js'
 import { readLoose } from '../circle/words.js'
 import { inBox, middle, regionOf, type Dot } from '../circle/shape.js'
 import { activeRow, followPair } from './pair.js'
+import { AnswerHead } from './answer-head.js'
 import { AskCard } from './ask.js'
 import { AskCover, useAskCover } from './ask-cover.js'
 import { BarsCard } from './bars.js'
@@ -34,8 +35,7 @@ import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
 import { lowest, useKeepClear } from './keep-clear.js'
 import { useReadFrom } from './read.js'
-import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
-import type { Row } from './piles.js'
+import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting, type Row } from './piles.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
 import { answerDrawing,alongside } from '../chalk/answered.js'
@@ -64,6 +64,8 @@ export interface BoardProps extends EndProps {
   /** 从这一段重新听。 */
   readonly onHear?: ((segmentId: string) => void) | undefined
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
+  /** 打开、作答或跳过订正追问题。回看、分享和样例没有持久存储，不传。 */
+  readonly onFollowUp?: ((segmentId: string, move: AskFollowMove) => Promise<void>) | undefined
   /** 替学习者举手问一句。没有导师在的地方不给。 */
   readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
   /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
@@ -82,15 +84,14 @@ const SPLIT_WIDTH = 820
 const SPLIT_GAP = 44
 /** 摆在学习者面前的图：太窄了字看不清，就整张缩小；一张图不用撑满整块白板。 */
 const [DESK_GAP, DESK_PAD] = [18, 14]
-const DESK_NATURAL = 430
-const DESK_WIDEST = 620
+const [DESK_NATURAL, DESK_WIDEST] = [430, 620]
 /** 有主图的那一段，图占大一点的那一半。 */
 const MAIN_SHARE = 0.56
 /** 主图上面那一行标题留多高；底下控制条压住白板多少。 */
 const HEAD_ROOM = 72
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
-export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
+export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onFollowUp, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   // 笔记的工具条打开时，底下多压住一条
   const DOCK_LAP = jots?.on ? 108 : 56
@@ -299,7 +300,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
       case 'said': return <div className="dt2-wb-said"><Spoken text={item.action.text} /></div>
-      case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} />
+      case 'ask': return item === gate.item ? null : <AskCard item={item} shared={end.shared === true && (view.hasNext || item.segmentId !== lastGroup)} onReply={onReply} onFollowUp={onFollowUp} />
     }
   }
 
@@ -354,7 +355,6 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
             // 先讲到的放左边，后面几排都照第一排
             const left = rows[0]?.pictures[0] === group.items[0]
             const earlier = two && main && !talk ? earlierOf(groups, index) : []
-            const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const row = ({ notes, pictures }: Row, i: number): ReactNode => {
               const words = <div key="notes" className="dt2-wb-col">{i === 0 && earlier.length > 0 && <Earlier list={earlier} onLook={(at) => turnTo(({ dataset }) => dataset.at === at, true)} />}{items(notes, room)}</div>
               const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={alone(pictures, drawRoom) ? '' : undefined}>{items(pictures, drawRoom)}</div>
@@ -362,12 +362,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
             }
             return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-scene={main ? '' : undefined} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && (
-                <div className="dt2-wb-answer-head">
-                  <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>
-                  {ring && <button type="button" className="dt2-wb-caught" data-dt2-wb-act="look-back" title={copy.circleBack} onClick={() => lookBack(ring)}><Icon name="circle" size={15} /><span>{copy.circleGot} <Line text={ring.circled.words} /></span></button>}
-                </div>
-              )}
+              {group.kind === 'answer' && group.heading && <AnswerHead group={group} rings={rings} onLookBack={lookBack} />}
               {group.heading && !covered && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}

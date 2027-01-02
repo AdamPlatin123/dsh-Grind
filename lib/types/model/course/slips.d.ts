@@ -15,6 +15,8 @@ export interface Slip extends Pictured {
         readonly no: number;
         readonly index: number;
     } | undefined;
+    /** 是答错后的订正追问，不是原来的课堂题。 */
+    readonly followup?: boolean | undefined;
 }
 /** 一个知识点的编号，跨课也认得：`l3:2` 是第 3 节的第 2 个。 */
 export declare const pointKey: (lesson: string, point: number) => string;
@@ -49,5 +51,5 @@ export declare const keepsGoingWrong: ({ slips, recent, since }: Pick<PointTries
 /** 每个知识点的来历。保留历史，连续做对两道新题后开启下一轮。 */
 export declare function pointTries(lessons: readonly PlanLesson[], quizzes: readonly Quiz[], boards: Boards): ReadonlyMap<string, PointTries>;
 /** 一次错，写给导师看。 */
-export declare const slipLine: ({ in: lesson, on, question, chose, right, ...rest }: Slip) => string;
+export declare const slipLine: ({ in: lesson, on, question, chose, right, followup, ...rest }: Slip) => string;
 //# sourceMappingURL=slips.d.ts.map

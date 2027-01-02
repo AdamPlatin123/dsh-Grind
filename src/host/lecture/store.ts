@@ -4,7 +4,6 @@
  */
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
-
 import { LectureSchema, SegmentSchema } from '../../model/lecture/schema.js'
 import { withJots } from '../../model/lecture/jots-limits.js'
 import { JotBookSchema, MOST_JOTS } from '../../model/lecture/jots.js'
@@ -15,14 +14,15 @@ import { discardable, fitsBoard } from './standing.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
+import { fixFor } from '../../model/lecture/ask.js'
+import { advanceFollowup } from './followup.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
 import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
 import { bestOf, halfwayOf, keepAhead, resumeLesson, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
 import { heardEnd } from '../../model/lecture/types.js'
-import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
-
+import type { AskFollowMove, Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 export const DOMAIN_NAME = 'wblecture'
 const domainDef = defineDomain({
   name: DOMAIN_NAME,
@@ -36,21 +36,16 @@ const domainDef = defineDomain({
   },
 })
 type LectureDomain = Domain<typeof domainDef>
-
 import { carryRows } from '../carry.js'
 import type { Carried } from '../carry.js'
-
 export class LectureError extends Error {
   constructor(readonly code: 'not-found' | 'conflict' | 'invalid-input', message: string) { super(message) }
 }
 const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
-
-
 function projectHands(hands: RaisedHand[], repair?: string): Partial<Lecture> {
   const last = hands.at(-1)
   return { hands: last ? hands : undefined, raised: last ? true : undefined, asked: last?.asked, question: last?.question, point: last?.point, mends: last?.mends ?? repair }
 }
-
 /** 在同一个写队列里校验目标。旧回答即使来迟了，也不能顶替刚问的另一题。 */
 function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'replyTo' | 'missed'>) {
   const { hands, written, ids } = pending(before)
@@ -72,26 +67,20 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
   const otherRepair = written.find(s => !targets.has(s.id) && s.repairFor)?.repairFor
   return { replyTo, answered, remaining, otherRepair, owed: replies[0], mends: [...fixes][0] }
 }
-
 export class LectureStore {
   #queue: Promise<unknown> = Promise.resolve()
   /** 每堂课自己的段，按段号排好。主页一次要看几百堂课，不能每堂都把所有课的段翻一遍。段有改动就作废，下次读时重理。 */
   #sorted: Map<string, Segment[]> | undefined
   constructor(private readonly domain: LectureDomain) {}
-
   close(): Promise<void> { return this.domain.close() }
-
   #write<T>(task: () => Promise<T>): Promise<T> {
     const run = this.#queue.then(task, task)
     this.#queue = run.catch(() => undefined)
     return run
   }
-
   has(sessionId: string): boolean { return this.domain.table('lectures').get(sessionId) !== undefined }
-
   /** 单独的一堂课，不含一门课里的各节。 */
   sessionIds(): string[] { return [...this.domain.table('lectures').entries()].map(([id]) => id).filter((id) => splitKey(id).lessonId === undefined) }
-
   /** 这个对话里的白板课都真的删掉，一门课里的每一节也算。 */
   erase(sessionId: string): Promise<void> {
     const own = (key: string): boolean => splitKey(key).sessionId === sessionId
@@ -102,12 +91,10 @@ export class LectureStore {
       await lectures.deleteMany([...lectures.entries()].flatMap(([key]) => (own(key) ? [key] : [])))
     })
   }
-
   /** 这个对话里的白板课，连同一门课里的每一节，照抄到另一个对话名下。 */
   carry(from: string, to: string): Promise<Carried> {
     return this.#write(async () => ({ lectures: await carryRows(this.domain.table('lectures'), from, to), segments: await carryRows(this.#segments, from, to), jots: await carryRows(this.domain.table('jots'), from, to) }))
   }
-
   /** 学习者自己写在白板上的。只给界面看，不进导师读的那份课。 */
   jots(sessionId: string): readonly Jot[] { return this.domain.table('jots').get(sessionId)?.jots ?? [] }
   jot(sessionId: string, change: JotChange): Promise<void> {
@@ -118,7 +105,6 @@ export class LectureStore {
       await this.domain.table('jots').put(sessionId, { sessionId, jots })
     })
   }
-
   #all(sessionId: string): LectureView | undefined {
     const lecture = this.domain.table('lectures').get(sessionId)
     if (!lecture) return undefined
@@ -142,20 +128,17 @@ export class LectureStore {
   async #changed<T>(work: Promise<T>): Promise<T> { try { return await work } finally { this.#sorted = undefined } }
   /** 已经用到的最后一个段号。以前几遍的、换掉不用的都算，新的一段不会盖住旧的。 */
   #last(sessionId: string): number { return this.#all(sessionId)?.segments.at(-1)?.seq ?? 0 }
-
   /** 讲过的每一遍，最后一个是现在这一遍。 */
   tellings(sessionId: string): LectureView[] { const all = this.#all(sessionId); return all ? tellingsOf(all) : [] }
   /** 现在这一遍；写了 `no` 就是第几遍。 */
   view(sessionId: string, no?: number): LectureView | undefined { return this.tellings(sessionId).at(no === undefined ? -1 : no - 1) }
   /** 听完了的最近一遍。 */
   best(sessionId: string): LectureView | undefined { return bestOf(this.tellings(sessionId)) }
-
   need(sessionId: string): LectureView {
     const view = this.view(sessionId)
     if (!view) throw new LectureError('not-found', 'this conversation has no lecture')
     return view
   }
-
   /** `early`：学习者还没打开这一节，先请导师备第一段。 */
   start(input: { sessionId: string; topic: string; background?: string | undefined; locale: Locale; early?: boolean }): Promise<LectureView> {
     return this.#write(async () => {
@@ -168,7 +151,6 @@ export class LectureStore {
       return this.need(input.sessionId)
     })
   }
-
   /** 学习者打开了提前备的那一节：从现在起算开课。 */
   opened(sessionId: string, topic: string): Promise<LectureView> { return this.#patchLecture(sessionId, { early: undefined, topic, requestedAt: undefined, createdAt: new Date().toISOString() }) }
 
@@ -371,10 +353,28 @@ export class LectureStore {
       const instant = mends === undefined ? instantAnswer(segment, reply, repliedAfter + 1, lecture.locale) : undefined
       const owed = reply !== null && !instant
       const table = this.#segments
-      await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAt: new Date().toISOString(), repliedAfter, ...(owed ? { owed, repairFor: mends } : {}) })
+      const ask = segment.steps.at(-1)?.do
+      const hasFix = ask?.type === 'ask' && fixFor(ask, reply) !== undefined
+      await table.put(segmentKey(sessionId, id), { ...segment, reply, repliedAt: new Date().toISOString(), repliedAfter, ...(owed ? { owed, repairFor: mends } : {}), ...(hasFix && !instant ? { fixBypassed: true } : {}) })
       if (instant) await table.put(segmentKey(sessionId, instant.id), instant)
       if (mends !== undefined && !lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends })
       return { view: this.need(sessionId), owed }
+    })
+  }
+
+  /**
+   * 追问题只挂在原题上，不新建一节课或一次小考。开放、作答、跳过都排进同一个写队列；
+   * 相同请求重试是幂等的，答案和正确性不信任客户端传来的判断。
+   */
+  setFollowup(sessionId: string, id: string, move: AskFollowMove): Promise<LectureView> {
+    return this.#write(async () => {
+      const { segments } = this.need(sessionId)
+      const segment = segments.find((one) => one.id === id)
+      if (!segment) throw new LectureError('not-found', `no part "${id}"`)
+      const result = advanceFollowup(segment, move, new Date().toISOString())
+      if (!result.ok) throw new LectureError(result.code, result.message)
+      if (result.changed) await this.#segments.put(segmentKey(sessionId, id), { ...segment, followup: result.followup })
+      return this.need(sessionId)
     })
   }
 
@@ -385,7 +385,8 @@ export class LectureStore {
       const segment = segments.find((one) => one.id === id)
       const instant = segment?.reply === undefined ? undefined : instantAnswer(segment, segment.reply, this.#last(sessionId) + 1, lecture.locale)
       if (!segment || !instant) return this.need(sessionId)
-      await this.#segments.put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined })
+      // 导师叫不到时退回了预写反馈；这时它就成了唯一即时反馈，恢复对应的追问题。
+      await this.#segments.put(segmentKey(sessionId, id), { ...segment, owed: undefined, repairFor: undefined, fixBypassed: undefined })
       await this.#segments.put(segmentKey(sessionId, instant.id), instant)
       if (!lecture.raised) await this.domain.table('lectures').put(sessionId, { ...lecture, mends: pending(this.need(sessionId)).written.find(s => s.repairFor)?.repairFor })
       return this.need(sessionId)
