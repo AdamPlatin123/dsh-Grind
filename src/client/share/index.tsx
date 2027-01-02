@@ -14,6 +14,7 @@ import { STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { useText } from '../lecture/text.js'
 import { setLocale } from '../text.js'
+import { bindCopyTex } from '../ui/copy-tex.js'
 import { provideCover } from '../ui/cover.js'
 import { provideArt } from '../lecture/experiment/art.js'
 import { sharedApi } from './api.js'
@@ -39,6 +40,7 @@ const dark = matchMedia('(prefers-color-scheme: dark)')
 const dress = (): void => { document.body.toggleAttribute('data-ds-dark-theme', dark.matches) }
 dress()
 dark.addEventListener('change', dress)
+bindCopyTex()
 // 纸是白的，深色里打印也按浅色来
 addEventListener('beforeprint', () => document.body.removeAttribute('data-ds-dark-theme'))
 addEventListener('afterprint', dress)

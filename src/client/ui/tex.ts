@@ -53,6 +53,9 @@ function typeset(source: string, display: boolean, styled: boolean): string {
 
 /** 程序照原样写：字母一样宽，空格留着。 */
 export const codeHtml = (text: string): string => `<code class="dt2-math-code">${safe(text)}</code>`
+/** 标出是本插件排的公式，复制时认得出来，不碰宿主自己的对话。 */
+const mark = (html: string, display: boolean): string =>
+  html.replace(/^<span class="katex(?:-display)?"/, `$& data-dt2-tex="${display ? 'block' : 'inline'}"`)
 
 /** 板书每一帧都会重画，排过的留着。 */
 const kept = new Map<string, string>()
@@ -63,7 +66,7 @@ export function tex(source: string, display = false): string {
   if (had !== undefined) return had
   const code = codeLine(source)
   const html = code === undefined ? typeset(source, display, styled) : codeHtml(code)
-  const out = styled && code === undefined ? bothNames(html) : html
+  const out = code === undefined ? mark(styled ? bothNames(html) : html, display) : html
   if (kept.size > 400) kept.clear()
   kept.set(key, out)
   return out
