@@ -10,11 +10,12 @@ import { spokenIn, standing } from '../../model/lecture/chalk/kit-said.js'
 import { materialLine, materialOf, materialsIn } from '../../model/lecture/chalk/kit-shelf.js'
 import { engines } from '../../model/lecture/chalk/registry.js'
 import { facts } from '../../model/lecture/chalk/state.js'
-import { elementsOf, noteElement, type Element } from '../../model/lecture/elements.js'
+import { noteElement, type Element } from '../../model/lecture/elements.js'
 import { playedParts, progressOf } from '../../model/lecture/guide.js'
 import { handsOf } from '../../model/lecture/pending.js'
 import { pointedBoard } from '../../model/lecture/pointed-board.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
+import { boardsForAnswer } from './standing.js'
 
 export const LIVE_BOARD = `## Live board manual
 You can build any instance of the kinds below and change it while you talk. The program does the calculating and the layout, so give only the objects and the givens.
@@ -32,16 +33,17 @@ ${engines.map(({ domain, guide }) => `### ${domain}\n${guide}`).join('\n')}`
 export function boardHint(view: LectureView | undefined, scope: ShelfLesson): string {
   if (view?.lecture.cursor) {
     const played = playedParts(view, progressOf(view).current)
-    const board = elementsOf(played, true)
     const hand = view.lecture.raised ? handsOf(view.lecture).at(-1) : undefined
-    const actions = played.flatMap(({ steps }) => steps.flatMap(stepActions))
-    const crossed = new Set(actions.flatMap((a) => (a.type === 'cross' && !a.snippet ? [a.target] : [])))
     const circled = hand?.edit?.target ?? pointedBoard(played, hand?.asked)
+    // 圈跨了多张图或不在这一帧，不能让最近画的另一张图顶替。
+    if (hand?.asked && !circled) return ''
+    const board = boardsForAnswer(played)
+    const actions = played.flatMap(({ steps }) => steps.flatMap(stepActions))
     const ids = circled ? [circled] : actions.flatMap((a) => ('id' in a ? [a.id] : 'target' in a ? [a.target] : [])).reverse()
     for (const id of ids) {
       const item = board.get(id)
       const verb = item?.type === 'chalk' ? 'revise' : item?.type === 'physics' ? 'tune' : item?.type === 'schematic' ? 'rewire' : undefined
-      if (!verb || crossed.has(id)) continue
+      if (!verb) continue
       if (hand?.edit) return `\nThe learner changed a copy of board "${id}". That copy is already on your first step, so do not draw it again.`
       return `\n${circled ? 'The learner circled' : 'The last drawing in front of the learner is'} board "${id}". To change it: ${verb} with target "${id}", only what changes. To look at it again: show.`
     }
