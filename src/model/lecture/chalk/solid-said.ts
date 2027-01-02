@@ -33,10 +33,23 @@ function placing(clause: string) {
     || /^at @ (?:take |make )?(?:a |the )?(?:slice|cut|cross[ -]section)(?: the solid)?$/.test(en)
 }
 
+// A spoken construction can come before the cut. Only set aside a separate
+// clause that actually revolves a generating curve. Keep prior cuts, offsets,
+// comparisons and extra coordinate assignments in the ambiguity checks.
+function afterRevolution(text: string) {
+  const prefix = /^([^。！？；;?]{1,140}?绕\s*[xyz]\s*轴(?:旋转|转|转动)(?:一圈|1圈|一周|一整圈|得到旋转体)?)[。，；;,]\s*/i.exec(text)
+  if (!prefix || cut.test(prefix[1]!) || uncertain.test(prefix[1]!)) return text
+  const names = [...prefix[1]!.matchAll(assignment)]
+  if (names.length !== 1) return text
+  const value = prefix[1]!.slice(names[0]!.index + names[0]![0].length)
+  if (!/^[+-]?(?:\d+(?:\.\d+)?)?\s*(?:[*·×]\s*)?[xyz]\b/i.test(value)) return text
+  return text.slice(prefix[0].length)
+}
+
 function coordinate(raw: string, learner = false): Coordinate | undefined {
   // A learner asking for an area at a given x still specified x. A question
   // about the location itself ("is the plane at x=…?") is not a given.
-  const source = plain(raw)
+  const source = afterRevolution(plain(raw))
   const text = learner && /(?:面积|半径|形状)(?:是(?:多少|什么)|为多少)?[?？]$|\b(?:find|calculate|what is)\b.*\b(?:area|radius)\b/i.test(source)
     ? source.replace(/[?？]$/, '') : source
   if (uncertain.test(text) || uncertainEn.test(text) || text.includes('@')) return

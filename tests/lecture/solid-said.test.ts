@@ -29,6 +29,14 @@ describe('讲述和切面常数使用同一坐标', () => {
     expect(start[0]?.do).toBe(scene)
   })
 
+  it('同一步先介绍母线与区间，再给唯一截面，不把母线或区间当成另一刀', () => {
+    const intro = '把 y = 2x 在 0 到 1 这段曲线下的区域绕 x 轴转一圈。'
+    expect(alignSolidSlice(scene, intro + say).parts[1]?.pos).toBe(0.5)
+    expect(solidSliceConflict(scene, intro + say, undefined, intro + '求 x=0.75 处的截面积。')).toContain('x = 0.75')
+    expect(alignSolidSlice(scene, '先在 x=0.25 切一刀，把 y=2x 绕 x 轴旋转。' + say)).toBe(scene)
+    expect(alignSolidSlice(scene, '比较两次，把 y=2x 绕 x 轴旋转。' + say)).toBe(scene)
+  })
+
   it('同轴旋转体，检查动作、所见截面、读数和下一步引用', () => {
     const { steps } = resolveEdits([{ say, do: scene }, { say: '看这个圆盘。', do: focus }], new Map(), new Set())
     expect(checkSteps({ kind: 'answer', steps, onBoard: new Map(), checkTex: () => null })).toEqual([])
