@@ -17,7 +17,7 @@ interface Script {
   readonly closing: { readonly title: string; readonly steps: readonly Step[] }
   /** 对三个选项、自己写的回答、跳过，各自先接一句。 */
   readonly react: { readonly picked: readonly string[]; readonly own: string; readonly skipped: string }
-  readonly answer: { readonly title: string; readonly steps: (question: string, circled: string | undefined) => Step[] }
+  readonly answer: { readonly title: string; readonly steps: (circled: string | undefined) => Step[] }
 }
 
 const zh: Script = {
@@ -49,10 +49,10 @@ const zh: Script = {
   },
   answer: {
     title: '举手以后是这样的',
-    steps: (question, circled) => [
+    steps: (circled) => [
       circled
-        ? { say: '你圈的这一处，我看到了。正式上课时，导师会就着它讲给你听。', do: { type: 'write', id: 'q', text: `- 你圈的是：${circled}\n- 你问的是：${question}` } }
-        : { say: '我停下来了。正式上课时，导师会照着你的问题，在白板上写给你看。', do: { type: 'write', id: 'q', text: `- 你问的是：${question}` } },
+        ? { say: '你圈的这一处，我看到了。正式上课时，导师会就着它讲给你听。', do: { type: 'write', id: 'q', text: `- 正式上课时，导师会就着${circled}这一处展开讲\n- 答完点下面的按钮，回到刚才停下的地方` } }
+        : { say: '我停下来了。正式上课时，导师会照着你的问题，在白板上写给你看。', do: { type: 'write', id: 'q', text: '- 正式上课时，导师会照着你的问题现场写板书\n- 答完点下面的按钮，回到刚才停下的地方' } },
       { say: '这节试听课是提前写好的，所以这一题我先答不了。点下面的按钮，回到刚才讲到的地方。' },
     ],
   },
@@ -87,10 +87,10 @@ const en: Script = {
   },
   answer: {
     title: 'This is what happens when you raise your hand',
-    steps: (question, circled) => [
+    steps: (circled) => [
       circled
-        ? { say: 'I see what you circled. In a real lesson the tutor explains that very spot.', do: { type: 'write', id: 'q', text: `- You circled: ${circled}\n- You asked: ${question}` } }
-        : { say: 'I stopped. In a real lesson the tutor writes an answer to your question on the board.', do: { type: 'write', id: 'q', text: `- You asked: ${question}` } },
+        ? { say: 'I see what you circled. In a real lesson the tutor explains that very spot.', do: { type: 'write', id: 'q', text: `- In a real lesson, the tutor explains ${circled} right here\n- When done, press the button below to return to where you stopped` } }
+        : { say: 'I stopped. In a real lesson the tutor writes an answer to your question on the board.', do: { type: 'write', id: 'q', text: '- In a real lesson, the tutor writes an explanation for your question here\n- When done, press the button below to return to where you stopped' } },
       { say: 'This sample was written in advance, so I cannot answer this one. Press the button below to go back to where we stopped.' },
     ],
   },
@@ -135,7 +135,7 @@ export function sampleApi(locale: Locale, thinkMs = 700): LectureApi {
     question: async (text, circled) => {
       await think()
       const seq = view.segments.length + 1
-      const steps = script.answer.steps(quoted(text), circled?.words).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
+      const steps = script.answer.steps(circled?.words).map((step) => (step.do?.type === 'write' ? { ...step, do: { ...step.do, id: `q${seq}` } } : step))
       add(segment(seq, 'answer', script.answer.title, steps, { question: quoted(text), ...(circled ? { circled } : {}) }))
       return now()
     },
