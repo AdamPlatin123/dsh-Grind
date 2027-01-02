@@ -13,11 +13,11 @@ const SLACK = 4
 const [GLIDE_MS, RESTING_MS] = [400, 4000]
 // 板书外框和普通文字行会铺满整栏。图两侧、正文行尾的留白仍是白板，只有里面的内容接住鼠标。
 export const CONTENT = [
-  '.dt2-wb-item > :not(.dt2-wb-note, .dt2-wb-line, .dt2-lab[data-lesson])',
+  '.dt2-wb-item > :not(.dt2-wb-note, .dt2-wb-line, .dt2-wb-said, .dt2-wb-derive-card, .dt2-lab[data-lesson])',
   // 讲课图里的 SVG 禁止选字，静态图形可以拖白板。操作点由 HELD 接管。
   '.dt2-lab > :not(header, .dt2-lab-stage, .dt2-lab-below)',
   '.dt2-lab > header > *', '.dt2-lab-stage > :not(svg)', '.dt2-lab-below > *',
-  '.dt2-wb-note[data-style]', '.dt2-wb-marker', '.dt2-wb-line-body > *',
+  '.dt2-wb-note[data-style]', '.dt2-wb-marker', '.dt2-wb-line-body > *', '.dt2-wb-derive > li > *',
   '.dt2-wb-group-head', '.dt2-wb-answer-head', '.dt2-wb-instant', '.dt2-wb-end',
 ].join(', ')
 export const CONTROLS = 'button, a, input, textarea, select, label, summary, video, [data-jot-edit]'
