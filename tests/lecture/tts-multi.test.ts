@@ -492,6 +492,30 @@ describe('前端 GPT-SoVITS 阻塞冷启动与预取策略', () => {
   })
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
+  it('同一句多次恢复播放，每帧仍只报一次进度，结束后不再跟踪', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', async () => ({ ok: true, blob: async () => new Blob() }))
+    const frames = new Map<number, FrameRequestCallback>()
+    let id = 0
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => { frames.set(id, run); return id++ })
+    vi.stubGlobal('cancelAnimationFrame', (key: number) => frames.delete(key))
+    const onProgress = vi.fn(), onStart = vi.fn(), onEnd = vi.fn()
+    const voice = remoteVoice('gptsovits:gs-1', { locale: 'zh', onTrouble: vi.fn() })
+    voice.speak('先看左边', { rate: 1, onStart, onProgress, onEnd, onFail: vi.fn() })
+    await settle()
+    const audio = made[0]!
+    audio.onplaying?.()
+    audio.onplaying?.()
+    expect(onStart).toHaveBeenCalledTimes(1)
+    audio.currentTime = 1
+    onProgress.mockClear()
+    for (const [key, run] of [...frames]) { frames.delete(key); run(16) }
+    expect(onProgress.mock.calls).toEqual([[2]])
+    audio.onended!()
+    expect(onEnd).toHaveBeenCalledTimes(1)
+    expect(frames.size).toBe(0)
+  })
+
   it('GPT-SoVITS 冷启动超过 12 秒时不提前降级系统语音，提示启动中并等就绪后播放；冷启动期间不发预取', async () => {
     vi.useFakeTimers()
     const requests: Array<{ text: string; priority?: string }> = []
