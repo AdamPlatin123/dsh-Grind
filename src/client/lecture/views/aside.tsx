@@ -27,11 +27,27 @@ export function Aside({ mark, under, no, player }: { readonly mark: At<MarkActio
   const [left, setLeft] = useState(0)
   const p = useProgress(player, mark.beat)
   useLayoutEffect(() => {
-    const line = root.current?.parentElement
-    const first = line?.querySelector(under)
-    if (!line || !first || !root.current) return
-    const [box, own] = [line.getBoundingClientRect(), root.current.firstElementChild!.getBoundingClientRect()]
-    setLeft(Math.max(0, Math.min(first.getBoundingClientRect().left - box.left, box.width - own.width - 4)))
+    const aside = root.current
+    const line = aside?.parentElement
+    if (!aside || !line) return undefined
+    const measure = (): void => {
+      const first = line.querySelector(under)
+      const span = aside.firstElementChild
+      if (!first || !span) return
+      // 先去掉旧缩进，避免收窄后量到已经换行的旁注。
+      const padding = aside.style.paddingLeft
+      aside.style.paddingLeft = '0px'
+      const box = aside.getBoundingClientRect()
+      const at = first.getBoundingClientRect().left - box.left
+      const room = box.width - span.getBoundingClientRect().width - 4
+      aside.style.paddingLeft = padding
+      setLeft(Math.max(0, Math.min(at, room)))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure)
+    observer.observe(line)
+    return () => observer.disconnect()
   }, [under, note])
   return (
     <p ref={root} className="dt2-wb-aside" style={{ paddingLeft: left }} aria-hidden={p === 0}>

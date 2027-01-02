@@ -82,6 +82,59 @@ describe('画出来', () => {
     expect(at('.dt2-wb-versus td + td')?.textContent).toBe('顺序没了')
     expect(document.querySelector('.dt2-wb-marks')).toBeNull()
   })
+
+  it('容器变窄后重新计算旁注的左边距，不会沿用旧宽度溢出并竖排', () => {
+    const resizes: ResizeObserverCallback[] = []
+    const origRO = globalThis.ResizeObserver
+    const origRect = Element.prototype.getBoundingClientRect
+    const origRAF = globalThis.requestAnimationFrame
+    const origCAF = globalThis.cancelAnimationFrame
+    let width = 760
+    let targetLeft = 400
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { resizes.push(cb) }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    } as unknown as typeof ResizeObserver
+    globalThis.requestAnimationFrame = (cb: FrameRequestCallback): number => { cb(0); return 1 }
+    globalThis.cancelAnimationFrame = () => {}
+    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+      if (this.classList.contains('dt2-wb-aside')) {
+        return { x: 0, y: 0, left: 0, top: 0, right: width, bottom: 24, width, height: 24, toJSON: () => ({}) } as DOMRect
+      }
+      if (this.parentElement?.classList.contains('dt2-wb-aside')) {
+        return { x: 0, y: 0, left: 0, top: 0, right: 150, bottom: 24, width: 150, height: 24, toJSON: () => ({}) } as DOMRect
+      }
+      if (this.hasAttribute('data-u')) {
+        return { x: targetLeft, y: 0, left: targetLeft, top: 0, right: targetLeft + 40, bottom: 24, width: 40, height: 24, toJSON: () => ({}) } as DOMRect
+      }
+      return origRect.call(this)
+    }
+    try {
+      const steps: Segment['steps'] = [
+        { say: '写一句。', do: { type: 'write', id: 'w1', text: '的固定倍数长期压住。C 的具体值随后可以忽略。' } },
+        { say: '标一下。', do: mark('w1', '长期压住', '是压住，不是相等') },
+      ]
+      const segment: Segment = { v: 1, id: 's2', sessionId: 'a', seq: 1, kind: 'lesson', title: '旁注', steps, createdAt: '' }
+      const player = new LecturePlayer()
+      player.load([segment], { segmentId: 's2', step: 1 })
+      act(() => { root.render(<Board player={player} view={player.getView()} onReply={async () => {}} />) })
+      const aside = document.querySelector<HTMLElement>('.dt2-wb-aside')!
+      expect(aside.style.paddingLeft).toBe('400px')
+
+      // 模拟打开对话栏或切双栏，容器收窄到 320px
+      width = 320
+      targetLeft = 280
+      act(() => { for (const cb of resizes) cb([], {} as ResizeObserver) })
+      expect(aside.style.paddingLeft).toBe('166px')
+    } finally {
+      globalThis.ResizeObserver = origRO
+      Element.prototype.getBoundingClientRect = origRect
+      globalThis.requestAnimationFrame = origRAF
+      globalThis.cancelAnimationFrame = origCAF
+    }
+  })
 })
 
 it('现场图的单项与字符串数组也能接入，题中数字名、括号文字和结构校验不变',()=>{

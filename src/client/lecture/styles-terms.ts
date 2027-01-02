@@ -26,7 +26,7 @@ export const TERM_STYLES = `
 .dt2-wb-versus th > span { padding: 0 3px; background: linear-gradient(var(--dt2-coral-tint), var(--dt2-coral-tint)); box-shadow: inset 0 -2px 0 var(--dt2-coral); } .dt2-wb-versus th + th > span { background: linear-gradient(var(--dt2-teal-tint), var(--dt2-teal-tint)); box-shadow: inset 0 -2px 0 var(--dt2-teal); }
 
 /* 圈边上手写的一句 */
-.dt2-wb-aside { margin: -2px 0 2px; color: var(--dt2-coral-ink); font-family: ${HAND}; font-size: 0.95em; line-height: 1.5; }
+.dt2-wb-aside { box-sizing: border-box; max-width: 100%; margin: -2px 0 2px; color: var(--dt2-coral-ink); font-family: ${HAND}; font-size: 0.95em; line-height: 1.5; }
 /* 荧光笔垫在字底下，不能盖住字 */
 .dt2-wb-marked { position: relative; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) { isolation: isolate; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) > .dt2-wb-marks { z-index: -1; } :is(.dt2-wb-derive > li, .dt2-wb-term > figcaption) > .dt2-wb-aside { flex: 1 0 100%; }
 .dt2-wb-aside > span { display: inline-flex; align-items: baseline; gap: 6px; } .dt2-wb-aside svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
