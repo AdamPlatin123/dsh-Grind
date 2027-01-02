@@ -262,8 +262,10 @@ function Workbench({current,before,beat,item,segments,player,width,turn,frozen,z
   }
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
+  const graphLayout=scene.domain==='graph'&&!hidden&&!item.action.guess&&!item.action.vars?.length&&
+    item.moves.some(m=>m.action.drop?.length)?item.action:undefined
   const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} over={partOver(playback.beats,item.beat,playback.active)} guess={proposed}
-    previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
+    previousGraph={previousGraph} graphLayout={graphLayout} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={held?'question':hidden?'guess':editing?'explore':'lesson'}>

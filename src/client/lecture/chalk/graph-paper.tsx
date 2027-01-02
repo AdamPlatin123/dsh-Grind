@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import { finding } from '../../../model/lecture/chalk/graph-property.js'
-import { lineName, type Network } from '../../../model/lecture/chalk/graph-data.js'
+import { lineName, network, type Network } from '../../../model/lecture/chalk/graph-data.js'
 import { visibleRoute, type Frame } from '../../../model/lecture/chalk/graph-run.js'
-import { arrange, badgeAt, coordinate, routes, type Pin } from './graph-layout.js'
+import { arrange, badgeAt, coordinate, routes, seating, type Pin } from './graph-layout.js'
 
 const ink='var(--chalk-ink)',blue='var(--chalk-blue)',muted='var(--chalk-sub)',paper='var(--chalk-paper)'
 const hot='var(--chalk-hot)',green='var(--chalk-green)'
@@ -23,7 +23,7 @@ interface Movement {
   y:number
   moved:boolean
 }
-export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width,scene}:Props){
+export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width,scene,graphLayout}:Props){
   const [pin,setPin]=useState<Pin>()
   const pending=useRef<Movement|undefined>(undefined)
   const pan=useRef<{pointer:number;x:number;y:number;left:number;top:number}|undefined>(undefined)
@@ -31,7 +31,9 @@ export function Paper({g,zh,hidden,guess,predict,edit,select,focus,frame:f,width
   const ref=useRef<SVGSVGElement>(null)
   const info=hidden?undefined:finding(g,zh)
   const degreeWidth=info?.degrees?(zh?34:41)+(info.degrees.some(n=>n.into>=10||n.out>=10)?8:0):0
-  const box=useMemo(()=>arrange(g,width,pin,degreeWidth),[g,width,pin,degreeWidth])
+  const layout=useMemo(()=>seating(g,!hidden&&graphLayout?.id===scene.id&&graphLayout.domain==='graph'
+    ?network(graphLayout):undefined),[g,hidden,graphLayout,scene.id])
+  const box=useMemo(()=>arrange(layout,width,pin,degreeWidth),[layout,width,pin,degreeWidth])
   const {seats,height}=box
   const edges=useMemo(()=>routes(g,box),[g,box])
   const active=hidden?-1:f.active

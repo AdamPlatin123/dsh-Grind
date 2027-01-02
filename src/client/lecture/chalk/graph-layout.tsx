@@ -7,6 +7,21 @@ export type Pin={index:number;x:number;y:number}
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(n,max))
 const widthOf=(s:string)=>[...s].reduce((w,c)=>w+(/[A-Za-z0-9_.:, -]/.test(c)?8.8:16),0)
 
+/** Losing a route must not move its destination across the map. Reuse only
+ * the old seating. Edges, tables, badges and traversal always use the live graph. */
+export function seating(g:Network,original?:Network) {
+  if(!original||original.vertices.length!==g.vertices.length||original.edges.length<=g.edges.length)return g
+  if(g.vertices.some((v,i)=>{
+    const was=original.vertices[i]!
+    return was.id!==v.id||was.name!==v.name||was.x!==v.x||was.y!==v.y
+  }))return g
+  const old=new Map(original.edges.map(e=>[e.id,e]))
+  return g.edges.every(e=>{
+    const was=old.get(e.id)
+    return was&&e.u===was.u&&e.v===was.v&&e.weight===was.weight&&e.weighted===was.weighted&&e.directed===was.directed
+  })?original:g
+}
+
 export function arrange(g:Network,available:number,drag?:Pin,degreeWidth=0){
   const group=layers(g)
   const size=g.vertices.map(v=>Math.max(19,degreeWidth,Math.ceil(widthOf(v.name)/2)+10))
