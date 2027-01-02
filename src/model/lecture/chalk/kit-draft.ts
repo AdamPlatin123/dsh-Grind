@@ -36,7 +36,7 @@ export const meet = (a: number, b: number): XY[] => { const s = Math.min(a, b); 
 export const DRAFT: readonly Material[] = [
   material<{ stack: string[] }>({
     name: 'blocks-and-views', title: ['积木和它的三视图', 'A pile of blocks and its three views'], course: 'engineering drawing',
-    cue: /三视图|(?:主|俯|左)视图|小(?:正方体|立方体|方块).{0,10}(?:搭|堆|几何体|视图)|轴测图|(?:front|top|side|left) view|three views|orthographic|isometric (?:view|drawing)|stack of cubes/i,
+    cue: /三视图|组合体(?:的)?(?:读图|视图|形体分析)?|(?:主|俯|左)视图|小(?:正方体|立方体|方块).{0,10}(?:搭|堆|几何体|视图)|轴测图|(?:front|top|side|left) view|three views|orthographic|isometric (?:view|drawing)|stack of cubes/i,
     shows: 'a pile of cubes drawn in space and its front, left and top view next to it in their fixed places: same width below, same height beside. Any pile, given as heights',
     inputs: { stack: { value: ['221', '100'], most: 5, is: 'heights of the columns, one string per row from back to front, like 221' } }, end: 3,
     check: ({ stack }) => (stack.some((row) => !/^[0-4]{1,5}$/.test(row)) || new Set(stack.map((row) => row.length)).size > 1 || !/[1-4]/.test(stack.join('')) ? 'write rows of the same length with heights 0 to 4' : undefined),

@@ -3,6 +3,7 @@
  * 素材只写有哪几件零件、位置怎么由条件算；算和画都在 `kit-build.ts`、`kit-place.ts`，所以素材之间、素材和导师自己加的零件之间都能拼。
  */
 import type { Course, Material } from './kit-types.js'
+import { cueAt } from './kit-cue.js'
 import { MATH } from './kit-math.js'
 import { BASICS } from './kit-basics.js'
 import { CURVES } from './kit-curves.js'
@@ -45,10 +46,55 @@ import { METAL } from './kit-metal.js'
 import { SKY } from './kit-sky.js'
 import { EARTH } from './kit-earth.js'
 import { GATES } from './kit-gates.js'
+import { TALK } from './kit-talk.js'
+import { ROUTE } from './kit-route.js'
+import { SHARE } from './kit-share.js'
+import { STACK } from './kit-stack.js'
+import { STORES } from './kit-stores.js'
+import { GRAPHS } from './kit-graphs.js'
+import { CODING } from './kit-coding.js'
+import { NETS } from './kit-nets.js'
+import { DEEP } from './kit-deep.js'
+import { SCHOOL } from './kit-school.js'
+import { SHAPES } from './kit-shapes.js'
+import { SOLID } from './kit-solid.js'
+import { SURFACE } from './kit-surface.js'
+import { LIMITS } from './kit-limits.js'
+import { INTEGRALS } from './kit-integrals.js'
+import { ODDS } from './kit-odds.js'
+import { MATRIX } from './kit-matrix.js'
+import { COUNT } from './kit-count.js'
+import { WORKS } from './kit-works.js'
+import { CHARGE } from './kit-charge.js'
+import { RAYS } from './kit-rays.js'
+import { AMPS } from './kit-amps.js'
+import { LATCHES } from './kit-latches.js'
+import { COMMS } from './kit-comms.js'
+import { STEER } from './kit-steer.js'
+import { GRID } from './kit-grid.js'
+import { BONDS } from './kit-bonds.js'
+import { LABS } from './kit-lab.js'
+import { ELECTRONS } from './kit-electrons.js'
+import { SPECTRA } from './kit-spectra.js'
+import { ORGANELLES } from './kit-organelles.js'
+import { HEREDITY } from './kit-heredity.js'
+import { PROTEIN } from './kit-protein.js'
+import { FUEL } from './kit-fuel.js'
+import { ORGANS } from './kit-organs.js'
+import { BALANCE } from './kit-balance.js'
+import { ILLNESS } from './kit-illness.js'
+import { CLINIC } from './kit-clinic.js'
+import { SHEET } from './kit-sheet.js'
+import { LOADS } from './kit-loads.js'
+import { DRIVES } from './kit-drives.js'
+import { FLOWS } from './kit-flows.js'
+import { GROUND } from './kit-ground.js'
+import { INSIDE } from './kit-inside.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
-  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES])
+  ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES,
+  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID, ...BONDS, ...LABS, ...ELECTRONS, ...SPECTRA, ...ORGANELLES, ...HEREDITY, ...PROTEIN, ...FUEL, ...ORGANS, ...BALANCE, ...ILLNESS, ...CLINIC, ...SHEET, ...LOADS, ...DRIVES, ...FLOWS, ...GROUND, ...INSIDE])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
@@ -56,7 +102,7 @@ export function materialsIn(texts: readonly (string | undefined)[], most = 4): M
   const out: Material[] = []
   for (const text of texts) {
     if (!text) continue
-    const found = materials().flatMap((one) => { const at = text.search(one.cue); return at < 0 ? [] : [{ one, at }] }).sort((a, b) => a.at - b.at)
+    const found = materials().flatMap((one) => { const at = cueAt(one.cue, text); return at < 0 ? [] : [{ one, at }] }).sort((a, b) => a.at - b.at)
     for (const { one } of found) if (!out.includes(one)) out.push(one)
     if (out.length >= most) break
   }

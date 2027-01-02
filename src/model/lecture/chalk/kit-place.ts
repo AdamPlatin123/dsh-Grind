@@ -106,7 +106,7 @@ function panelsOf(frames: readonly Frame[], marks: readonly Mark[], full: number
     const said = mine.flatMap((mark) => (mark.k === 'label' ? [mark] : []))
     const beyond = (way: Side): number => Math.min(each * 0.3, Math.max(44, ...said.filter((one) => one.side === way).map((one) => widthOf(wording(one.text), narrow ? 12 : SIZE) + (narrow ? 14 : 24)),
       frame.names.length ? widthOf(wording(frame.names.at(way === 'left' ? 0 : -1)!), SIZE) / 2 + 14 : 0))
-    const margin = frame.kind === 'axes' ? { l: frame.bare ? 14 : 40, r: 22, t: frame.yLabel ? 32 : 16, b: frame.bare ? 14 : y0 < 0 && -y0 / (y1 - y0) * (narrow ? 220 : 280) > 40 ? 12 : frame.xLabel ? 44 : 28 }
+    const margin = frame.kind === 'axes' ? { l: frame.bare ? 14 : 40, r: 22, t: frame.yLabel ? 32 : 16, b: y0 < 0 && -y0 / (y1 - y0) * (narrow ? 220 : 280) > 40 ? (frame.bare ? 14 : 12) : frame.bare ? (frame.xLabel ? 36 : 14) : frame.xLabel ? 44 : 28 }
       : lanes ? { l: beyond('left'), r: beyond('right'), t: 74, b: 18 } : { l: sides[0]!, r: sides[1]!, t: 26 + forces, b: 26 + forces }
     const iw = each - margin.l - margin.r
     let ih = lanes ? Math.min(460, Math.max(170, (narrow ? 58 : 46) * mine.filter(({ k }) => k === 'link').length, (y1 - y0) * 21 / Math.max((y1 - y0) / 25, tightest(said)))) : beside ? 210 : narrow ? 220 : 280
@@ -142,6 +142,19 @@ interface Fitted { rows: readonly { text: string; size: number; strong: boolean 
 const WAYS: Readonly<Record<Side, readonly [number, number]>> = { center: [0, 0], above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] }
 const ROUND: readonly (readonly [number, number])[] = [[0, -1], [1, 0], [0, 1], [-1, 0], [0.8, -0.8], [-0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]
 
+/** 一段线留在纸上（四周多留 40）的那一截。数填得离谱时线会伸到极远的地方，沿线取点不能跟着去。 */
+function onPaper(a: Pt, b: Pt, w: number, h: number): readonly [Pt, Pt] | undefined {
+  const inside = ({ x, y }: Pt): boolean => x >= -40 && x <= w + 40 && y >= -40 && y <= h + 40
+  if (inside(a) && inside(b)) return [a, b]
+  let [from, to] = [0, 1]
+  for (const [start, step, low, high] of [[a.x, b.x - a.x, -40, w + 40], [a.y, b.y - a.y, -40, h + 40]] as const) {
+    if (step === 0) { if (start < low || start > high) return undefined; continue }
+    const [near, far] = [(low - start) / step, (high - start) / step]
+    from = Math.max(from, Math.min(near, far)); to = Math.min(to, Math.max(near, far))
+  }
+  return from < to ? [{ x: a.x + (b.x - a.x) * from, y: a.y + (b.y - a.y) * from }, { x: a.x + (b.x - a.x) * to, y: a.y + (b.y - a.y) * to }] : undefined
+}
+
 /** 摆一遍，有东西伸到纸外面就按伸出去的多少加边再摆，直到全在纸里。 */
 export function place(board: Board, w: number, narrow = w < 480): Paper {
   let pad = SNUG, paper = lay(board, w, narrow, pad)
@@ -158,7 +171,9 @@ function lay(board: Board, w: number, narrow: boolean, pad: Pad): Paper {
 
   const stroke = (pts: readonly Pt[], onto = ink): void => {
     for (let i = 1; i < pts.length; i += 1) {
-      const [a, b] = [pts[i - 1]!, pts[i]!], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 7))
+      const kept = onPaper(pts[i - 1]!, pts[i]!, w, h)
+      if (!kept) continue
+      const [a, b] = kept, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 7))
       for (let j = 0; j <= n; j += 1) onto.push({ x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n })
     }
   }

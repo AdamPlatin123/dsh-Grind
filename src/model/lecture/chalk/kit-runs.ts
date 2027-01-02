@@ -1,12 +1,10 @@
 /** 数据结构和操作系统里要一步步走的几样：往哈希表里放、换页、银行家算法、排队用 CPU。过程都由程序真的走一遍，换一组数，过程跟着换。 */
-import { num, p } from './kit-parts.js'
+import { line, num, p } from './kit-parts.js'
 import { material, type Material, type Say } from './kit-types.js'
 import type { Part } from './types.js'
 
 const INT = { step: 1 } as const
 const whole = (list: readonly number[], least = 0): boolean => list.every((v) => Number.isInteger(v) && v >= least)
-/** 图下面跟着步子换的那一句。 */
-const line = (k: number, x: number, y: number, text: string, last = false): Part => p('text', `say${k}`, { x, y, text, tone: 'ink', show: k, ...(last ? {} : { hide: k + 1 }) })
 
 interface Drop { readonly key: number; readonly home: number; readonly path: readonly number[]; readonly found: boolean }
 /** 一个个放进去：从算出来的那一格开始，撞上了就照规矩换下一格。 */

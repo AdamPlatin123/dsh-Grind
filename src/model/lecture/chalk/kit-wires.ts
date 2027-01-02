@@ -1,5 +1,5 @@
 /** 网络和组成原理里最常算的几样：拥塞窗口一轮轮变、把一段地址分给几处、流水线一拍拍走、一个小数怎么存成 32 位。 */
-import { num, p } from './kit-parts.js'
+import { line, num, p } from './kit-parts.js'
 import { material, type Material, type Say } from './kit-types.js'
 import type { Part } from './types.js'
 
@@ -55,7 +55,6 @@ export function floatOf(x: number): { sign: number; stored: number; fraction: st
 const plain = (bits: string): string => bits.replace(/0+$/, '') || '0'
 /** 太长的二进制只写前面一截。 */
 const short = (bits: string, most = 14): string => (bits.length > most ? bits.slice(0, most) + '…' : bits)
-const line = (k: number, x: number, y: number, text: string, last = false): Part => p('text', `say${k}`, { x, y, text, tone: 'ink', show: k, ...(last ? {} : { hide: k + 1 }) })
 const phases = (all: readonly Round[]): number => (all.some(({ lost }, i) => lost && i < all.length - 1) ? 2 : all.some(({ phase }) => phase === 'avoid') ? 1 : 0)
 const nth = (z: Say, t: number): string => z(`第 ${t} 轮`, `round ${t}`)
 

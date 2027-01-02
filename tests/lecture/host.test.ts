@@ -65,7 +65,7 @@ async function host(dir?: string, pictures?: Pictures) {
   }
   return { root, ctx, store, registry, agent, call, teach, woken, setRunning: (on: boolean) => { running = on } }
 }
-const start = { sessionId: 'sess-1', topic: '总线', locale: 'zh' }
+const start = { sessionId: 'sess-1', topic: '先问再答的规矩', locale: 'zh' }
 
 describe('宿主端', () => {
   it('自己写在板上的：存、改、删都在，不叫导师；重开还在，搬家带走，删课一起删', async () => {
@@ -247,7 +247,7 @@ describe('宿主端', () => {
   it('没开课的会话看不到工具，开课后才有', async () => {
     const { registry, agent, call } = await host()
     expect(registry.getAll(agent as never)).toEqual([])
-    expect((await call('/start', start)).body.view.lecture.topic).toBe('总线')
+    expect((await call('/start', start)).body.view.lecture.topic).toBe('先问再答的规矩')
     expect(registry.getAll(agent as never).map((t) => t.name)).toEqual([TOOL_NAME])
   })
   it('关掉网上找图，找图的工具就不见了；没有的图上不了板', async () => {
@@ -383,7 +383,7 @@ describe('宿主端', () => {
   it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)
-    expect(woken).toEqual(['我想学「总线」。请开始讲。'])
+    expect(woken).toEqual(['我想学「先问再答的规矩」。请开始讲。'])
     await expect(teach(ANSWER)).rejects.toThrow(/has not started[\s\S]*explain something in chat, write the whole explanation in your reply/)
     const [one, two] = LESSON
     const intro = await teach({ kind: 'lesson', title: '开场', steps: [{ say: '先看个大概。' }, { say: '马上开始。' }] })

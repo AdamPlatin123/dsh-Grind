@@ -31,7 +31,7 @@ const bitsOk = (text: string, least = 1, most = 16): boolean => new RegExp(`^[01
 export const DIGITAL: readonly Material[] = [
   material<{ names: string; ones: number[]; free: number[]; expr: string }>({
     name: 'karnaugh', title: ['卡诺图：圈 1 化简', 'Simplifying on a Karnaugh map'], course: 'digital logic',
-    cue: /卡诺图|逻辑(?:函数|表达式|式)(?:的)?化简|最小项|圈\s*1|无关项|最简与或|karnaugh|K-?map|minterms?|don'?t[- ]care|simplif.{0,16}(?:boolean|logic)/i,
+    cue: /卡诺图|(?:布尔|逻辑)(?:函数|表达式|代数|式)?(?:的)?化简|最小项|圈\s*1|无关项|最简与或|karnaugh|K-?map|minterms?|don'?t[- ]care|simplif.{0,16}(?:boolean|logic)/i,
     shows: 'the map in Gray order with the ones filled in, then one group after another ringed, each with the product it stands for: what changes inside a group drops out',
     inputs: { names: { value: 'ABC', is: 'the variables, 2 to 4 letters' }, ones: { value: [1, 3, 5, 6, 7], most: 16, is: 'the cells that are 1, as minterm numbers' }, free: { value: [-1], most: 16, opt: true, is: 'cells that do not matter' }, expr: { value: '', opt: true, is: "or the expression itself, such as A'B+AB'; then names and ones are read from it" } },
     end: ({ names, ones, free, expr }) => { try { const made = mapOf(expr, ones, names); return Math.max(1, blocksOf(made.names.length, made.ones, free.filter((v) => v >= 0)).length + 1) } catch { return 1 } },

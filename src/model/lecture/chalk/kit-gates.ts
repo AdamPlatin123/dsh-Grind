@@ -4,7 +4,7 @@ import { neat, p, range } from './kit-parts.js'
 import { material, type Material } from './kit-types.js'
 import type { Part } from './types.js'
 
-type Op = 'in' | 'not' | 'and' | 'or' | 'xor' | 'nand' | 'nor' | 'xnor'
+export type Op = 'in' | 'not' | 'and' | 'or' | 'xor' | 'nand' | 'nor' | 'xnor'
 /** 一个输入或者一个门。`from` 是它的几只脚接着谁。 */
 export interface Gate { readonly op: Op; readonly from: readonly number[]; readonly name: string; readonly rule: Logic }
 export interface Net { readonly gates: readonly Gate[]; readonly outs: readonly { readonly name: string; readonly of: number }[] }
@@ -140,7 +140,7 @@ const curved = (op: Op): boolean => op === 'or' || op === 'nor' || op === 'xor' 
 const footX = (op: Op, n: number, k: number): number => -SIZE.w / 2 + (curved(op) ? 0.16 * (1 - (pinY(n, k) / (SIZE.h / 2)) ** 2) - (op === 'xor' || op === 'xnor' ? 0.12 : 0) : 0)
 
 /** 门的外形：国际通用的那套，或者国标的方框。 */
-function shape(id: string, op: Op, [x, y]: Point, square: boolean, named: boolean, more: Record<string, number | string | boolean>, z: (cn: string, en: string) => string): Part[] {
+export function shape(id: string, op: Op, [x, y]: Point, square: boolean, named: boolean, more: Record<string, number | string | boolean>, z: (cn: string, en: string) => string): Part[] {
   const { w, h } = SIZE, at = (list: readonly Point[]): string[] => list.map(([u, v]) => `${neat(x + u)},${neat(y + v)}`), L = -w / 2, R = w / 2, H = h / 2, dot = bubble(op), base = { fill: true, tone: 'blue', ...more }
   const sign = { in: '', not: '1', and: '&', or: '≥1', xor: '=1', nand: '&', nor: '≥1', xnor: '=1' }[op], word = { in: '', not: z('非', 'NOT'), and: z('与', 'AND'), or: z('或', 'OR'), xor: z('异或', 'XOR'), nand: z('与非', 'NAND'), nor: z('或非', 'NOR'), xnor: z('同或', 'XNOR') }[op]
   const back = range(9).map((i): Point => { const v = -H + h * i / 8; return [L + 0.16 * (1 - (v / H) ** 2), v] }), nose = range(13).map((i): Point => { const t = 1 - i / 12; return [L + w * t, H * (1 - t ** 2.3)] })

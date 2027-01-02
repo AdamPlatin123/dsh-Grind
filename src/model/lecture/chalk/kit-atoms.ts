@@ -86,7 +86,7 @@ export const ATOMS: readonly Material[] = [
   }),
   material<{ what: string; from: number; to: number; look: number }>({
     name: 'periodic-trend', title: ['元素周期律：一排排看变化', 'Trends along the periodic table'], course: 'chemistry',
-    cue: /电离能|电负性|原子半径|元素周期律|周期性变化|同周期.{0,12}(?:递|增|减|变)|ioni[sz]ation energy|electronegativity|atomic radi(?:us|i)|periodic (?:trend|law)/i,
+    cue: /电离能|电负性|原子半径|周期律|周期性变化|同周期.{0,12}(?:递|增|减|变)|ioni[sz]ation energy|electronegativity|atomic radi(?:us|i)|periodic (?:trend|law)/i,
     shows: 'real values for elements 1 to 20 as dots joined by a line, with the element names: the rise across a period and the jump at each new one. Drag the point',
     inputs: { what: { value: 'ionization', pick: ['ionization', 'radius', 'electronegativity'] }, from: num(3, 1, 19, ['从几号', 'from element'], { step: 1 }), to: num(18, 2, 20, ['到几号', 'to element'], { step: 1 }), look: num(11, 1, 20, ['看哪个', 'look at'], { step: 1, opt: true }) },
     check: ({ from, to }) => (to - from < 2 ? 'show at least three elements' : undefined),

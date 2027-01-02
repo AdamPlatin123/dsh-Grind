@@ -74,7 +74,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ sigma: number; omega: number }>({
     name: 'pole-place', title: ['极点在哪，响应就长什么样', 'Where the pole is and how the response looks'], course: 'signals and control',
-    cue: /极点.{0,16}(?:位置|左半|右半|响应|稳定)|零极点|s\s*(?:平面|域)|(?:系统|闭环).{0,6}稳定(?:性)?|特征根|pole.{0,16}(?:location|half|plane|stab)|s-plane|poles and zeros|left[- ]half plane/i,
+    cue: /极点.{0,16}(?:位置|左半|右半|响应|稳定)|零极点|零点(?:和|与|、)极点|s\s*(?:平面|域)|(?:系统|闭环).{0,6}稳定(?:性)?|特征根|pole.{0,16}(?:location|half|plane|stab)|s-plane|poles and zeros|left[- ]half plane/i,
     shows: 'a pole pair in the s-plane and the response it gives: left of the axis it dies away, right of it grows, the height sets how fast it swings. Drag the pole',
     inputs: { sigma: num(-1, -4, 2, ['实部 σ', 'real part σ'], { step: 0.1 }), omega: num(4, 0, 10, ['虚部 ω', 'imaginary part ω'], { step: 0.5 }) },
     parts: ({ sigma, omega }, z) => {
@@ -130,7 +130,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ how: string; bits: string }>({
     name: 'line-code', title: ['线路码：电平怎么代表 0 和 1', 'Line codes'], course: 'signals and control',
-    cue: /曼彻斯特|(?:非)?归零码|\b(?:NRZI?|RZ|AMI|HDB3)\b|线路码|基带(?:信号|传输)|自同步|位同步|manchester|line (?:code|coding)|return[- ]to[- ]zero|bipolar code/i,
+    cue: /曼彻斯特|(?:数字)?信号编码|(?:非)?归零码|\b(?:NRZI?|RZ|AMI|HDB3)\b|线路码|基带(?:信号|传输)|自同步|位同步|manchester|line (?:code|coding)|return[- ]to[- ]zero|bipolar code/i,
     shows: 'the same bits in plain NRZ, in Manchester code with a jump in the middle of every bit, and in AMI where the ones take turns up and down',
     inputs: { bits: { value: '1011000', is: 'the bits, 2 to 10' }, how: { value: 'all', pick: ['all', 'NRZ', 'Manchester', 'AMI'], opt: true } },
     check: ({ bits }) => (bitsOk(bits) ? undefined : 'write 2 to 10 bits'),

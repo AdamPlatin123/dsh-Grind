@@ -23,3 +23,7 @@ export const wordWide = (names: readonly string[]): number => Math.max(0, ...nam
 /** `"1 2 3"` 一行写成一串数。 */
 export const rowOf = (text: string): number[] => text.split(/[,，\s]+/).filter(Boolean).map((one) => Number(one.replace('−', '-')))
 export const range = (n: number, from = 0): number[] => Array.from({ length: Math.max(0, n) }, (_, i) => from + i)
+/** 图下面跟着步子换的那一句。最后一步的留着。 */
+export const line = (k: number, x: number, y: number, text: string, last = false): Part => p('text', `say${k}`, { x, y, text, tone: 'ink', show: k, ...(last ? {} : { hide: k + 1 }) })
+/** 选对的那一项排在第几，几个选项从小到大摆，看不出哪个是对的。 */
+export const among = (right: string, others: readonly string[]): { is: number; options: string[] } => { const options = [...new Set([right, ...others])].sort(); return { is: options.indexOf(right), options } }

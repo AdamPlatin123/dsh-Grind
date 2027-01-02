@@ -59,7 +59,7 @@ export const POWER: readonly Material[] = [
   }),
   material<{ U: number; R: number; ke: number; I: number; how: string }>({
     name: 'dc-motor-lines', title: ['直流电机调速：改电压、串电阻、弱磁', 'Three ways to change the speed of a DC motor'], course: 'electric power',
-    cue: /直流(?:电动机|电机).{0,14}(?:调速|机械特性|转速|串电阻)|弱磁(?:调速|升速)|(?:调压|串电阻)调速|反电动势|DC motor.{0,16}(?:speed|characteristic)|field weakening|back[- ]?emf|armature (?:voltage|resistance)/i,
+    cue: /直流调速|直流(?:电动机|电机).{0,14}(?:调速|机械特性|转速|串电阻)|弱磁(?:调速|升速)|(?:调压|串电阻)调速|反电动势|DC motor.{0,16}(?:speed|characteristic)|field weakening|back[- ]?emf|armature (?:voltage|resistance)/i,
     shows: 'speed against current as a falling line: less voltage shifts it down, more resistance tilts it, a weaker field lifts it and tilts it. The dashed line is the motor left alone',
     inputs: { U: num(220, 1, 1e5, ['电枢电压', 'armature voltage'], { step: 10, unit: 'V' }), R: num(0.5, 0.001, 1000, ['电枢电阻', 'armature resistance'], { step: 0.1, unit: 'Ω' }), ke: num(0.14, 0.0001, 100, ['电动势常数 Ce·Φ', 'emf constant'], { step: 0.01, unit: 'V/(r/min)' }), I: num(40, 0, 1e5, ['电流', 'current'], { step: 5, unit: 'A' }), how: { value: 'none', pick: ['none', 'half voltage', 'extra resistance', 'weaker field'], is: 'what is changed' } },
     check: ({ U, R, I }) => (I * R > U * 0.6 ? 'the current is too large for this resistance' : undefined),

@@ -112,7 +112,7 @@ export const MACHINE: readonly Material[] = [
   }),
   material<{ how: string; polls: number }>({
     name: 'io-ways', title: ['CPU 怎么等设备', 'How the CPU waits for a device'], course: 'computer organization',
-    cue: /程序(?:查询|直接控制)方?式?|中断(?:驱动)?方式|\bDMA\b|I\/?O\s*(?:控制)?方式|programmed I\/O|interrupt[- ]driven|direct memory access|polling (?:and|vs\.?|versus|or) interrupt/i,
+    cue: /程序(?:查询|直接控制)方?式?|输入输出方式|中断(?:驱动)?方式|\bDMA\b|I\/?O\s*(?:控制)?方式|programmed I\/O|interrupt[- ]driven|direct memory access|polling (?:and|vs\.?|versus|or) interrupt/i,
     shows: 'CPU and device side by side over time: asking again and again, being called when it is done, or a DMA controller that moves the whole block',
     inputs: { how: { value: 'interrupt', pick: ['polling', 'interrupt', 'dma'] }, polls: num(4, 2, 6, ['问几次', 'times it asks'], { step: 1, opt: true }) }, end: 3,
     parts: ({ how, polls }, z) => {
@@ -149,7 +149,7 @@ export const MACHINE: readonly Material[] = [
   }),
   material<{ how: string; field: number; reg: number; inner: number; operand: number }>({
     name: 'address-modes', title: ['操作数在哪里：几种寻址', 'Where the operand is: addressing modes'], course: 'computer organization',
-    cue: /寻址方式|(?:立即|直接|间接|寄存器|变址|基址|相对)寻址|有效地址|addressing mode|effective address/i,
+    cue: /寻址方式|指令格式(?:与|和)寻址|(?:立即|直接|间接|寄存器|变址|基址|相对)寻址|有效地址|addressing mode|effective address/i,
     shows: 'from the address field of an instruction to the operand: right there, in memory, through a second address, or through a register',
     inputs: {
       how: { value: 'indirect', pick: ['immediate', 'direct', 'indirect', 'register', 'register-indirect', 'indexed'] }, field: num(100, 0, 99999, ['指令里写的 A', 'field A'], { step: 1 }), reg: num(200, 0, 99999, ['寄存器里的数', 'register holds'], { step: 1, opt: true, is: 'give it for register-indirect and indexed', need: ({ how }) => how === 'register-indirect' || how === 'indexed' }),

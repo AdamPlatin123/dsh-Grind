@@ -151,7 +151,7 @@ export const STRUCT: readonly Material[] = [
   }),
   material<{ l: number[]; area: number[]; F: number[]; E: number }>({
     name: 'stepped-bar', title: ['拉压杆：一段一段算轴力和伸长', 'Axial force and stretch along a stepped bar'], course: 'engineering mechanics',
-    cue: /轴力(?:图)?|拉(?:伸|压)杆|(?:阶梯|变截面)杆|轴向(?:拉伸|压缩|变形)|胡克定律.{0,12}(?:杆|应变|伸长)|axial (?:force|load|deformation)|normal force diagram|stepped bar|elongation of a (?:bar|rod)/i,
+    cue: /轴力(?:图)?|拉(?:伸|压)杆|(?:阶梯|变截面)杆|轴向(?:拉伸|压缩|变形|拉压)|胡克定律.{0,12}(?:杆|应变|伸长)|axial (?:force|load|deformation)|normal force diagram|stepped bar|elongation of a (?:bar|rod)/i,
     shows: 'the bar fixed on the left with the forces at the end of each piece, and under it the axial force piece by piece: cut anywhere and add what pulls on the free side',
     inputs: { l: { value: [1, 1.5, 1], most: 5, is: 'lengths of the pieces from the wall in m' }, area: { value: [800, 500, 300], most: 5, is: 'their areas in mm²' }, F: { value: [-60, 20, 30], most: 5, is: 'force at the free end of each piece in kN, away from the wall is plus' }, E: num(200, 0.001, 2000, ['弹性模量', "Young's modulus"], { step: 10, unit: 'GPa' }) }, end: 1,
     check: ({ l, area, F }) => (l.length !== area.length || l.length !== F.length ? 'give each piece a length, an area and a force' : [...l, ...area].some((v) => v <= 0) ? 'lengths and areas are positive' : Math.max(...l) / l.reduce((a, b) => a + b, 0) > 0.95 && l.length > 1 ? 'one piece is too short beside the others' : undefined),

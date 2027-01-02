@@ -67,7 +67,7 @@ export const MATH: readonly Material[] = [
   }),
   material<{ k1: number; b1: number; k2: number; b2: number }>({
     name: 'two-lines', title: ['两条直线的交点', 'Where two lines meet'], course: 'school math',
-    cue: /二元一次方程组|两条直线|方程组的解|联立.{0,6}(?:方程|直线)|供需均衡|simultaneous equations|system of (?:two )?(?:linear )?equations|two lines/i,
+    cue: /二元一次方程组|两条?直线(?:平行|垂直|相交|的?交点|、)|两条直线|方程组的解|联立.{0,6}(?:方程|直线)|供需均衡|simultaneous equations|system of (?:two )?(?:linear )?equations|two lines/i,
     shows: 'y = k1·x + b1 and y = k2·x + b2: the solution of the two equations is the point on both lines. Equal slopes never meet',
     inputs: { k1: num(1, -6, 6, ['k₁', 'k₁'], { step: 0.5 }), b1: num(1, -10, 10, ['b₁', 'b₁'], { step: 0.5 }), k2: num(-1, -6, 6, ['k₂', 'k₂'], { step: 0.5 }), b2: num(5, -10, 10, ['b₂', 'b₂'], { step: 0.5 }) },
     note: ({ k1, k2, b1, b2 }, z) => (k1 === k2 ? (b1 === b2 ? z('两条线重合，有无数个解', 'The lines coincide: every point is a solution') : z('斜率一样，永远不相交，没有解', 'Same slope, so they never meet: no solution')) : undefined),

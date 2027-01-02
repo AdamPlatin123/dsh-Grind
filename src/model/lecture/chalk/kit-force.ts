@@ -92,7 +92,7 @@ export const FORCE: readonly Material[] = [
   }),
   material<{ f1: number; l1: number; l2: number }>({
     name: 'lever', title: ['杠杆和力臂', 'Lever'], course: 'mechanics',
-    cue: /杠杆|力臂|力矩|支点|lever|moment arm|torque|fulcrum/i,
+    cue: /杠杆|力臂|力矩|支点|levers?\b(?! rule)|moment arm|torque|fulcrum/i,
     shows: 'a lever on its pivot: force times arm is the same on both sides. Move the right load and see what force it takes',
     inputs: { f1: num(30, 1, 500, ['左边的力', 'left force'], { step: 1, unit: 'N' }), l1: num(2, 0.5, 10, ['左力臂', 'left arm'], { step: 0.5, unit: 'm' }), l2: num(3, 0.5, 10, ['右力臂', 'right arm'], { step: 0.5, unit: 'm' }) },
     parts: ({ l1, l2 }, z) => { const s = Math.max(l1, l2); return [
