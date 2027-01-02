@@ -28,8 +28,8 @@ describe('两段中间', () => {
   const settle = (ms = 20): Promise<void> => act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
   const $ = (selector: string): HTMLElement | null => document.querySelector(selector)
   const press = async (name: string): Promise<void> => { await act(async () => { $(`[data-dt2-wb-act="${name}"]`)!.click() }); await settle() }
-  const open = async (segments: Segment[], cursor?: { segmentId: string; step: number }): Promise<void> => {
-    const now = async () => ({ view: { lecture: { v: 1, sessionId: 'a', topic: '曲线', locale: 'zh', createdAt: at, ...(cursor ? { cursor } : {}) }, segments }, tutorRunning: false })
+  const open = async (segments: Segment[], cursor?: { segmentId: string; step: number }, tutorRunning = false): Promise<void> => {
+    const now = async () => ({ view: { lecture: { v: 1, sessionId: 'a', topic: '曲线', locale: 'zh', createdAt: at, ...(cursor ? { cursor } : {}) }, segments }, tutorRunning })
     const api = { state: now, start: now, more: now, cursor: now, anchor: now, guess: now, reply: now, question: now } as unknown as LectureApi
     await act(async () => { root.render(<Stage key={JSON.stringify(segments)} api={api} />) })
     await settle()
@@ -61,6 +61,16 @@ describe('两段中间', () => {
     expect($('[data-dt2-wb-act="next-part"]')).not.toBeNull()
     expect($('[data-dt2-wb-act="back"]')).toBeNull()
     act(() => setBoardPrefs({ sound: true, read: false }))
+  })
+  it('下一段还在准备时能按左键回听，不能重复催下一段', async () => {
+    const two = part(1, { steps: [{ say: '甲。' }, { say: '乙。' }] })
+    await open([two], { segmentId: 's1', step: 1 }, true)
+    expect($('[data-dt2-wb-phase]')!.dataset.dt2WbPhase).toBe('part-end')
+    expect($('[data-dt2-wb-act="back"]')).not.toBeNull()
+    expect($('[data-dt2-wb-act="more"], [data-dt2-wb-act="next-part"]')).toBeNull()
+    await act(async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })) })
+    expect($('[data-dt2-wb-phase]')!.dataset.dt2WbPhase).toBe('playing')
+    expect($('.dt2-wb-caption')!.textContent).toContain('甲')
   })
   it('怎么上课选了就记住：换一节、重新打开，都还是那样', async () => {
     const picked = (): string | null | undefined => $('.dt2-hero-sound [aria-pressed="true"]')?.getAttribute('data-dt2-listen')
