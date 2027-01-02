@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { LecturePlayer } from '../../src/client/lecture/player.js'
-import { pickVoice } from '../../src/client/lecture/voice.js'
+import { remoteVoice } from '../../src/client/lecture/cloud-voice.js'
+import { chosenVoice, pickVoice, silentVoice } from '../../src/client/lecture/voice.js'
 import type { SpeakOptions, Voice } from '../../src/client/lecture/voice.js'
 import type { Cursor, Segment, Step } from '../../src/model/lecture/types.js'
 
@@ -46,6 +47,45 @@ describe('还没点播放，先把开头几句备上', () => {
   }
   const first = seg(1, [step('一。'), step('二。'), step('三。')])
   const second = seg(2, [step('四。')], { last: true })
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+  it.each(['退出课堂', '静音'] as const)('%s 后，没开始备的句子就不再发出去', async (action) => {
+    vi.useFakeTimers()
+    const fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob() }))
+    vi.stubGlobal('fetch', fetch)
+    const player = new LecturePlayer({})
+    player.load([first])
+    player.setVoice(remoteVoice('openai:home:one', { here: true, onTrouble: vi.fn() }))
+    if (action === '退出课堂') player.dispose()
+    else player.setVoice(silentVoice)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('换声音时第一句还在路上，回来后不再备旧队列；换回来能复用第一句、接着备', async () => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+      const { voice, text } = JSON.parse(String(init.body))
+      asked.push(`${voice} ${text}`)
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      return { ok: true, blob: async () => new Blob() }
+    })
+    const player = new LecturePlayer({})
+    player.load([first])
+    const old = (await chosenVoice('zh', 'gptsovits:one', vi.fn(), { warmed: true }))!
+    player.setVoice(old)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(asked).toEqual(['gptsovits:one 一。'])
+    player.setVoice(remoteVoice('openai:home:two', { here: true, onTrouble: vi.fn() }))
+    await vi.advanceTimersByTimeAsync(800)
+    expect(asked).toEqual(['gptsovits:one 一。', 'openai:home:two 一。', 'openai:home:two 二。', 'openai:home:two 三。'])
+    player.setVoice(old)
+    await vi.advanceTimersByTimeAsync(800)
+    expect(asked.slice(4)).toEqual(['gptsovits:one 二。', 'gptsovits:one 三。'])
+    player.dispose()
+  })
+
   it('第一段一到就备，花钱的两句，别的照它自己说的数；每隔几秒重读一次课，不重复备', () => {
     const { player, asked } = ready([])
     expect(asked).toEqual([])

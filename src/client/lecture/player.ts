@@ -127,6 +127,7 @@ export class LecturePlayer {
   }
   setVoice(voice: Voice): void {
     if (this.#voice === voice) return
+    this.#voice.cancelPrefetch?.()
     this.#voice = voice; this.#primed = ''
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, this.#at())
     this.#prime(); this.#emit()
@@ -246,7 +247,7 @@ export class LecturePlayer {
     for (const fn of this.#frames) fn()
   }
 
-  dispose(): void { this.#hush(); this.#listeners.clear(); this.#frames.clear() }
+  dispose(): void { this.#hush(); this.#voice.cancelPrefetch?.(); this.#listeners.clear(); this.#frames.clear() }
 
   /** `keep`：后面已经上板的（插话的回答）留着，不收起来。 */
   #begin(index: number, keep = false): void {
@@ -320,6 +321,7 @@ export class LecturePlayer {
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
+        this.#voice.cancelPrefetch?.()
         this.#voice = silentVoice; this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
       },
     })
