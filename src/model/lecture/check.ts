@@ -43,8 +43,8 @@ export interface CheckInput {
   /** 这堂课用哪种语言讲。只有救场时要替导师说一句才用得到。 */
   readonly locale?: Locale | undefined
 }
-/** `step` 从 1 数起；0 说的是整段。 */
-export interface Issue { readonly step: number; readonly message: string }
+/** `step` 从 1 数起；0 说的是整段。删掉画法也不能让说错的数变对。 */
+export interface Issue { readonly step: number; readonly message: string; readonly factual?: true }
 export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 

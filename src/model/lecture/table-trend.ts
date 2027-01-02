@@ -43,6 +43,25 @@ function count(text: string) {
   return undefined
 }
 
+/** 比较当步已经填出的数字。只认明确点名的两行和明确数量，不猜行号、单位或空格。 */
+export function rowAgreement(say: string, rows: readonly string[][]): string | undefined {
+  if (!say.includes('行') || uncertain.test(say) || /并非|以为|据说|原来|之前|以往|不对|未必|是否|其实不|要是|曾经|看似|看起来|将会|能否|[「“『]/.test(say)) return
+  const key = (s: string) => plainMath(s).normalize('NFKC').replace(/\s/g, '')
+  const pair = /(?:^|[，,。;；:：])([A-Za-z][A-Za-z0-9]*|[甲乙丙丁戊己庚辛壬癸])行[与和跟]([A-Za-z][A-Za-z0-9]*|[甲乙丙丁戊己庚辛壬癸])行的?[前头]([一二两三四五六七八1-8])(?:个数值?|项|格)(?:都|完全)?(?:一模一样|相同|一样|相等)(?:[。；;！!]|$)/.exec(key(say))
+  if (!pair) return
+  const n = count(pair[3] + '项')!
+  const values = (name: string) => {
+    const matches = rows.slice(1).filter(row => key(row[0] ?? '') === name)
+    if (matches.length !== 1) return
+    const cells = matches[0]!.slice(1, n + 1).map(s => plainMath(s).trim().replace('−','-'))
+    if (cells.length === n && cells.every(s => /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(s) && Number.isFinite(Number(s)))) return cells
+  }
+  const left = values(pair[1]!), right = values(pair[2]!)
+  if (left && right && left.some((v,i) => Number(v) !== Number(right[i]))) {
+    return 'The named rows do not start with identical values: ' + pair[1] + ' [' + left.join(', ') + '] vs ' + pair[2] + ' [' + right.join(', ') + ']. Correct the comparison without changing the given numbers.'
+  }
+}
+
 function trend(text: string) {
   text = text.replace(/^(.{2}了?)的((?:只有|仅有).+)$/, '$2$1')
   const up = /(?:增大|增加|变大|上升|升高|提高)了?$|\b(?:increas(?:e|es|ed)|rise|rises|rose|went up|got larger)$/i

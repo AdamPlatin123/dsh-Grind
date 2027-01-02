@@ -7,6 +7,8 @@
  */
 import { compileExpr, plotKnots } from './expr.js'
 import { opticalIssue } from './check-optics-table.js'
+import { rowAgreement } from './table-trend.js'
+import type { Issue } from './check.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
 import { plotNumber, plotRange } from './layout.js'
@@ -191,8 +193,8 @@ function wrongBar(bars: Of<'bars'>, rows: readonly (readonly string[])[]): strin
 }
 
 /** `before` 是前几段做过的动作。只报这一段新带来的对不上。 */
-export function checkNumbers(before: readonly Action[], steps: readonly Step[]): { step: number; message: string }[] {
-  const issues: { step: number; message: string }[] = []
+export function checkNumbers(before: readonly Action[], steps: readonly Step[]): Issue[] {
+  const issues: Issue[] = []
   const sheets = new Map<string, Sheet>()
   const graphs = new Map<string, Graph>()
   const bars: { action: Of<'bars'>; step: number }[] = []
@@ -228,7 +230,16 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
     }
   }
   for (const action of before) take(action, 0)
-  steps.forEach((step, i) => stepActions(step).forEach(action => take(action, i + 1)))
+  steps.forEach((step, i) => {
+    const actions = stepActions(step)
+    actions.forEach(action => take(action, i + 1))
+    // 对照讲到这里时的表，后几步可能继续改相同的格子。
+    const a = actions.length === 1 ? actions[0] : undefined
+    const sheet = a?.type === 'table' ? sheets.get(a.id) : a?.type === 'fill' || a?.type === 'light' ? sheets.get(a.target) : undefined
+    if (!sheet || /错例|辨误|反例|纠错/.test(sheet.label ?? '')) return
+    const message = rowAgreement(step.say, sheet.rows)
+    if (message) issues.push({ step: i + 1, message, factual: true })
+  })
 
   steps.forEach(({ do: action }, i) => {
     if (action?.type !== 'point' || action.label === undefined) return

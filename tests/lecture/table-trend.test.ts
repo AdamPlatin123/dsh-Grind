@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TableAction } from '../../src/model/lecture/types.js'
 import { wrongWork } from '../../src/model/lecture/worked.js'
+import { checkNumbers } from '../../src/model/lecture/check-numbers.js'
 
 const water = [
   ['量', '原条件', '新条件'],
@@ -12,6 +13,29 @@ const water = [
 const table = (rows = water): TableAction => ({ type: 'table', id: 'pump', rows })
 const compare = (say: string, rows = water) => wrongWork([{ say, do: table(rows) }])
 const claim = '只有流量变小，其余全变大。'
+
+describe('说两行的前几项相同时，只看学生此刻看得见的数', () => {
+  const base = table([['', 'a', 'b', 'c'], ['s⁴', '1', '2', '1'], ['s³', '6', '6', '0'], ['s²', '?', '?', '']])
+  const fill = (b: string) => ({ type: 'fill' as const, target: 'pump', row: 3, col: 2, values: ['1', b, '0'] })
+  const say = '两格都算出 1，s² 行和 s⁴ 行的头两个数一模一样。'
+  it('一次填表，一次改值。以后才改对不能掩盖本步矛盾', () => {
+    const issues = checkNumbers([], [{ say: '先排系数', do: base }, { say, do: fill('1') }, { say: '换个数', do: fill('2') }])
+    expect(issues).toEqual([{ step: 2, factual: true, message: expect.stringContaining('[1, 1] vs s4 [1, 2]') }])
+    expect(checkNumbers([base], [{ say, do: fill('2.00') }])).toEqual([])
+    expect(checkNumbers([base], [{ say, do: fill('?') }])).toEqual([])
+    expect(checkNumbers([base, fill('1')], [{ say: '$s^2$ 行和 $s^4$ 行前 2 项相同。', do: { type: 'light', target: 'pump', row: 3 } }])).toHaveLength(1)
+  })
+  it('其他带名字的数表也能核对，反问、错例和重复行名不拦', () => {
+    const rows = [['人', '甲项', '乙项', '丙项'], ['A','−3','2','5'], ['B','-3','2','9']]
+    const check = (say: string) => checkNumbers([], [{ say, do: table(rows) }])
+    expect(check('A 行与 B 行前三格完全相同。')).toHaveLength(1)
+    expect(check('A 行与 B 行前 2 格相同。')).toEqual([])
+    expect(check('A 行与 B 行前三格一样？')).toEqual([])
+    expect(check('常见错例，A 行与 B 行前三格相同。')).toEqual([])
+    rows.push(['A','-3','2','9'])
+    expect(check('A 行与 B 行前三格相同。')).toEqual([])
+  })
+})
 
 describe('核对当步的前后对照表', () => {
   it('并排看全表，点名那一行，又明确说了另外几行。换列序也无法自洽', () => {

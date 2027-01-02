@@ -290,7 +290,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           // 参数不成立时，一次说全，再交还不成立就保住能用的板书。其余校验仍按原来的次数。
           const labOnly = issues.length > 0 && issues.every(isLab)
-          if (tries < (labOnly ? 1 : STRICT_TRIES)) {
+          if (tries < (labOnly ? 1 : STRICT_TRIES) || issues.some(issue => issue.factual)) {
             const how = issues.some(isLab)
               ? " Keep the learner's numbers and units. If these conditions do not fit this model, use ordinary board actions for this part, without the experiment or its tune steps."
               : ''
