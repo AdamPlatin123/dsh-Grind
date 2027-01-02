@@ -31,6 +31,15 @@ describe('加在哪', () => {
     expect(look(addLessons(ROUTE, new Set(), [one('n1', 9)], { after: 'l2' }, true))).toEqual(['l1@1 向量', 'l2@2 向量', 'n1@3 向量', 'l3@3 向量', 'l4@5 矩阵', 'l5@5 矩阵'])
     expect(look(addLessons(ROUTE, new Set(['l1', 'l2', 'l3']), [one('n1', 9)], { after: 'l1' }))).toEqual(['l1@1 向量', 'n1@2 向量', 'l2@2 向量', 'l3@3 向量', 'l4@5 矩阵', 'l5@5 矩阵'])
   })
+  it('跳过第二节先上了第三节，再在前面加课也不越过第三节，后面的课也不被误顺延', () => {
+    const insert = (day: number) => look(addLessons(ROUTE, new Set(['l1', 'l3']), [one('n1', day)], { after: 'l1' }))
+    expect(insert(9)).toEqual(['l1@1 向量', 'n1@3 向量', 'l2@3 向量', 'l3@3 向量', 'l4@5 矩阵', 'l5@5 矩阵'])
+    expect(insert(2)).toEqual(['l1@1 向量', 'n1@2 向量', 'l2@3 向量', 'l3@3 向量', 'l4@5 矩阵', 'l5@5 矩阵'])
+    expect(look(addLessons(ROUTE, new Set(['l1', 'l4']), [one('n1', 9)], { insteadOf: ['l2'] }))).toEqual(['l1@1 向量', 'n1@5 向量', 'l3@5 向量', 'l4@5 矩阵', 'l5@5 矩阵'])
+    // 已有已开始课日期乱序时，新课也不倒退到前一节之前
+    const skewed = [one('a', 4, '向量'), one('b', 2, '向量')]
+    expect(look(addLessons(skewed, new Set(['a', 'b']), [one('n1', 5)], { after: 'a' }))).toEqual(['a@4 向量', 'n1@4 向量', 'b@2 向量'])
+  })
   it('以前排的课没写单元名：加了新单元，原来的几个单元还是原来的样子', () => {
     const old = [one('a', 1), one('b', 2), { ...one('t', 3, undefined, 'test'), title: '阶段测验一：向量' }, one('c', 4), one('d', 5), { ...one('u', 6, undefined, 'test'), title: '综合测验：矩阵' }]
     const more = addLessons(old, new Set(), [one('n', 7, '特征值')], { after: 'u' })

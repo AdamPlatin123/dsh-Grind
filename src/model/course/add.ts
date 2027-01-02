@@ -43,18 +43,29 @@ export function addLessons(plan: readonly PlanLesson[], started: ReadonlySet<str
 
   /** 原来跟前一节隔几天。挪了日子，休息的日子还在。 */
   const gap = new Map(old.map(({ id, day }, i) => [id, Math.max(0, day - (old[i - 1]?.day ?? day))]))
-  let [last, shift] = [1, 0]
+  // 跳着上课后，插在前面或顺延的课都不能越过后面已开始的课。
+  const pinned = (lesson: PlanLesson): boolean => !isNew.has(lesson.id) && (fixed || started.has(lesson.id))
+  const nextPinned = (from: number): number => {
+    for (let j = from; j < all.length; j += 1) if (pinned(all[j]!)) return j
+    return -1
+  }
+  let [last, shift, next] = [1, 0, nextPinned(0)]
   return all.map((lesson, i) => {
+    if (i === next) {
+      next = nextPinned(i + 1)
+      shift = 0
+      last = lesson.day
+      return lesson
+    }
     let day = lesson.day
     if (isNew.has(lesson.id)) {
-      const next = all.slice(i).find(({ id }) => !isNew.has(id))
       day = Math.max(last, day)
-      if (next && (fixed || started.has(next.id))) day = Math.max(last, Math.min(day, next.day))
-    } else if (!fixed && !started.has(lesson.id)) {
+    } else {
       const wait = isNew.has(all[i - 1]?.id ?? '') ? Math.min(1, gap.get(lesson.id)!) : 0
       shift = Math.max(shift, last + wait - day)
       day += shift
     }
+    if (next !== -1) day = Math.max(last, Math.min(day, all[next]!.day))
     last = day
     return day === lesson.day ? lesson : { ...lesson, day }
   })
