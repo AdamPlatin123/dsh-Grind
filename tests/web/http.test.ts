@@ -123,6 +123,11 @@ describe('用 DeepSeek 搜', () => {
     await expect(old.search('x', new AbortController().signal)).rejects.toMatchObject({ code: 'no-key' })
     expect(sent).toHaveLength(0)
   })
+  it('DeepSeek 在网址后面加的段号去掉，网址自己的锚点留着', async () => {
+    answer = () => Response.json({ results: [{ title: '试卷', url: 'https://os.edu/a.pdf#1' }, { title: '题库', url: 'https://os.edu/list/#2015#3' }] })
+    const { body } = await call('POST', '/search', words)
+    expect(body.hits.map(({ url }) => url)).toEqual(['https://os.edu/a.pdf', 'https://os.edu/list/#2015'])
+  })
   it('写了价钱的「再读一次」才用 DeepSeek 读网页', async () => {
     answer = () => Response.json({ title: '编译原理', content: `# 编译原理\n\n${long('词法分析')}` })
     const { book } = (await call('POST', '/add', { url: 'https://none.edu/', paid: true })).body
