@@ -26,7 +26,7 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
   const { root, rings, beside } = useMarks<HTMLDivElement>(item, player)
   const program = codeLines(lines.map((line) => line.tex))
   return (
-    <div ref={root} className="dt2-wb-marked">
+    <div ref={root} className="dt2-wb-marked dt2-wb-derive-card">
       {rings}
       <ol className="dt2-wb-derive">
         {lines.map(({ tex: source, why }, i) => {
