@@ -38,7 +38,7 @@ export const SKY: readonly Material[] = [
   }),
   material<{ lat: number; sun: number }>({
     name: 'day-and-night', title: ['昼夜长短：纬线被晨昏线切成两段', 'Why days are longer in summer'], course: 'earth and sky',
-    cue: /昼(?:夜)?(?:长短|弧)|(?:晨昏|昏)线|极(?:昼|夜)|(?:日出|日落|昼长).{0,6}(?:时间|变化)|黄赤交角|四季|day(?:light)? length|(?:length of|longer) (?:the )?days?|terminator|polar (?:day|night)|midnight sun|axial tilt|solstice|equinox/i,
+    cue: /昼(?:夜)?(?:长短|弧)|昼夜(?!节律|颠倒|不停)|(?:晨昏|昏)线|极(?:昼|夜)|(?:日出|日落|昼长).{0,6}(?:时间|变化)|黄赤交角|四季|day(?:light)? length|(?:length of|longer) (?:the )?days?|terminator|polar (?:day|night)|midnight sun|axial tilt|solstice|equinox/i,
     shows: 'the globe from the side, half in light: your line of latitude is cut by the edge of the night, and the bright piece of it is your day. Move the sun through the year',
     inputs: { lat: num(40, -89, 89, ['当地纬度（北正南负）', 'your latitude, south is minus'], { step: 1, unit: '°' }), sun: num(23.4, -23.45, 23.45, ['直射点纬度（北正南负）', 'sun overhead at latitude'], { step: 0.1, unit: '°' }) },
     parts: ({ lat, sun }, z) => {

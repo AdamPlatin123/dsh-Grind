@@ -130,7 +130,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ how: string; bits: string }>({
     name: 'line-code', title: ['线路码：电平怎么代表 0 和 1', 'Line codes'], course: 'signals and control',
-    cue: /曼彻斯特|(?:非)?归零码|\b(?:NRZI?|RZ|AMI|HDB3)\b|线路码|基带(?:信号|传输)|自同步|位同步|manchester|line (?:code|coding)|return[- ]to[- ]zero|bipolar code/i,
+    cue: /曼彻斯特|(?:数字)?信号编码|(?:非)?归零码|\b(?:NRZI?|RZ|AMI|HDB3)\b|线路码|基带(?:信号|传输)|自同步|位同步|manchester|line (?:code|coding)|return[- ]to[- ]zero|bipolar code/i,
     shows: 'the same bits in plain NRZ, in Manchester code with a jump in the middle of every bit, and in AMI where the ones take turns up and down',
     inputs: { bits: { value: '1011000', is: 'the bits, 2 to 10' }, how: { value: 'all', pick: ['all', 'NRZ', 'Manchester', 'AMI'], opt: true } },
     check: ({ bits }) => (bitsOk(bits) ? undefined : 'write 2 to 10 bits'),

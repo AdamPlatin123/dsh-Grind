@@ -3,6 +3,11 @@ import { expect, it } from 'vitest'
 
 import { Kit } from '../../src/model/lecture/chalk/kit-build.js'
 import { materials } from '../../src/model/lecture/chalk/kit-shelf.js'
+import { COUNT } from '../../src/model/lecture/chalk/kit-count.js'
+import { DEEP } from '../../src/model/lecture/chalk/kit-deep.js'
+import { MATRIX } from '../../src/model/lecture/chalk/kit-matrix.js'
+import { NETS } from '../../src/model/lecture/chalk/kit-nets.js'
+import { SOLID } from '../../src/model/lecture/chalk/kit-solid.js'
 import { engine } from '../../src/model/lecture/chalk/kit.js'
 import type { Chalk, Field } from '../../src/model/lecture/chalk/types.js'
 
@@ -185,5 +190,6 @@ it.each(CASES)('%s 算得对', (of, fields, want) => {
 it('第二批里只有讲过程、没有数可对的才不在这张表里', () => {
   const left = new Set(CASES.map(([of]) => of))
   const second = ['linear algebra', 'discrete math', 'electromagnetism', 'optics and waves', 'circuits', 'digital logic', 'machine learning']
-  expect(materials().filter(({ name, course }) => second.includes(course) && !left.has(name)).map(({ name }) => name)).toEqual([])
+  const own = new Set([DEEP, NETS, SOLID, MATRIX, COUNT].flat().map(({ name }) => name)) // 后来补的，各有各的答案表
+  expect(materials().filter(({ name, course }) => second.includes(course) && !left.has(name) && !own.has(name)).map(({ name }) => name)).toEqual([])
 })

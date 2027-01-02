@@ -209,7 +209,7 @@ export const HEAT: readonly Material[] = [
   }),
   material<{ T: number; gas: string }>({
     name: 'heat-capacity-steps', title: ['自由度一个个醒过来', 'Degrees of freedom wake up one by one'], course: 'thermal physics',
-    cue: /自由度.{0,14}(?:热容|能量均分|分子|内能)|能量均分|(?:定容|摩尔)热容|(?:双|单)原子(?:分子)?气体.{0,10}(?:热容|内能|自由度)|equipartition|degrees of freedom|(?:molar )?heat capacity (?:of|at constant)|diatomic gas/i,
+    cue: /自由度.{0,14}(?:热容|能量均分|分子|内能)|热容.{0,4}自由度|能量均分|(?:定容|摩尔)热容|(?:双|单)原子(?:分子)?气体.{0,10}(?:热容|内能|自由度)|equipartition|degrees of freedom|(?:molar )?heat capacity (?:of|at constant)|diatomic gas/i,
     shows: 'heat capacity of hydrogen over temperature in three steps: moving, then turning, then vibrating, each adding its share of R. Drag the temperature',
     inputs: { gas: { value: 'H₂', pick: ['H₂', 'He'] }, T: num(300, 20, 8000, ['温度', 'temperature'], { step: 10, unit: 'K' }) },
     parts: ({ gas, T }, z) => {

@@ -36,7 +36,7 @@ export function joinOf(left: readonly string[], right: readonly string[], how: s
 export const SCRIPT: readonly Material[] = [
   material<{ init: string[]; test: string; body: string[] }>({
     name: 'loop-trace', title: ['循环一轮轮走，变量怎么变', 'Tracing a loop round by round'], course: 'programming and databases',
-    cue: /(?:for|while)\s*循环|循环(?:体|变量|条件|次数)|累加器|(?:循环|逐个|依次).{0,6}累加|死循环|(?:for|while) loops?|loop (?:variable|body|condition|trace)|accumulator|infinite loop|trace (?:the )?(?:loop|code)/i,
+    cue: /(?:for|while)\s*循环|循环逐步执行|循环(?:体|变量|条件|次数)|累加器|(?:循环|逐个|依次).{0,6}累加|死循环|(?:for|while) loops?|loop (?:variable|body|condition|trace)|accumulator|infinite loop|trace (?:the )?(?:loop|code)/i,
     shows: 'the condition and the body above a table: each round adds a row with what every variable holds then, until the condition is no longer true',
     inputs: { init: { value: ['s=0', 'i=1'], most: 4, is: 'first values, one assignment each' }, test: { value: 'i<=4', is: 'the condition to go on, such as i<=4 or mod(n,2)==0' }, body: { value: ['s=s+i', 'i=i+1'], most: 4, is: 'the body in order, one assignment each' } }, end: ({ init, test, body }) => { const made = runLoop(init, test, body); return typeof made === 'string' ? 1 : Math.max(1, made.rows.length - 1) },
     check: ({ init, test, body }) => { const made = runLoop(init, test, body); return typeof made === 'string' ? made : undefined },
@@ -178,7 +178,7 @@ export const SCRIPT: readonly Material[] = [
   }),
   material<{ text: string }>({
     name: 'text-bytes', title: ['字符编码：一个字占几个字节', 'Characters and their UTF-8 bytes'], course: 'programming and databases',
-    cue: /UTF-?8|Unicode|字符(?:编码|集)|ASCII|乱码|码点|(?:汉字|中文).{0,8}字节|character encoding|code points?|mojibake/i,
+    cue: /UTF-?8|Unicode|字符串(?:与|和)编码|字符(?:编码|集)|ASCII|乱码|码点|(?:汉字|中文).{0,8}字节|character encoding|code points?|mojibake/i,
     shows: 'each character with its Unicode number and the bytes UTF-8 writes for it: one for Latin letters, three for most Chinese characters, four for emoji',
     inputs: { text: { value: 'A中é😀', en: 'Aé€😀', is: 'one to six characters' } }, end: 2,
     check: ({ text }) => ([...text].length < 1 || [...text].length > 6 ? 'give one to six characters' : undefined),

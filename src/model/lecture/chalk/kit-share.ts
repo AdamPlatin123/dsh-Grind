@@ -122,7 +122,7 @@ export const SHARE: readonly Material[] = [
   }),
   material<{ holes: number[]; asks: number[]; how: string }>({
     name: 'fit-holes', title: ['连续分配：新来的放进哪个空闲块', 'Fitting into the free holes'], course: 'operating systems',
-    cue: /连续分配|(?:首次|最佳|最坏|最先|最差|循环首次)适应|(?:内存|外部|内部)?碎片(?!化阅读)|空闲分区|动态分区|(?:first|best|worst)[- ]fit|fragmentation|contiguous allocation/i,
+    cue: /连续分配|(?:首次|最佳|最坏|最先|最差|循环首次)适应|(?:内存|外部|内部|内|外)碎片|碎片整理|空闲分区|动态分区|(?:first|best|worst)[- ]fit|(?:memory|external|internal) fragmentation|contiguous allocation/i,
     shows: 'the free holes side by side, as wide as their size; each step one request goes into the hole the rule picks, and the leftover stays as a smaller hole',
     inputs: { holes: { value: [100, 500, 200, 300, 600], most: 7, is: 'sizes of the free holes, in order' }, asks: { value: [212, 417, 112, 426], most: 5, is: 'sizes asked for, in order' }, how: { value: 'best', pick: ['first', 'best', 'worst'] } },
     end: ({ asks }) => asks.length,
@@ -142,7 +142,7 @@ export const SHARE: readonly Material[] = [
   }),
   material<{ table: string[]; seg: number; offset: number }>({
     name: 'segment-table', title: ['分段：段号查表，偏移别超过段长', 'Segments: base plus offset'], course: 'operating systems',
-    cue: /分段|段表|段页式|基址.{0,6}界限|越界.{0,6}(?:中断|地址)|segment(?:ation| table)|base and limit/i,
+    cue: /分段(?:存储|管理|和分页|与分页|机制|地址|式)|段表|段页式|基址.{0,6}界限|越界.{0,6}(?:中断|地址)|segment(?:ation| table)|base and limit/i,
     shows: 'a segment number picks a row with base and length, the offset is checked against the length, and base plus offset is marked in memory',
     inputs: { table: { value: ['1000 600', '4200 400', '2200 1000'], most: 5, is: 'one entry per segment, "base length"' }, seg: num(2, 0, 4, ['段号', 'segment'], INT), offset: num(350, 0, 1e6, ['段内偏移', 'offset'], INT) }, end: 2,
     check: ({ table, seg }) => (table.some((one) => { const row = rowOf(one); return row.length !== 2 || !whole(row) || row[1] === 0 }) ? 'every entry is "base length"' : seg >= table.length ? 'the table has no such segment' : undefined),
@@ -241,7 +241,7 @@ export const SHARE: readonly Material[] = [
   }),
   material<{ C: number; T: number; P: number; blocks: number; how: string }>({
     name: 'double-buffer', title: ['单缓冲和双缓冲：读一块处理一块要多久', 'Single and double buffer'], course: 'operating systems',
-    cue: /(?:单|双|循环)缓冲|缓冲区.{0,10}(?:时间|处理|多长)|(?:single|double|circular) buffer/i,
+    cue: /(?:单|双|循环)缓冲|缓冲区(?!溢出)|(?:single|double|circular) buffer/i,
     shows: 'three lanes along time, reading into the buffer, moving to the program and working on it, block after block. With one buffer the next read has to wait until it is empty',
     inputs: { T: num(100, 1, 1000, ['读一块', 'read one block'], { step: 1, unit: 'μs' }), C: num(5, 0, 1000, ['搬一次', 'move it'], { step: 1, unit: 'μs' }), P: num(50, 1, 1000, ['处理一块', 'work on it'], { step: 1, unit: 'μs' }), blocks: num(3, 2, 5, ['几块', 'blocks'], INT), how: { value: 'single', pick: ['single', 'double'] } },
     parts: ({ C, T, P, blocks, how }, z) => {

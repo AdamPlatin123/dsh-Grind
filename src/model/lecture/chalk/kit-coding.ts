@@ -87,7 +87,7 @@ export const CODING: readonly Material[] = [
   }),
   material<{ order: string }>({
     name: 'lock-cross', title: ['死锁：各拿一把，又等对方那把', 'A deadlock: each holds what the other needs'], course: 'programming and databases',
-    cue: /锁(?:与|和)死锁|死锁|互相等待.{0,4}锁|(?:行|表)锁|加锁顺序|deadlock|lock order/i,
+    cue: /锁(?:与|和)死锁|(?:线程|事务|数据库|并发).{0,6}死锁|互相等待.{0,4}锁|(?:行|表)锁|加锁顺序|deadlock|lock order/i,
     shows: 'two transactions or threads and two locks over time: each takes one lock and then asks for the other. Taking them in the same order avoids it',
     inputs: { order: { value: 'crossed', pick: ['crossed', 'same order'] } }, end: 4,
     parts: ({ order }, z) => {

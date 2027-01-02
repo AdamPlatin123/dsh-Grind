@@ -35,7 +35,7 @@ export function spanRun(names: readonly string[], links: readonly Link[]): { roo
 export const ROUTE: readonly Material[] = [
   material<{ hops: number }>({
     name: 'trace-route', title: ['traceroute：一站一站问出路', 'traceroute asks hop by hop'], course: 'networks',
-    cue: /traceroute|tracert|\bTTL\b|生存时间.{0,8}(?:减|到 0|IP)|\bICMP\b|time[- ]to[- ]live/i,
+    cue: /traceroute|tracert|\bTTL\b(?=.{0,10}(?:跳|减|路由|超时|expire|hop|router))|(?:IP|数据报).{0,12}\bTTL\b|生存时间.{0,8}(?:减|到 0|IP)|\bICMP\b|time[- ]to[- ]live/i,
     shows: 'routers in a row: a probe with TTL 1 dies at the first and its ICMP note comes back, TTL 2 gets one further, and so on until the target answers',
     inputs: { hops: num(3, 1, 5, ['中间几台路由器', 'routers on the way'], INT) }, end: ({ hops }) => hops + 1,
     parts: ({ hops }, z) => {

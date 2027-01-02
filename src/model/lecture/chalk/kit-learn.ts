@@ -97,7 +97,7 @@ export const LEARN: readonly Material[] = [
   }),
   material<{ x: number[]; w: number[]; b: number; how: string }>({
     name: 'one-neuron', title: ['一个神经元：乘、加、再过激活函数', 'What one neuron does'], course: 'machine learning',
-    cue: /(?:人工)?神经元.{0,14}(?:权重|激活|加权|输入|计算)|感知机|加权(?:求)?和|(?:权重|偏置).{0,8}(?:激活|神经元)|perceptron|(?:artificial )?neuron.{0,20}(?:weight|activation|bias|comput)|weighted sum/i,
+    cue: /人工神经元|神经元模型|(?:人工)?神经元.{0,14}(?:权重|激活|加权|输入|计算)|感知机|加权(?:求)?和|(?:权重|偏置).{0,8}(?:激活|神经元)|perceptron|(?:artificial )?neuron.{0,20}(?:weight|activation|bias|comput)|weighted sum/i,
     shows: 'inputs times weights along the lines, the sum with the bias in the middle, then the activation: the numbers of the lesson all the way through',
     inputs: { x: { value: [1, 2, -1], most: 6, is: 'the inputs' }, w: { value: [0.5, -0.3, 0.8], most: 6, is: 'the weights' }, b: num(0.1, -100, 100, ['偏置', 'bias'], { step: 0.1 }), how: { value: 'relu', pick: ['relu', 'sigmoid', 'tanh', 'step'] } }, end: 3,
     check: ({ x, w }) => (x.length !== w.length ? 'x and w need the same number of entries' : undefined),
@@ -206,7 +206,7 @@ export const LEARN: readonly Material[] = [
   }),
   material<{ red: string[]; blue: string[]; qx: number; qy: number; k: number }>({
     name: 'nearest-vote', title: ['K 近邻：看最近的几个是哪一类', 'K nearest neighbours vote'], course: 'machine learning',
-    cue: /[kK]\s*近邻|最近邻|\bKNN\b|k[- ]nearest|nearest neighbou?rs?/i,
+    cue: /[kK]\s*近邻|近邻分类|最近邻|\bKNN\b|k[- ]nearest|nearest neighbou?rs?/i,
     shows: 'two kinds of points and a new one: the circle reaches just to the k-th nearest, and the majority inside decides. Drag the new point',
     inputs: { red: { value: ['1,4', '2,5', '2,3', '3,4.5', '4.5,4'], most: 14, is: 'points of class A as "x,y"' }, blue: { value: ['5,2', '6,3', '5.5,1', '7,2', '4,1.5'], most: 14, is: 'points of class B' }, qx: num(4, -1e4, 1e4, ['新点 x', 'new x'], { step: 0.1 }), qy: num(3, -1e4, 1e4, ['新点 y', 'new y'], { step: 0.1 }), k: num(3, 1, 9, ['看几个', 'k'], { step: 1 }) },
     check: ({ red, blue, k }) => ([...red, ...blue].some((one) => rowOf(one).length !== 2 || rowOf(one).some((v) => !Number.isFinite(v))) ? 'write points as "x,y"' : k > red.length + blue.length ? 'k is larger than the number of points' : undefined),

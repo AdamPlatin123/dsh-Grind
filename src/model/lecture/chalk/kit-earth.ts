@@ -210,7 +210,7 @@ export const EARTH: readonly Material[] = [
   }),
   material<{ focus: string }>({
     name: 'rock-cycle', title: ['岩石圈的物质循环', 'The rock cycle'], course: 'earth and sky',
-    cue: /(?:岩浆|沉积|变质|侵入|喷出)岩|岩石圈.{0,6}(?:循环|物质)|(?:三大类|三类)岩石|(?:花岗|玄武|大理|石灰|板)岩.{0,8}(?:类型|形成|属于)|rock cycle|(?:igneous|sedimentary|metamorphic) rocks?/i,
+    cue: /(?:岩浆|沉积|变质|侵入|喷出)岩|岩石循环|岩石圈.{0,6}(?:循环|物质)|(?:三大类|三类)岩石|(?:花岗|玄武|大理|石灰|板)岩.{0,8}(?:类型|形成|属于)|rock cycle|(?:igneous|sedimentary|metamorphic) rocks?/i,
     shows: 'magma, igneous, sedimentary and metamorphic rock with what turns one into another written on every arrow; the kind you ask about is lit up',
     inputs: { focus: { value: 'sedimentary', pick: ['igneous', 'sedimentary', 'metamorphic', 'magma'] } }, end: 2,
     parts: ({ focus }, z) => {

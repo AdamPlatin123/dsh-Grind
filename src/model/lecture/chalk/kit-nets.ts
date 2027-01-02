@@ -115,7 +115,7 @@ export const NETS: readonly Material[] = [
   }),
   material<{ list: number[]; bits: number }>({
     name: 'quantise-weights', title: ['量化：权重只许取几个格子上的数', 'Quantising the weights'], course: 'machine learning',
-    cue: /量化(?!宽松|交易|投资|分析指标|能级|轨道)|蒸馏(?!水|塔|柱|实验|烧瓶|分离|操作|装置|法)|\bint8\b|\bint4\b|quanti[sz](?:e|ation|ing) (?:the )?(?:weights?|model|network)|(?:weights?|model) quanti[sz]ation/i,
+    cue: /量化(?!宽松|交易|投资|分析指标|能级|轨道)|(?:知识|模型)蒸馏|量化(?:与|和)蒸馏|\bint8\b|\bint4\b|quanti[sz](?:e|ation|ing) (?:the )?(?:weights?|model|network)|(?:weights?|model) quanti[sz]ation/i,
     shows: 'weights as dots above a ruler with few allowed values; each one drops to the nearest mark. Fewer bits, wider gaps, bigger errors',
     inputs: { list: { value: [-0.82, -0.31, 0.07, 0.44, 0.93], most: 9, is: 'the weights' }, bits: num(3, 2, 8, ['用几位存', 'bits'], INT) }, end: 1,
     check: ({ list }) => (list.every((v) => v === 0) ? 'some weight has to differ from 0' : undefined),

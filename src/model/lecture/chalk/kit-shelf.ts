@@ -54,11 +54,20 @@ import { GRAPHS } from './kit-graphs.js'
 import { CODING } from './kit-coding.js'
 import { NETS } from './kit-nets.js'
 import { DEEP } from './kit-deep.js'
+import { SCHOOL } from './kit-school.js'
+import { SHAPES } from './kit-shapes.js'
+import { SOLID } from './kit-solid.js'
+import { SURFACE } from './kit-surface.js'
+import { LIMITS } from './kit-limits.js'
+import { INTEGRALS } from './kit-integrals.js'
+import { ODDS } from './kit-odds.js'
+import { MATRIX } from './kit-matrix.js'
+import { COUNT } from './kit-count.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
   ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES,
-  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP])
+  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
