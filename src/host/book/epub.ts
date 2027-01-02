@@ -16,6 +16,10 @@ function inside(base: string, href: string): string {
   return key
 }
 
+/** XML 自己只认 5 个名字。有的书在目录里写了网页的 `&nbsp;`，照网页的办法换成字，别为它退掉整本。 */
+const plain = (text: string): string => text.replace(/&(?!(?:amp|lt|gt|quot|apos);)[a-z]\w*;/gi,
+  (name) => wordsOf(name).replace(/&/g, '&amp;').replace(/</g, '&lt;') || ' ')
+
 function xml(text: string, open: (tag: string, attrs: Record<string, string>, depth: number) => void, words?: (tag: string, text: string) => void, close?: (tag: string, depth: number) => void): void {
   const parser = new SaxesParser({ xmlns: true })
   const stack: string[] = []
@@ -33,7 +37,7 @@ function xml(text: string, open: (tag: string, attrs: Record<string, string>, de
     const take = (text: string): void => words(stack.at(-1) ?? '', text.replace(/\s+/g, ' '))
     parser.on('text', take); parser.on('cdata', take)
   }
-  parser.write(text).close()
+  parser.write(plain(text)).close()
 }
 
 function isChapter({ text, level }: Row): boolean {

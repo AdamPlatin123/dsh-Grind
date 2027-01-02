@@ -264,6 +264,14 @@ it('超过网页正文阈值的 EPUB 仍保留脚注', () => {
   expect(pageText(pages[1]!)).toContain('脚注解释')
 })
 
+it('目录里写了网页的 &nbsp;，照样读得出来，不认得的照原样留着，不退掉整本', () => {
+  const { book } = textBook(epub(3, undefined, {
+    'OPS/nav.xhtml': `<!DOCTYPE html><html xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol>
+      <li><a href="text/first%20part.xhtml">第&nbsp;1&nbsp;章 速度&mdash;时间 &amp; &eacute;</a></li><li><a href="第二章.xhtml">下一站</a></li></ol></nav></body></html>`,
+  }), 'b', 'a.epub')
+  expect(book.chapters.map(c => c.title)).toEqual(['第 1 章 速度—时间 & &eacute;', '下一站'])
+})
+
 it('按 EPUB 命名空间区分地标和目录，不依赖前缀', () => {
   const { book } = textBook(epub(3, undefined, {
     'OPS/nav.xhtml': `<html xmlns:e="http://www.idpf.org/2007/ops"><body>
