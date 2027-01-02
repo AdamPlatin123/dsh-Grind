@@ -1,4 +1,4 @@
-import type { Part } from './types.js';
+import type { Chalk, Part, Revise } from './types.js';
 export type Unit = 'Ω' | 'V' | 'A' | 'F' | 's';
 export interface Given {
     value: number;
@@ -12,6 +12,16 @@ export interface Given {
 }
 export declare function clean(text: string): string;
 export declare function givens(text: string): Given[];
+/** Ordinary circuit symbols take notes. A live part already labels its own value.
+ * Remove only an exact duplicate with a matching unit. Keep conflicts for validation. */
+export declare function withoutRepeatedRatings(a: Chalk | Revise, prior?: Chalk): Chalk | Revise;
+/** A cue about one labelled resistor, never a computed equivalent resistance.
+ * Ambiguous labels, comparisons and hypothetical values must not pick a part. */
+export declare function spokenResistor(parts: readonly {
+    id: string;
+    kind: string;
+    value?: unknown;
+}[], say: string, trace?: string): string | undefined;
 export declare function listRs(g: Given[]): {
     id: string;
     kind: string;

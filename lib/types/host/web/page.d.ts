@@ -19,11 +19,19 @@ export interface Page {
 }
 /** 别处拿来的一小段字：`&amp;` 换回来，多的空白去掉。 */
 export declare const wordsOf: (text: string) => string;
+interface Tag {
+    readonly name: string;
+    readonly close: boolean;
+    readonly attributes: string;
+}
+/** 从头到尾扫一遍，不回头：别人的网页写得再怪，也不会把 DSH 卡住。 */
+export declare function scan(html: string, onWords: (words: string) => void, onTag: (tag: Tag, at: number) => void): void;
 export declare const sizeOf: (rows: readonly Row[]) => number;
 /** 少于这么多字，就当没读到东西：多半靠脚本才显示，或者只有一张图。 */
 export declare const THIN = 400;
 /** 去掉导航以后几乎不剩什么，说明这个网站把正文也写在导航里，那就全要。 */
-export declare function pageOf(html: string): Page;
+export declare function pageOf(html: string, source?: 'web' | 'epub'): Page;
 /** DeepSeek 抓回来的正文是 Markdown，也可能就是一段段字。 */
 export declare function plainPage(text: string, title: string): Page;
+export {};
 //# sourceMappingURL=page.d.ts.map

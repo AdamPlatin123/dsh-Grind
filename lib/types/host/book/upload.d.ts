@@ -1,5 +1,7 @@
 import type { BookTrouble } from './read.js';
 import type { OfficeKind } from '../../model/book/formats.js';
+/** 后缀还要用来选解析器，只截短文件名。 */
+export declare function cleanedName(name: string): string;
 export type AddTrouble = BookTrouble | 'type' | 'too-big' | 'office-size' | 'bad-photo' | 'no-office' | 'not-converted' | 'no-room' | 'incomplete' | 'empty';
 export declare class BookError extends Error {
     readonly code: AddTrouble;

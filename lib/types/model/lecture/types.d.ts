@@ -470,11 +470,10 @@ export declare const isTeachWay: (text: string | undefined) => text is TeachWay;
 export type LearnWay = 'listen' | 'try' | 'tell';
 export declare const LEARN_WAYS: readonly LearnWay[];
 export declare const isLearnWay: (text: string | undefined) => text is LearnWay;
-/** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。 */
 /** 课型，按学完以后能做什么分：弄懂一个道理、会解这类题、会动手做、看懂来龙去脉、用的时候想得起来。 */
 export declare const LESSON_KINDS: readonly ["idea", "solve", "make", "past", "keep"];
+/** 备课卡：导师开讲一节之前先想清楚的几件事。只给导师自己看，不上板。`kind`、`needs`、`see` 以前的卡没有。 */
 export interface LessonCard {
-    /** 哪一种课。以前的卡没有这一项。 */
     kind?: (typeof LESSON_KINDS)[number] | undefined;
     /** 学习者想办到的那件事，从头用到尾。 */
     want: string;
@@ -482,7 +481,6 @@ export interface LessonCard {
     stuck: string;
     /** 凭什么行，一两句大白话。 */
     because: string;
-    /** 什么时候不灵。 */
     breaks?: string | undefined;
     /** 这一节的新词，和一句大白话。 */
     words: {
@@ -491,6 +489,11 @@ export interface LessonCard {
         plain: string;
         def?: string | undefined;
     }[];
+    /** 这一节会说到、写到，可看不出他会的词、记号和本事（`words` 里的不算），按出场先后，各带一句他会的话。 */
+    needs?: {
+        word: string;
+        plain: string;
+    }[] | undefined;
     /** 学习者得亲眼看见才明白的，和用什么让他看见（板书动作的名字，或者现成实验的名字）。一句话就明白的课没有。 */
     see?: {
         what: string;

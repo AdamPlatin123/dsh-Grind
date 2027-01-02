@@ -25,10 +25,11 @@ export interface CheckInput {
     /** 这堂课用哪种语言讲。只有救场时要替导师说一句才用得到。 */
     readonly locale?: Locale | undefined;
 }
-/** `step` 从 1 数起；0 说的是整段。 */
+/** `step` 从 1 数起；0 说的是整段。删掉画法也不能让说错的数变对。 */
 export interface Issue {
     readonly step: number;
     readonly message: string;
+    readonly factual?: true;
 }
 export declare const issueLines: (issues: readonly Issue[]) => string;
 export declare function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, seenPick, pageOf, questionOf, clipOf, reserved }: Pick<CheckInput, 'reserved' | 'checkTex' | 'checkPick' | 'seenPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[];

@@ -10,12 +10,15 @@ export declare function lastK(poles: readonly number[], zeros: readonly number[]
 export declare function routh(coef: readonly number[]): number[][] | undefined;
 /** 稳态误差那张图用的最简单的几个开环：K/(s+1)、K/s、K(s+1)/s²。 */
 export declare function follow(type: number, input: string, K: number, T: number, steps?: number): number[];
-interface Loop {
+export interface Loop {
     K: number;
     lag: readonly number[];
     lead: readonly number[];
     whole: number;
 }
+export declare const gainAt: ({ K, lag, lead, whole }: Loop, x: number) => number;
+export declare const phaseOf: ({ lag, lead, whole }: Loop, x: number) => number;
+export declare const cross: (f: (x: number) => number, from: number, to: number) => number | undefined;
 export declare function margins(loop: Loop): {
     wc?: number;
     pm?: number;

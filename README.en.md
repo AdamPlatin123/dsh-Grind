@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.5.5-e8862a" alt="Version 0.5.5">
+  <img src="https://img.shields.io/badge/version-0.5.6-e8862a" alt="Version 0.5.6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -50,7 +50,7 @@ If you don't have any, choose exam review and then "Find a syllabus and past pap
 
 ### Your own textbook
 
-PDF, Word, PowerPoint, Markdown, plain text and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too. Markdown and text files have no pages to show, so the tutor writes the line or formula it needs on the board. If the book is already in your DSH workspace, use "Pick from workspace".
+PDF, Word, PowerPoint, EPUB, Markdown, plain text and photos all work. Tick the chapters you want and the course follows the order of the book. During a lesson the page itself is on the board, and the tutor underlines the original text. You can circle the book's figures and ask about those too. EPUB, Markdown and text files have no pages to show, so the tutor writes the line or formula it needs on the board. If the book is already in your DSH workspace, use "Pick from workspace".
 
 If you don't have a book, choose "Find me a book" when a course starts. It picks a few from a list of 155 (60 of them in Chinese) to suit your level and time, and says which chapter to start with, what you should know first and where to get it. You download the file yourself and drop it in.
 
@@ -126,7 +126,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 <details>
 <summary>If installing by name doesn't work, use the downloaded package</summary>
 
-1. Download `dsh-grind-0.5.5.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.5.6.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -138,7 +138,7 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.5.5, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.5.6, because the numbering restarted at 0.1.0; uninstall that first too.
 
 Finish your lesson before updating. Open the notice at the top right of Learn, check the version and choose Update. Quit and reopen DSH if asked.
 
@@ -191,7 +191,7 @@ Yes. That comes down to what AI models can do: a model does the teaching, and ev
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.5.5. Linux should work, but I haven't heard from anyone who has tried.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.5.6. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Feedback
 

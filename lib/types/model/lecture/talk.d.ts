@@ -24,6 +24,8 @@ export interface TalkInput {
     readonly points?: readonly string[] | undefined;
     /** 这一段标了讲到第几个知识点，从 1 数起。 */
     readonly covers?: readonly number[] | undefined;
+    /** 没解释的词，这回能不能为它退一次：开头第一段，或者他手上还有够听的，而且这一段还没为讲法退过。 */
+    readonly strict?: boolean | undefined;
     /** 这一节之前已经写好的几段。 */
     readonly before: readonly Segment[];
 }
@@ -31,8 +33,18 @@ export interface TalkInput {
 export declare function mentions(text: string, word: string): boolean;
 /** 这一节的备课卡。被作废的那段带来的也算，除非后来又交了新的。 */
 export declare const cardOf: (segments: readonly Segment[]) => LessonCard | undefined;
+/** 讲过的这几段里说出口的、写在板上的字。 */
+export declare const saidIn: (segments: readonly Pick<Segment, "title" | "steps" | "dropped">[]) => string;
 /** 备课卡上的新词，哪几个还没说出口。 */
 export declare function unsaid(card: LessonCard, segments: readonly Segment[]): string[];
+/** 单个记号（σ、∫）只要出现过就算；单个字母（n）得自己站着，\sin 里的不算。 */
+export declare function cameUp(text: string, word: string): boolean;
+/** 备课卡上「他没学过」的词，在这几步里头一回说出来，前后一步都没说它是什么的。 */
+export declare function untold({ needs }: Pick<LessonCard, 'needs'>, before: readonly Segment[], steps: readonly Step[]): {
+    step: number;
+    word: string;
+    plain: string;
+}[];
 /** `step: 0` 说的是整段。 */
-export declare function checkTalk({ deferCard, kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, asked, zh, points, covers, before }: TalkInput): Issue[];
+export declare function checkTalk({ deferCard, kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, asked, zh, points, covers, strict, before }: TalkInput): Issue[];
 //# sourceMappingURL=talk.d.ts.map

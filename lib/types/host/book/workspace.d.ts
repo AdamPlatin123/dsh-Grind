@@ -14,7 +14,7 @@ export interface WorkspaceListing {
     readonly limit: number;
 }
 export declare const WORKSPACE_LIMIT = 500;
-/** 和 /import 认的格式同一套规则：Word、PPT、PDF 和原生读的 Markdown、txt。 */
+/** 和 /import 认的格式同一套规则：Word、PPT、PDF 和原生读的 EPUB、Markdown、txt。 */
 export declare const importable: (name: string) => boolean;
 export declare function listWorkspaceFiles(cwd: string, limit?: number): Promise<WorkspaceListing>;
 //# sourceMappingURL=workspace.d.ts.map

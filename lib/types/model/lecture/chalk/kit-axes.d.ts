@@ -10,4 +10,9 @@ export declare function head(tip: Pt, way: number, size?: number): string;
 /** 两根轴从哪儿画到哪儿。`bare: 'x'` 只留横的那根，光轴、板间中线用。 */
 export declare function spine({ frame, px, x, y, w, h }: Panel): Pt[][];
 export declare function axes({ frame, px, x, y, w, h }: Panel, texts: readonly Written[], solid: readonly Box[], ink: readonly Pt[]): Sheet[];
+/** 两根轴的名字。位置是定死的，所以最先写，别的字绕开它。 */
+export declare function titles({ frame, px, x, y, w, h }: Panel): {
+    sheet: Sheet;
+    box: Box;
+}[];
 //# sourceMappingURL=kit-axes.d.ts.map

@@ -78,6 +78,7 @@ export type Mark = Base & ({
     fill: boolean;
     dash: boolean;
     square: boolean;
+    cell?: boolean;
 } | {
     k: 'label';
     a: Pt;
@@ -89,6 +90,9 @@ export type Mark = Base & ({
     a: Pt;
     b: Pt;
     text: string;
+    from?: string | undefined;
+    to?: string | undefined;
+    side?: Side | undefined;
 } | {
     k: 'thing';
     a: Pt;
@@ -132,6 +136,7 @@ export declare class Kit {
     private at;
     private end;
     private readonly fixed;
+    private anchors?;
     readonly secrets: Set<string>;
     /** `cover`：还没讲到的几个读数，连图上用到它们的字一起写成「?」。 */
     constructor(scene: Chalk, zh: boolean, hidden: boolean, cover?: readonly string[]);
@@ -162,6 +167,8 @@ export declare class Kit {
     private marks;
     private loops;
     private draw;
+    /** `n{i+1}` 指循环里的某一个。 */
+    private named;
     private find;
     private curve;
 }

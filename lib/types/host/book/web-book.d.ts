@@ -1,9 +1,11 @@
 import type { Book, BookPage, Chapter } from '../../model/book/types.js';
 import type { Row } from '../web/page.js';
 import type { Site } from '../web/site.js';
-/** 一章一章的字排成一段一段，附上目录。网页和 Markdown 都用它。 */
+/** 正文没有目录，只认「第三章」「Chapter 3」这样自己占一行的。 */
+export declare const CHAPTER: RegExp;
+/** 一章一章的字排成一段一段，没有传标题时只分页，EPUB 沿用书里的目录。 */
 export declare function layOut(parts: readonly {
-    readonly title: string;
+    readonly title?: string;
     readonly rows: readonly Row[];
 }[]): {
     readonly pages: BookPage[];

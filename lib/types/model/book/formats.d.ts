@@ -17,6 +17,7 @@ export declare const OFFICE: {
 export type OfficeKind = (typeof OFFICE)[keyof typeof OFFICE];
 export declare const officeOf: (name: string) => OfficeKind | undefined;
 export declare const isText: (name: string) => boolean;
+export declare const isEpub: (name: string) => boolean;
 export declare const isMarkdown: (name: string) => boolean;
 export declare const isPicture: (name: string) => boolean;
 /** 要变成一页一页的：PDF、Word、PPT。 */

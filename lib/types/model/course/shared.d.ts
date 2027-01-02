@@ -11,6 +11,8 @@ import type { Locale } from '../lecture/types.js';
 import type { Course, CourseKind, PlanLesson } from './types.js';
 export declare const SHARED_FORMAT = "dsh-grind-course";
 export declare const SHARED_VERSION = 1;
+export declare const SHARED_CHAPTERS = 1000;
+export declare const MOST_COURSE: number;
 /** 这门课照着的一份资料：叫什么、有哪些章节、用了哪几页。没有正文。 */
 export interface SharedBook {
     id: string;

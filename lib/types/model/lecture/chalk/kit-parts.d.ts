@@ -23,4 +23,11 @@ export declare const wordWide: (names: readonly string[]) => number;
 /** `"1 2 3"` 一行写成一串数。 */
 export declare const rowOf: (text: string) => number[];
 export declare const range: (n: number, from?: number) => number[];
+/** 图下面跟着步子换的那一句。最后一步的留着。 */
+export declare const line: (k: number, x: number, y: number, text: string, last?: boolean) => Part;
+/** 选对的那一项排在第几，几个选项从小到大摆，看不出哪个是对的。 */
+export declare const among: (right: string, others: readonly string[]) => {
+    is: number;
+    options: string[];
+};
 //# sourceMappingURL=kit-parts.d.ts.map

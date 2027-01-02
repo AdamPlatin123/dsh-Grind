@@ -14,9 +14,9 @@ export declare const Textbook: z.ZodObject<{
         math: "math";
         earth: "earth";
         physics: "physics";
+        cs: "cs";
         chem: "chem";
         bio: "bio";
-        cs: "cs";
         stats: "stats";
     }>;
     level: z.ZodEnum<{
@@ -89,9 +89,9 @@ export declare const Selection: z.ZodObject<{
             math: "math";
             earth: "earth";
             physics: "physics";
+            cs: "cs";
             chem: "chem";
             bio: "bio";
-            cs: "cs";
             stats: "stats";
         }>;
         level: z.ZodEnum<{

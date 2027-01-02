@@ -8,7 +8,7 @@
 import type { Locale } from '../lecture/types.js';
 import type { ArticlePart, FoundArticle } from './article.js';
 import type { FoundExam } from './exam.js';
-/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：Markdown、txt。后两种只有字，画不出一页的样子。 */
+/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：EPUB、Markdown、txt。后两种只有字，画不出一页的样子。 */
 export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web' | 'text';
 export declare const onlyWords: (kind: BookKind) => boolean;
 /** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
@@ -144,6 +144,7 @@ export declare const nameOfBook: ({ name, article }: {
 }) => string;
 /** 书名去掉后缀，太长就截短：最多 `most` 个汉字那么宽，不从一个英文词的中间切开。`letters`：要存进白板和卷子的，另外管住一共几个字。 */
 export declare function shortName(name: string, most?: number, letters?: number): string;
+export declare const MAX_CHAPTERS = 10000;
 /** 按页码选，除了第一段最多再加几段。 */
 export declare const MAX_SPANS = 40;
 /** 挨着的、重叠的并成一段，按先后排好。 */

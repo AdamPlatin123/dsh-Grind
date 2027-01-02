@@ -12,6 +12,7 @@ export declare const MAX_STEPS: {
     readonly lesson: 9;
     readonly answer: 5;
 };
+export declare const MAX_NEEDS = 10;
 /** 备课卡。放在 `steps` 前面：先想清楚，再写这一段。 */
 export declare const CardSchema: z.ZodObject<{
     kind: z.ZodOptional<z.ZodEnum<{
@@ -31,6 +32,10 @@ export declare const CardSchema: z.ZodObject<{
         plain: z.ZodString;
         def: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    needs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+        word: z.ZodString;
+        plain: z.ZodString;
+    }, z.core.$strict>>>;
     see: z.ZodOptional<z.ZodArray<z.ZodObject<{
         what: z.ZodString;
         with: z.ZodString;
@@ -75,6 +80,10 @@ export declare const TeachArgsSchema: z.ZodObject<{
             plain: z.ZodString;
             def: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>>;
+        needs: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            word: z.ZodString;
+            plain: z.ZodString;
+        }, z.core.$strict>>>;
         see: z.ZodOptional<z.ZodArray<z.ZodObject<{
             what: z.ZodString;
             with: z.ZodString;
