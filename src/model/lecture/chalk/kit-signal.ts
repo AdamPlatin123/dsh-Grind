@@ -74,7 +74,7 @@ export const SIGNAL: readonly Material[] = [
   }),
   material<{ sigma: number; omega: number }>({
     name: 'pole-place', title: ['极点在哪，响应就长什么样', 'Where the pole is and how the response looks'], course: 'signals and control',
-    cue: /极点.{0,16}(?:位置|左半|右半|响应|稳定)|零极点|s\s*(?:平面|域)|(?:系统|闭环).{0,6}稳定(?:性)?|特征根|pole.{0,16}(?:location|half|plane|stab)|s-plane|poles and zeros|left[- ]half plane/i,
+    cue: /极点.{0,16}(?:位置|左半|右半|响应|稳定)|零极点|零点(?:和|与|、)极点|s\s*(?:平面|域)|(?:系统|闭环).{0,6}稳定(?:性)?|特征根|pole.{0,16}(?:location|half|plane|stab)|s-plane|poles and zeros|left[- ]half plane/i,
     shows: 'a pole pair in the s-plane and the response it gives: left of the axis it dies away, right of it grows, the height sets how fast it swings. Drag the pole',
     inputs: { sigma: num(-1, -4, 2, ['实部 σ', 'real part σ'], { step: 0.1 }), omega: num(4, 0, 10, ['虚部 ω', 'imaginary part ω'], { step: 0.5 }) },
     parts: ({ sigma, omega }, z) => {

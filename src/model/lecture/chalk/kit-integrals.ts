@@ -93,7 +93,7 @@ export const INTEGRALS: readonly Material[] = [
   }),
   material<{ term: string; R: number; c: number; x: number }>({
     name: 'series-interval', title: ['幂级数：在哪一段里加得起来', 'Where a power series adds up'], course: 'calculus',
-    cue: /收敛(?:半径|区间|域)|幂级数|阿贝尔定理|和函数|radius of convergence|interval of convergence|power series/i,
+    cue: /收敛(?:半径|区间|域)|(?<!用)幂级数|阿贝尔定理|和函数|radius of convergence|interval of convergence|power series/i,
     shows: 'the sums of the first few terms as curves: inside the interval they settle onto one curve, outside it they fly apart',
     inputs: { term: { value: 'x^n/n', is: 'the n-th term, formula in n and x' }, R: num(1, 0.01, 100, ['收敛半径', 'radius'], { step: 0.5 }), c: num(0, -100, 100, ['中心', 'centre'], { step: 0.5, opt: true, unsaid: 0 }), x: num(0.5, -100, 100, ['x', 'x'], { step: 0.05, opt: true, unsaid: (v) => (v.c as number) + (v.R as number) / 2 }) },
     parts: ({ term, R, c, x }, z) => {

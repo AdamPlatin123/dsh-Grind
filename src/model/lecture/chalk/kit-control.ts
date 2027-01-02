@@ -49,10 +49,10 @@ export function follow(type: number, input: string, K: number, T: number, steps 
   for (let i = 0; i <= steps; i += 1) { const t = i * dt, r = input === 'step' ? 1 : input === 'ramp' ? t : t * t / 2, c = type < 2 ? a : K * (a + b), e = r - c; if (i % 40 === 0) out.push(c); if (type === 0) a += dt * (K * e - a); else if (type === 1) a += dt * K * e; else { b += dt * a; a += dt * e } }
   return out
 }
-interface Loop { K: number; lag: readonly number[]; lead: readonly number[]; whole: number }
-const gainAt = ({ K, lag, lead, whole }: Loop, x: number): number => 20 * Math.log10(K) - 20 * whole * x - lag.reduce((s, w) => s + 10 * Math.log10(1 + (10 ** x / w) ** 2), 0) + lead.reduce((s, w) => s + 10 * Math.log10(1 + (10 ** x / w) ** 2), 0)
-const phaseOf = ({ lag, lead, whole }: Loop, x: number): number => -90 * whole - lag.reduce((s, w) => s + Math.atan(10 ** x / w) * 180 / Math.PI, 0) + lead.reduce((s, w) => s + Math.atan(10 ** x / w) * 180 / Math.PI, 0)
-const cross = (f: (x: number) => number, from: number, to: number): number | undefined => { let last = from; for (const i of range(600, 1)) { const x = from + (to - from) * i / 600; if (f(last) > 0 && f(x) <= 0) { let [a, b] = [last, x]; for (let k = 0; k < 50; k += 1) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m } return (a + b) / 2 } last = x } return undefined }
+export interface Loop { K: number; lag: readonly number[]; lead: readonly number[]; whole: number }
+export const gainAt = ({ K, lag, lead, whole }: Loop, x: number): number => 20 * Math.log10(K) - 20 * whole * x - lag.reduce((s, w) => s + 10 * Math.log10(1 + (10 ** x / w) ** 2), 0) + lead.reduce((s, w) => s + 10 * Math.log10(1 + (10 ** x / w) ** 2), 0)
+export const phaseOf = ({ lag, lead, whole }: Loop, x: number): number => -90 * whole - lag.reduce((s, w) => s + Math.atan(10 ** x / w) * 180 / Math.PI, 0) + lead.reduce((s, w) => s + Math.atan(10 ** x / w) * 180 / Math.PI, 0)
+export const cross = (f: (x: number) => number, from: number, to: number): number | undefined => { let last = from; for (const i of range(600, 1)) { const x = from + (to - from) * i / 600; if (f(last) > 0 && f(x) <= 0) { let [a, b] = [last, x]; for (let k = 0; k < 50; k += 1) { const m = (a + b) / 2; if (f(m) > 0) a = m; else b = m } return (a + b) / 2 } last = x } return undefined }
 export function margins(loop: Loop): { wc?: number; pm?: number; wg?: number; gm?: number } {
   const c = cross((x) => gainAt(loop, x), -6, 7), g = cross((x) => phaseOf(loop, x) + 180, -6, 7)
   return { ...(c === undefined ? {} : { wc: 10 ** c, pm: 180 + phaseOf(loop, c) }), ...(g === undefined ? {} : { wg: 10 ** g, gm: -gainAt(loop, g) }) }

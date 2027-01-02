@@ -63,11 +63,19 @@ import { INTEGRALS } from './kit-integrals.js'
 import { ODDS } from './kit-odds.js'
 import { MATRIX } from './kit-matrix.js'
 import { COUNT } from './kit-count.js'
+import { WORKS } from './kit-works.js'
+import { CHARGE } from './kit-charge.js'
+import { RAYS } from './kit-rays.js'
+import { AMPS } from './kit-amps.js'
+import { LATCHES } from './kit-latches.js'
+import { COMMS } from './kit-comms.js'
+import { STEER } from './kit-steer.js'
+import { GRID } from './kit-grid.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
   ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES,
-  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT])
+  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
