@@ -151,8 +151,7 @@ export function epubBook(bytes: Uint8Array, filename: string): { name: string; p
       if (!pending.length || !current) return
       const group = current.parent ?? current
       const from = pages.length + 1
-      const laid = layOut([{ title: current.title, rows: pending }])
-      pages.push(...laid.pages)
+      pages.push(...layOut([{ rows: pending }]).pages)
       pending = []
       if (group !== previous || !chapter) {
         chapter = { title: group.title.slice(0, 120), level: 1, from, to: pages.length }

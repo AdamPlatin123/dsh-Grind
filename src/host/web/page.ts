@@ -92,16 +92,13 @@ function walk(html: string, whole: boolean, epub = false): Page {
   const flush = (): void => {
     if (pre) {
       if (line.trim()) rows.push({ text: decode(line) })
-      line = ''
-      return
+    } else {
+      const raw = epub && !inCell ? line : trimBars(tidy(line))
+      const text = formula || /[\p{L}\p{N}]/u.test(raw) ? wordsOf(raw) : ''
+      if (text) rows.push(level === undefined ? { text } : { text, level })
     }
-    const text = epub && !inCell ? tidy(line) : trimBars(tidy(line))
     line = ''
-    if (formula || /[\p{L}\p{N}]/u.test(text)) {
-      formula = false
-      const value = tidy(decode(text))
-      if (value) rows.push(level === undefined ? { text: value } : { text: value, level })
-    }
+    formula = false
   }
   scan(html, (words) => {
     if (math) return
@@ -126,7 +123,7 @@ function walk(html: string, whole: boolean, epub = false): Page {
     if (pre) { if (name === 'br') line += '\n'; return }
     if (name === 'title') { naming = !close && title === ''; return }
     if (name === 'a') {
-      if (link) { const text = tidy(decode(link.text)); if (text) links.push({ text, href: link.href }) }
+      if (link) { const text = wordsOf(link.text); if (text) links.push({ text, href: link.href }) }
       const href = close ? undefined : /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(attributes)
       link = href ? { href: decode(href[1] ?? href[2] ?? href[3] ?? '').trim(), text: '' } : undefined
       return
@@ -143,7 +140,7 @@ function walk(html: string, whole: boolean, epub = false): Page {
     if (name === 'tr' || name === 'table') inCell = false
   })
   flush()
-  return { title: tidy(decode(title)), rows, links }
+  return { title: wordsOf(title), rows, links }
 }
 
 export const sizeOf = (rows: readonly Row[]): number => rows.reduce((sum, { text }) => sum + text.length, 0)

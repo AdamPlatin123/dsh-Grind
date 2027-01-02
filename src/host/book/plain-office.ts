@@ -6,7 +6,7 @@
  */
 import { crc32, inflateRawSync } from 'node:zlib'
 
-import { listOf } from './zip.js'
+import { directoryOf } from './zip.js'
 
 const TYPES = '[Content_Types].xml'
 const PLAIN: readonly (readonly [RegExp, string])[] = [
@@ -18,12 +18,9 @@ const MOST = 4 * 1024 ** 2
 
 /** 看不懂的、本来就是普通的，原样还回去，让转换工具自己说行不行。 */
 export function plainOffice(bytes: Uint8Array): Uint8Array {
-  const zip = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  const end = zip.lastIndexOf(Buffer.from('504b0506', 'hex'))
-  if (end < 0 || end + 22 > zip.length) return bytes
-  const [size, from] = [zip.readUInt32LE(end + 12), zip.readUInt32LE(end + 16)]
-  if (from + size > end) return bytes
-  const all = listOf(zip, from, size)
+  const directory = directoryOf(bytes)
+  if (!directory) return bytes
+  const { zip, end, from, size, entries: all } = directory
   const own = all.find(({ name }) => name === TYPES)
   if (!own || own.local + 30 > from) return bytes
   const start = own.local + 30 + zip.readUInt16LE(own.local + 26) + zip.readUInt16LE(own.local + 28)

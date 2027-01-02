@@ -298,6 +298,9 @@ it('不接收伪装、损坏、越界或超大的 EPUB', () => {
   for (const bytes of [epub().subarray(0, 80), epub(3, '../../outside'), epub(2, 'https://example.invalid/x'), zipOf({ mimetype: 'not a book' })]) {
     expect(() => textBook(bytes, 'b', 'a.epub')).toThrow()
   }
+  const wrongCount = epub()
+  wrongCount.writeUInt16LE(0, wrongCount.length - 12)
+  expect(() => textBook(wrongCount, 'b', 'a.epub')).toThrow('broken')
   const bytes = epub()
   bytes.writeUInt32LE(MAX_BYTES.text + 1, bytes.indexOf(Buffer.from('504b0102', 'hex')) + 24)
   expect(() => textBook(bytes, 'b', 'a.epub')).toThrow('heavy')
