@@ -90,6 +90,8 @@ function explained(text: string, word: string): boolean {
   return [
     `(?:叫做?|称为|称作|名字|就是|即|记作|所谓|(?:是|为)(?![\\da-z+−-]+的)(?=[^。，]{0,8}[，。]))[^。！？；\\n]{0,8}${name}`,
     `${name}(?:（[^）]*）)?(?:：|(?:，|——)?[^。！？；，：\\n]{0,4}(?:就是|是指|指的?是|英文[叫是]|意思是|说的是|量的是|管的是|表示|衡量|代表|决定|用来|相当于|好比|是(?!不是|[^一二两三]?[\\d.−-])))`,
+    // 「让钙离子通过的小门——钙通道——就打开了」「神经末梢（轴突最末端那一小段）」
+    `[^。！？；，\\n]{4,}——${name}(?:——|[，。（])|${name}(?:——[^。！？；\\n]{6,}|（(?=[^）]*[\\u3400-\\u9fff]{4})[^）]*）)`,
     `\\b(?:called|named|known as|that is|or)\\s+(?:an?\\s+|the\\s+)?${name}`,
     `${name}(?: \\([^)]*\\))?(?::|,? (?:that is|which is|meaning|means|measures|tells|stands for|is (?:an?|the|what|how|where|when)\\b))`,
   ].some((pattern) => new RegExp(pattern, 'i').test(plain))
