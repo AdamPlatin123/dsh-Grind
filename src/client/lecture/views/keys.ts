@@ -87,14 +87,15 @@ export function useKeys({ root, player, blocked, play, usual }: {
     }
     const down = (event: KeyboardEvent): void => {
       if (!/^( |ArrowLeft|ArrowRight)$/.test(event.key) || !mine(event)) return
-      const { phase, hasNext } = player.getView()
+      const { phase, hasNext, reading } = player.getView()
       const moving = phase === 'playing' || phase === 'paused'
       if (event.key === ' ') {
         // 用 Tab 走到按钮上的，空格就是按那个按钮
         if ((event.target as HTMLElement).closest?.('button, a, summary, [role="button"]')) return
         toggle(event)
       } else if (event.key === 'ArrowLeft') {
-        if (!moving) return
+        // 一段讲完停着，也能退回去；自己读的时候一段整个摆着，没有上一步可退
+        if (!moving && !(phase === 'part-end' && !reading)) return
         event.preventDefault()
         if (!event.repeat) player.back()
       } else if (moving || (phase === 'part-end' && hasNext)) {

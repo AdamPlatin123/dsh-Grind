@@ -238,33 +238,38 @@ export function Controls(props: ControlsProps): ReactNode {
   const didIt = view.reading ? copy.didRead : copy.didIt
   /** 请他自己做的，做出来要有地方写：打字、手写、放照片都行，导师看了回他。 */
   const showWork = view.yours && !still && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="show-work" onClick={() => { setWriting(true); player.interrupt() }}><Icon name="write" size={18} />{copy.showWork}</button>
+  const back = <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
   /** 每个时刻只有一个最该点的按钮。 */
   const main = (): ReactNode => {
     if (phase === 'answered') return <>
       {retry && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="more" onClick={onMore}>{copy.resumeAnswer}</button>}
       <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="resume" onClick={onPlay}>{copy.resume}</button>
     </>
-    if (phase === 'asking' || phase === 'guessing' || phase === 'done' || waitingNext) return null
+    if (phase === 'asking' || phase === 'guessing' || phase === 'done') return null
     if (phase === 'part-end') {
+      // 自己读的时候一段整个摆着，没有上一步可退
+      const again = !view.reading && back
+      if (waitingNext) return again || null
       return view.hasNext
         ? (
             <>
+              {again}
               <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-onward={view.onward ? '' : undefined} style={{ '--breath': `${BREATH_MS}ms` } as CSSProperties} data-dt2-wb-act="next-part" onClick={onPlay}>{view.yours ? didIt : view.reading ? copy.readNext : copy.nextPart}<Icon name="forward" /></button>
               {showWork}
               {view.onward && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-wb-act="hold" onClick={() => player.pause()}>{copy.holdHere}</button>}
             </>
           )
-        : <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{retry ? copy.resumeAnswer : copy.askPrep}</button>
+        : <>{again}<button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="more" onClick={onMore}>{retry ? copy.resumeAnswer : copy.askPrep}</button></>
     }
     if (view.yours) return <>
-      <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
+      {back}
       <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-wb-act="play" title={copy.keys.play} onClick={onPlay}>{didIt}<Icon name="forward" /></button>
       {showWork}
     </>
     const playing = phase === 'playing'
     return (
       <>
-        <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-wb-act="back" title={copy.keys.back} aria-label={copy.back} onClick={() => player.back()}><Icon name="prev" /></button>
+        {back}
         <button type="button" className={synthesizing ? 'dt2-btn dt2-wb-round dt2-wb-synth' : playing ? 'dt2-btn dt2-wb-round dt2-wb-pause' : 'dt2-btn dt2-btn-accent dt2-wb-round'} data-dt2-wb-act={playing ? 'pause' : 'play'} data-synthesizing={synthesizing ? '' : undefined} title={synthesizing ? copy.synthesizingTip : playing ? copy.keys.pause : copy.keys.play} aria-label={synthesizing ? copy.synthesizing : playing ? copy.pause : copy.resumePlay} onClick={playing ? () => player.pause() : onPlay}>
           {synthesizing ? <span className="dt2-wb-synth-wave" aria-hidden="true"><i /><i /><i /></span> : <Icon name={playing ? 'pause' : 'play'} size={22} />}
         </button>
