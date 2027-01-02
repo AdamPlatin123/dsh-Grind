@@ -25,7 +25,7 @@ import { salvage } from '../../model/lecture/salvage.js'
 import type { CheckInput, Element } from '../../model/lecture/check.js'
 import { listeningMs, nextHint, progressOf, playedParts } from '../../model/lecture/guide.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
-import { cardWords, openingAnswer } from './opening.js'
+import { cardNeeds, cardWords, openingAnswer } from './opening.js'
 import { unpackDraft } from './unpack.js'
 import { MAX_STEPS, TeachArgsSchema } from '../../model/lecture/schema.js'
 import type { TeachArgs } from '../../model/lecture/schema.js'
@@ -35,7 +35,7 @@ import { broughtAlong } from '../../model/lecture/bring.js'
 import { unechoed } from '../../model/lecture/echo.js'
 import { CALM_MS, unshown } from '../../model/lecture/seen.js'
 import { spokenAdvice } from '../../model/lecture/spoken.js'
-import { pacing, stillTheirs } from '../../model/lecture/turns.js'
+import { pacing, stillNew, stillTheirs } from '../../model/lecture/turns.js'
 import { cardOf, checkTalk } from '../../model/lecture/talk.js'
 import { mended } from '../../model/lecture/said.js'
 import type { LectureView, Step } from '../../model/lecture/types.js'
@@ -88,7 +88,7 @@ function tidy(sent: unknown): unknown {
   const [card, notes] = [header(written), header(sheet)]
   return {
     ...raw,
-    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: cardWords(unwrap(card.words)), ...('see' in card ? { see: unwrap(card.see) ?? undefined } : {}) } : card }),
+    ...(card == null ? { card: undefined } : { card: typeof card === 'object' && 'words' in card ? { ...card, words: cardWords(unwrap(card.words)), ...('needs' in card ? { needs: cardNeeds(unwrap(card.needs)) } : {}), ...('see' in card ? { see: unwrap(card.see) ?? undefined } : {}) } : card }),
     ...(wonder == null ? { wonder: undefined } : { wonder: unwrap(wonder) }),
     ...(notes == null ? { notes: undefined } : { notes: typeof notes === 'object' ? Object.fromEntries(Object.entries(notes).map(([key, value]) => [key, unwrap(value)])) : notes }),
     steps: mendPour(steps.map((step) => {
@@ -337,7 +337,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const look = advice && `This part was accepted, but ${advice}.${args.last ? ' Keep the lesson as sent. If asked, use the original example and conditions.' : ' Do that in the next part.'}`
         drafts.clear(agent)
         const voice = spokenAdvice(steps)
-        const turn = args.kind === 'lesson' && !args.last ? stillTheirs(args.card ?? cardOf(before.segments), before.segments, steps) : undefined
+        const onCard = args.kind === 'lesson' && !args.last ? args.card ?? cardOf(before.segments) : null, turn = onCard === null ? undefined : stillTheirs(onCard, before.segments, steps), needs = onCard && stillNew(onCard, [...before.segments, { title: args.title, steps }])
         const pace = inCourse && args.kind === 'lesson' && !args.last ? pacing(course.planned?.(board), before.segments, steps) : undefined
         failures.delete(sessionId)
         nagged.delete(sessionId)
@@ -354,7 +354,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           ...(discarded.length ? { discarded } : {}),
           ...(look ? { look } : {}),
           ...(voice ? { voice } : {}),
-          ...(turn ? { turn } : {}),
+          ...(turn ? { turn } : {}), ...(needs ? { needs } : {}),
           ...(pace ? { pace } : {}),
           next: inCourse ? course.hint(sessionId) : nextHint(view),
         })) as Record<string, unknown>

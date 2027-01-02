@@ -7,7 +7,7 @@ import { VOICE_ZH, voiceFor } from '../../src/host/lecture/voice.js'
 import { namedOnce } from '../../src/model/course/once.js'
 import { TeachArgsSchema } from '../../src/model/lecture/schema.js'
 import { crowded, spokenAdvice } from '../../src/model/lecture/spoken.js'
-import { pacing, stillTheirs } from '../../src/model/lecture/turns.js'
+import { pacing, stillNew, stillTheirs } from '../../src/model/lecture/turns.js'
 import type { LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
 
 const derive: Step['do'] = { type: 'derive', id: 'd', lines: [{ tex: 'x^2+6x+9=16', why: '两边加 9' }, { tex: '(x+3)^2=16', why: '写成平方' }, { tex: 'x+3=\\pm4', why: '开方' }] }
@@ -45,6 +45,16 @@ describe('让学生自己从头做一遍', () => {
     expect(stillTheirs(card, [part({ type: 'write', id: 'w', text: '答案：……?' }), part()], [{ say: '好。' }])).toBeUndefined()
   })
   it('讲历史的课不提醒', () => { expect(stillTheirs({ kind: 'past' } as unknown as LessonCard, [part(), part(), part()], [{ say: '好。' }])).toBeUndefined() })
+})
+
+describe('他没学过的词', () => {
+  const says = (say: string) => [{ title: '', steps: [{ say }] }]
+  const needs = (...words: string[]) => ({ needs: words.map((word) => ({ word, plain: '……' })) }) as unknown as LessonCard
+  it('带括号的、单个记号的，说到过也认得出；以前的卡没有这一栏，照常读', () => {
+    expect(stillNew(needs('自由度（df）', 'σ'), says('袋数减 1，叫自由度。'))).toMatch(/^Not learned yet, not come up yet: "σ" = /)
+    expect(stillNew(needs('自由度（df）', 'σ'), says('自由度是 35，σ 是 2.5。'))).toBeUndefined()
+    expect(stillNew({} as unknown as LessonCard, says('好。'))).toBeUndefined()
+  })
 })
 
 describe('讲够了没有', () => {

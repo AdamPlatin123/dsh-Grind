@@ -4,6 +4,7 @@
  * 随收下的结果发，不退回：什么时候交给他最合适，导师比程序清楚。
  */
 import { aloudOf } from './said.js'
+import { mentions, saidIn } from './talk.js'
 import { actionMs, speechMs } from './timing.js'
 import type { LessonCard, Segment, Step } from './types.js'
 
@@ -22,6 +23,15 @@ export function stillTheirs(card: LessonCard | undefined, before: readonly Segme
   const lessons = before.filter(({ kind, dropped }) => kind === 'lesson' && !dropped)
   if (lessons.length + 1 < PARTS || handsOver(steps) || lessons.some((part) => handsOver(part.steps))) return undefined
   return 'So far the learner has listened or picked an option, and has not done the whole thing once. Make one of the next parts theirs, before the last one: a fresh task like the goal of the lesson, from its first line, ending in an open "ask" (no options). Say what they need for it, not how it comes out. The part after it works it out on the board.'
+}
+
+/** 备课时列出来的、看不出他会的那几个词，还没说到的提醒导师先用他会的话讲。说到过就不再提；讲没讲明白程序认不出，所以不为这个退回。 */
+export function stillNew({ needs = [] }: LessonCard, parts: Parameters<typeof saidIn>[0]): string | undefined {
+  const said = saidIn(parts)
+  // 「自由度（df）」按「自由度」认；单个记号（σ、∫）只要出现过就算
+  const came = (word: string): boolean => { const name = word.replace(/[（(].*$/, '').trim() || word; return name.length > 1 ? mentions(said, name) : said.includes(name) }
+  const left = needs.filter(({ word }) => !came(word)).map(({ word, plain }) => `${JSON.stringify(word)} = ${plain}`)
+  return left.length ? `Not learned yet, not come up yet: ${left.join('; ')}. At first use say the thing in their words, then the word.` : undefined
 }
 
 /** 停下来答一道题，大约多久。 */

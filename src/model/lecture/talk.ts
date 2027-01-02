@@ -63,9 +63,11 @@ export function mentions(text: string, word: string): boolean {
 /** 这一节的备课卡。被作废的那段带来的也算，除非后来又交了新的。 */
 export const cardOf = (segments: readonly Segment[]): LessonCard | undefined =>
   (segments.findLast(({ card, dropped }) => card && !dropped) ?? segments.findLast(({ card }) => card))?.card
+/** 讲过的这几段里说出口的、写在板上的字。 */
+export const saidIn = (segments: readonly Pick<Segment, 'title' | 'steps' | 'dropped'>[]): string => segments.filter(({ dropped }) => !dropped).flatMap(({ title, steps }) => [title, ...steps.map(textOf)]).join('\n')
 /** 备课卡上的新词，哪几个还没说出口。 */
 export function unsaid(card: LessonCard, segments: readonly Segment[]): string[] {
-  const said = segments.filter(({ dropped }) => !dropped).flatMap(({ title, steps }) => [title, ...steps.map(textOf)]).join('\n')
+  const said = saidIn(segments)
   return card.words.flatMap(({ word }) => (mentions(said, word) ? [] : [word]))
 }
 

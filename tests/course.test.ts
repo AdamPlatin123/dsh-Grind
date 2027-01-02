@@ -217,6 +217,16 @@ describe('怎么讲', () => {
     expect(text).toContain('- new words: "极限 (limit)" = 越来越靠近的那个数. Not said yet: "极限"')
   })
 
+  it('他没学过的词列在卡上：还没说到的提醒导师先用他会的话讲，说到过就不再提；写坏的那几条拿掉，不退回', async () => {
+    const it = await planned()
+    await it.post('/lesson', { lessonId: 'l1' })
+    const needs = [{ word: '自由度', plain: '袋数减 1' }, { word: '斜率', plain: '往右一格，往上几格' }, { word: '没写完的' }]
+    const sent = await it.use(it.a, 'whiteboard_teach', opening('这条线往右走一格，往上两格，这叫斜率。', { card: { ...PREPARED.card, needs } })) as { needs?: string }
+    expect(sent.needs).toContain('"自由度" = 袋数减 1')
+    expect(sent.needs).not.toMatch(/斜率|没写完/)
+    expect((await it.sees(it.a)).text).toContain('- Not learned yet, not come up yet: "自由度" = 袋数减 1.')
+  })
+
   it('要直接讲重点的，名字一开口就能说', async () => {
     const it = await planned()
     await it.post('/way', { way: 'direct' })
