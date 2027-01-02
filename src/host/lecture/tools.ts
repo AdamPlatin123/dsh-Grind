@@ -252,7 +252,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         // 先放学习者举手时的副本，再在这份图上解析导师的指点和改动。原板书保持不变。
         const edit = answering ? handsOf(frame.lecture).at(-1)?.edit : undefined
         const [lead, ...others] = args.steps
-        const draftSteps = edit && lead && !lead.beside ? [{ ...lead, beside: edit }, ...others] : args.steps
+        const draftSteps = edit && lead ? [{ ...lead, beside: edit }, ...others] : args.steps
         const resolved = resolveEdits(draftSteps, onBoard, reserved, cues, answering ? frame.lecture.question : before.lecture.topic)
         const shown = resolved.steps
         const points = inCourse ? course.points?.(board) ?? [] : []

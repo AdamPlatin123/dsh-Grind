@@ -74,13 +74,19 @@ export interface Undrawn { readonly step: number; readonly material: Material; r
 // can cover cases outside the kit's limits (e.g. a zero row). A list of
 // voltages still cannot show how a circuit is wired.
 const TABULAR = new Set(['routh-table', 'truth-table', 'operation-table', 'string-table', 'confusion-grid'])
-function tableShown(material: Material, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): boolean {
+function tableShown(material: Material, steps: readonly Step[], at: number, onBoard: ReadonlyMap<string, Element>): boolean {
   if (!TABULAR.has(material.name)) return false
-  return steps.flatMap(stepActions).some((action) => {
+  const actions = steps.flatMap(stepActions)
+  return steps.slice(0, at).flatMap(stepActions).some((action) => {
     const table = action.type === 'fill' || action.type === 'light' || action.type === 'show' ? onBoard.get(action.target) : action
-    if (table?.type !== 'table' || table.rows.length < 2 || !material.cue.test([table.label, ...table.rows[0]!].join(' '))) return false
+    if (table?.type !== 'table' || table.rows.length < 2) return false
+    // The label often gives the problem itself. The tutor can name the table
+    // aloud while building it. The data must already be on screen at that step.
+    const named = material.cue.test([table.label, ...table.rows[0]!].join(' '))
+    const building = material.cue.test(steps[at - 1]!.say) && actions.some(a => a.type === 'fill' && a.target === table.id)
+    if (!named && !building) return false
     const data = table.rows.slice((table.style ?? 'table') === 'table' ? 1 : 0)
-    return data.filter(row => row.filter(cell => cell.trim()).length >= 2).length >= 2
+    return data.filter(row => row.filter(cell => /[\p{L}\p{N}]/u.test(cell)).length >= 2).length >= 2
   })
 }
 
@@ -99,7 +105,7 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
-  if (tableShown(material, steps.slice(0, step || 1), onBoard)) return undefined
+  if (tableShown(material, steps, step || 1, onBoard)) return undefined
   // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
   const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
   if (old) {

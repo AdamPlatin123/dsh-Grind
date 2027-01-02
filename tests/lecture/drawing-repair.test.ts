@@ -46,3 +46,18 @@ it('画面和讲法同时要修，退回编号包含两步，正常的中间一�
   expect(drawingIssue('the topic mentions step 2', 3).step).toBe(0)
   expect(drawingIssue('step 5 is out of range', 3).step).toBe(0)
 })
+
+it('表题写原式也能当步认出边讲边填的表，不能用后面才出现的数据或另一张表顶替', () => {
+  const check = (target: string, a: string, b: string) => undrawnMaterial({
+    kind: 'lesson', onBoard: new Map(), title: '构造劳斯表', steps: [
+      { say: '把劳斯表头两行排好。', do: { type: 'table', id: 'work', label: '闭环特征方程', rows: [
+        ['幂', '首项', '第二项'], ['s³', a, b], ['s²', '2', '3'], ['s¹', '……', ''],
+      ] } },
+      { say: '相乘再相减。', do: { type: 'fill', target, row: 3, values: ['s¹', '0', '0'] } },
+      { say: '这一行全是零。' },
+    ],
+  })
+  expect(check('work', '1', '1.5')).toBeUndefined()
+  expect(check('other', '1', '1.5')?.step).toBe(1)
+  expect(check('work', '……', '…')?.step).toBe(1)
+})
