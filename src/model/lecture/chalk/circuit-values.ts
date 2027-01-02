@@ -1,5 +1,5 @@
 import { normalise } from './quantity.js'
-import type { Part } from './types.js'
+import type { Chalk, Part, Revise } from './types.js'
 
 export type Unit='Ω'|'V'|'A'|'F'|'s'
 export interface Given {
@@ -43,6 +43,41 @@ export function givens(text:string):Given[]{
       value:exponent===0?Number(digits):Number.isNaN(value)?Number(digits)*10**exponent:value})
   }
   return out
+}
+
+/** Ordinary circuit symbols take notes. A live part already labels its own value.
+ * Remove only an exact duplicate with a matching unit. Keep conflicts for validation. */
+export function withoutRepeatedRatings(a:Chalk|Revise, prior?:Chalk):Chalk|Revise {
+  const parts=a.type==='chalk'?a.parts:a.add
+  if((a.type==='chalk'?a:prior)?.domain!=='circuit'||!parts)return a
+  const result=parts.map(p=>{
+    if(typeof p.note!=='string'||typeof p.value!=='number'||!Number.isFinite(p.value))return p
+    const unit=p.kind==='source'?'V':p.kind==='resistor'||p.kind==='lamp'?'Ω':undefined
+    const label=/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*(V|Ω)$/.exec(p.note.trim())
+    if(!unit||label?.[2]!==unit||Number(label[1])!==p.value)return p
+    const {note:_note,...part}=p
+    return part
+  })
+  if(result.every((p,i)=>p===parts[i]))return a
+  return a.type==='chalk'?{...a,parts:result}:{...a,add:result}
+}
+
+/** A cue about one labelled resistor, never a computed equivalent resistance.
+ * Ambiguous labels, comparisons and hypothetical values must not pick a part. */
+export function spokenResistor(parts: readonly {id:string; kind:string; value?:unknown}[], say:string, trace?:string):string|undefined {
+  const text=clean(say)
+  if(/[?？]|如果|假如|要是|假设|假定|等效|总电阻|阻值之和|相当于|分别|哪(?:一|个|只)|\b(?:if|which|equivalent|total)\b/i.test(text))return
+  const ids=new Set(text.match(/(?<![\w])[Rr]\d+(?![\w])/g))
+  const values=givens(text).filter(v=>v.unit==='Ω')
+  // With an explicit pointer, the instructor can name the later branches too.
+  const stated=trace && values.length>1 ? values.filter(v=>/先(?:经过|过|流过|流经)$/.test(v.left)
+    && /^(?:的?电阻)?才(?:到|分)/.test(v.right)) : values
+  if(values.length&&!stated.length)return
+  if(ids.size>1||stated.length>1)return
+  const r=stated[0]
+  if(!ids.size&&(!r||r.symmetric||!/^(?:里|上|中|这|那|的|两端|电阻|支路|才|再|后|去|到|[，。；,.:;\s]|resistor\b|branch\b)/i.test(r.right)))return
+  const matches=parts.filter(p=>p.kind==='resistor'&&(!ids.size||ids.has(p.id))&&(!r||p.value===r.value))
+  if(matches.length===1&&(!trace||matches[0]!.id===trace))return matches[0]!.id
 }
 export function listRs(g:Given[]){
   const rs=g.filter(v=>v.unit==='Ω')

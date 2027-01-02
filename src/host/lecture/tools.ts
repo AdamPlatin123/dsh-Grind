@@ -18,6 +18,7 @@ import katex from 'katex'
 import { struck } from '../../model/text.js'
 import { lessonKey, splitKey } from '../../model/course/types.js'
 import { soundFix, wrongWork } from '../../model/lecture/worked.js'
+import { meanDirection } from '../../model/lecture/mean-direction.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines } from '../../model/lecture/check.js'
 import { codeLine } from '../../model/lecture/code-line.js'
@@ -48,10 +49,10 @@ import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { liveFacts } from './live-board.js'
-import { drawingNudge } from './nudge.js'
+import { drawingIssue, drawingNudge } from './nudge.js'
 import { measurements } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
-import { discardable } from './standing.js'
+import { boardsForAnswer, discardable } from './standing.js'
 import type { LectureStore } from './store.js'
 import { unwrap } from './tool-spec.js'
 export const TOOL_NAME = 'whiteboard_teach'
@@ -244,20 +245,17 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           : standing.filter(s => !s.dropped && s.kind === 'lesson')
         // Unplayed IDs remain reserved. Their contents cannot supply a target, caption or reading.
         const reserved = new Set(elementsOf(standing).keys())
-        const onBoard = answering ? elementsOf(prior,true) : elementsOf(standing)
+        const onBoard = answering ? boardsForAnswer(prior) : elementsOf(standing)
         const drawn = actionsOf(answering ? prior : standing)
-        if(answering)for(const part of prior)for(const a of actionsOf([part])){
-          if(a.type==='cross'&&!a.snippet)onBoard.delete(a.target)
-          if('guess' in a&&a.guess&&'id' in a&&!Object.hasOwn(part.guesses??{},a.id))onBoard.delete(a.id)
-        }
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const resolved = resolveEdits(args.steps, onBoard, reserved, cues)
-        // 他举手前自己改过的那份图，接在回答的第一步上，导师对着它讲
+        // 先放学习者举手时的副本，再在这份图上解析导师的指点和改动。原板书保持不变。
         const edit = answering ? handsOf(frame.lecture).at(-1)?.edit : undefined
-        const [lead, ...others] = resolved.steps
-        const shown = edit && lead && !lead.beside && !(lead.do && 'target' in lead.do && lead.do.target === edit.target && lead.do.type === 'revise') ? [{ ...lead, beside: edit }, ...others] : resolved.steps
+        const [lead, ...others] = args.steps
+        const draftSteps = edit && lead ? [{ ...lead, beside: edit }, ...others] : args.steps
+        const resolved = resolveEdits(draftSteps, onBoard, reserved, cues, answering ? frame.lecture.question : before.lecture.topic)
+        const shown = resolved.steps
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []
         const input = { kind: args.kind, steps: shown, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead'), seenPick: (pick: string) => hasLooked(sessionId, pick, 0) }
@@ -266,7 +264,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const talk = !edited && nagged.has(sessionId) ? [] : checkTalk({ deferCard: direct, kind: args.kind, title: args.title, steps: input.steps, wonder: args.wonder, last: args.last, card: args.card, notes: args.notes, covers: args.covers, ...(inCourse ? { ...course.ways?.(sessionId), points } : {}), topic: before.lecture.topic, asked: subject[0], zh: before.lecture.locale === 'zh', before: standing })
         // 有现成的实验没用上，或者从头到尾没东西看：他手上还有够听的，才请导师补；快听完了、正等着回答，就先照讲，下一段再补
         const opening = args.kind === 'lesson' && !standing.some((part) => part.kind === 'lesson' && !part.dropped)
-        const { bare, undrawn } = tries < STRICT_TRIES && !nagged.has(sessionId) ? nudge(`${board} ${before.lecture.createdAt}`, { kind: args.kind, title: args.title, steps: input.steps, last: args.last, onBoard },
+        const { bare, undrawn } = tries < STRICT_TRIES && !nagged.has(sessionId) ? nudge(`${board} ${before.lecture.createdAt}`, { kind: args.kind, title: args.title, steps: input.steps, last: args.last, onBoard, question: answering ? frame.lecture.question : undefined },
           opening ? before.lecture.topic : '', [before.lecture.topic, ...subject]) : {}
         const calm = args.kind === 'lesson' && listeningMs(before) >= CALM_MS
         // 备课时自己写下「得亲眼看见」的，到收尾还没摆出来过：也只提一次，它改了主意就照旧
@@ -279,8 +277,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const owes = missingAtEnd(input.steps)
         if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
         // 讲的、问的是有形状的东西却没画：哪怕他正停下来等，也值得补这一次，没有图他就只能凭空想
-        if (undrawn && !nagged.has(sessionId)) talk.push({ step: 0, message: `${undrawn}. If every line is clear without that, send the same part again unchanged` })
-        if (bare && bare !== undrawn && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
+        if (undrawn && !nagged.has(sessionId)) talk.push(drawingIssue(undrawn, input.steps.length))
+        if (bare && bare !== undrawn && calm && !nagged.has(sessionId)) talk.push(drawingIssue(bare, input.steps.length))
         if (talk.length > 0) nagged.add(sessionId)
         let steps = input.steps
         let dropped: number[] = []
@@ -292,7 +290,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           }
           // 参数不成立时，一次说全，再交还不成立就保住能用的板书。其余校验仍按原来的次数。
           const labOnly = issues.length > 0 && issues.every(isLab)
-          if (tries < (labOnly ? 1 : STRICT_TRIES)) {
+          if (tries < (labOnly ? 1 : STRICT_TRIES) || issues.some(issue => issue.factual)) {
             const how = issues.some(isLab)
               ? " Keep the learner's numbers and units. If these conditions do not fit this model, use ordinary board actions for this part, without the experiment or its tune steps."
               : ''
@@ -315,7 +313,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 校验最终会存下来的句子。保底去掉了动作也可能令原先的划线失效。
-        const facts = wrongWork(steps, args.notes)
+        const facts = [...wrongWork(steps, args.notes), ...meanDirection(steps, before.lecture.topic, answering ? frame.lecture.question : undefined)]
         if (facts.length) throw new Error('rejected, nothing was shown to the learner. Fix these calculations before sending again:\n' + issueLines(facts))
         const conflicts = answerConflicts(steps)
         if (conflicts.length) throw new Error('rejected, nothing was shown to the learner. ' + conflicts.join('\n'))

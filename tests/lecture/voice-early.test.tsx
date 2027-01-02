@@ -40,8 +40,18 @@ beforeEach(() => {
 })
 afterEach(async () => { await act(async () => root.unmount()); box.remove(); resetTtsStateForTests(); vi.unstubAllGlobals() })
 
-function Room({ player, sound = true, early = true }: { readonly player: LecturePlayer; readonly sound?: boolean; readonly early?: boolean }) {
-  stage = useStageVoice({ player, want: 'zh', choice: 'gptsovits:gs-1', sound, shared: false, early, failed: { current: () => undefined } })
+function delayVoices(): () => void {
+  let ready = false
+  vi.stubGlobal('SpeechSynthesisUtterance', class {})
+  vi.stubGlobal('speechSynthesis', {
+    getVoices: () => ready ? [{ localService: true, lang: 'zh-CN', name: '本地' }] : [],
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  })
+  return () => { ready = true }
+}
+
+function Room({ player, sound = true, early = true, choice = 'gptsovits:gs-1' }: { readonly player: LecturePlayer; readonly sound?: boolean; readonly early?: boolean; readonly choice?: string }) {
+  stage = useStageVoice({ player, want: 'zh', choice, sound, shared: false, early, failed: { current: () => undefined } })
   return <>{stage.note}</>
 }
 const enter = async (props: { sound?: boolean; early?: boolean } = {}): Promise<LecturePlayer> => {
@@ -75,6 +85,46 @@ describe('GPT-SoVITS 一进课堂就在后台启动', () => {
     await settle(1700)
     expect(done).toBe(true)
     expect(box.textContent).not.toBe('')
+  })
+  it.each(['成功', '失败'])('点了播放又静音，迟到的启动结果（%s）不能把旧声音或提示交回去', async (result) => {
+    const player = await enter({ early: false })
+    let pending!: Promise<void>
+    await act(async () => { pending = stage.apply(true); await new Promise((done) => setTimeout(done, 0)) })
+    expect(started).toHaveLength(1)
+    await act(async () => { root.render(<Room player={player} sound={false} />) })
+    expect(player.getView().silent).toBe(true)
+    await act(async () => { started[0]!(result === '成功'); await pending })
+    await settle(350)
+    expect(box.textContent).toBe('')
+    expect([player.getView().silent, asked.filter((item) => item.startsWith('speak '))]).toEqual([true, []])
+    player.dispose()
+  })
+  it('等电脑的声音列表时就静音，不再为上次的声音启动服务、预取句子', async () => {
+    const ready = delayVoices()
+    const player = await enter()
+    expect(asked).toEqual([])
+    await act(async () => { root.render(<Room player={player} sound={false} />) })
+    ready()
+    await settle(150)
+    started[0]?.(true)
+    await settle(350)
+    expect([player.getView().silent, asked]).toEqual([true, []])
+    player.dispose()
+  })
+  it('切换音色时即使新声音迟迟未就绪，旧队列也应立即停止', async () => {
+    const player = await enter()
+    started[0]!(true)
+    await settle()
+    const ready = delayVoices()
+    await act(async () => { root.render(<Room player={player} choice="gptsovits:gs-2" early={false} />) })
+    await settle(350)
+    ready()
+    await settle(150)
+    expect(asked).toEqual(['/gptsovits/prepare'])
+    await act(async () => { await stage.apply(true) })
+    await settle(350)
+    expect(asked).toEqual(['/gptsovits/prepare', '/gptsovits/ready', 'speak 第一句。', 'speak 第二句。'])
+    player.dispose()
   })
   it('静音、自己读、听完了回来翻的，都不启动；还没起来就走了，也不再备', async () => {
     await enter({ sound: false }); await enter({ early: false })

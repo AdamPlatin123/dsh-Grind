@@ -80,7 +80,26 @@ describe('whiteboard_teach as projected by DSH', () => {
 
 import { mendAction } from '../../src/host/lecture/mend.js'
 import { resolveEdits } from '../../src/host/lecture/board-references.js'
-import type { Chalk, Step } from '../../src/model/lecture/types.js'
+import type { Action, Chalk, Schematic, Step } from '../../src/model/lecture/types.js'
+
+it('现场电路只合并相同量同单位的重复标注。不同单位、冲突和备注留给原校验',()=>{
+  const power={kind:'source',id:'V',a:'p',b:'0',value:24,note:'24 V'}
+  const load={kind:'lamp',id:'L',a:'p',b:'0',value:8,note:'8.0 Ω'}
+  const branch={kind:'resistor',id:'R',a:'p',b:'0',value:3,note:'3 Ω'}
+  const raw:Chalk={type:'chalk',domain:'circuit',id:'net',parts:[power,load]}
+  const change={type:'revise' as const,target:raw.id,add:[branch]}
+  const run=(...acts:Action[])=>resolveEdits(acts.map(a=>({say:'看这条支路。',do:a})),new Map(),new Set())
+  const normal=run(raw,change)
+  expect(normal.details).toHaveLength(2)
+  expect(JSON.stringify(normal.steps)).not.toContain('"note"')
+  expect(normal.steps[1]?.do).toMatchObject({add:[{id:'R',value:3}]})
+  expect(load.note).toBe('8.0 Ω')
+  for(const note of ['8 V','80 Ω','8 kΩ','8 Ω 开关断开','约 8 Ω','灯泡']){
+    const conflict={...raw,parts:[{...load,note}]}
+    expect(run(conflict).steps[0]?.do).toBe(conflict)
+  }
+  expect(run({...raw,domain:'graph'}).details).toEqual([])
+})
 
 it('edits exact visible parts, never an invented target, a reserved ID, or the first of two matches',()=>{
   const g:Chalk={type:'chalk',domain:'graph',id:'town',parts:[
@@ -98,4 +117,39 @@ it('edits exact visible parts, never an invented target, a reserved ID, or the f
     {type:'revise',target:'town',set:[{id:'road',weight:3.75}]})
   expect(mendAction({type:'chalk',id:'g',domain:'graph',parts:[{type:'vertex',id:'000'}]}))
     .toMatchObject({parts:[{kind:'vertex',id:'000'}]})
+})
+
+it('resolves a pointer to a visible circuit part across spellings without translating edits or guessing', () => {
+  const drawing: Schematic = { type: 'schematic', id: 'd', circuit: { parts: [
+    { kind: 'source', id: 'E', a: 'A1', b: 'A3', value: 8 },
+    { kind: 'resistor', id: 'R', a: 'B1', b: 'B3', value: 20 },
+  ], wires: ['A1-B1', 'A3-B3'] } }
+  const scene: Chalk = { type: 'chalk', domain: 'circuit', id: 'd', parts: drawing.circuit.parts.map(p => ({ ...p, a: 'P', b: '0' })) }
+  const focus = { type: 'revise' as const, target: 'd', focus: ['R'] }
+  const trace = { type: 'rewire' as const, target: 'd', trace: 'R' }
+  const run = (...actions: Action[]) => resolveEdits(actions.map(a => ({ say: '看这只电阻。', do: a })), new Map(), new Set())
+  expect(run(drawing, focus).steps[1]?.do).toEqual(trace)
+  expect(run(scene, trace).steps[1]?.do).toEqual(focus)
+  expect(run(drawing, focus).details).toHaveLength(1)
+  expect(run(drawing, { type: 'cross', target: 'd' }, focus).details).toEqual([])
+  expect(run(focus, drawing).details).toEqual([])
+  for (const a of [{ ...focus, set: [{ id:'R', value:30 }] }, { ...focus, focus:['E','R'] }, { ...focus, focus:['unknown'] }])
+    expect(run(drawing, a).steps[1]?.do).toBe(a)
+  expect(run(scene, { ...trace, change: { id:'R', value:30 } }).details).toEqual([])
+  expect(run({ ...scene, domain: 'graph' }, trace).details).toEqual([])
+})
+
+it('断支路时，不把上一步的焦点带到讲另一只电阻的那一步', () => {
+  const original: Chalk = { type: 'chalk', domain: 'circuit', id: 'd', focus:['R1'], parts:[
+    {kind:'source',id:'V',a:'a',b:'0',value:18},
+    {kind:'resistor',id:'R1',a:'a',b:'m',value:1},
+    {kind:'resistor',id:'R2',a:'m',b:'0',value:6},
+    {kind:'resistor',id:'R3',a:'m',b:'0',value:9},
+  ]}
+  const change={type:'revise' as const,target:'d',drop:['R2']}
+  const solve=(say:string,a:Action=change)=>resolveEdits([{say,do:a}],new Map([['d',original]]),new Set()).steps[0]!.do
+  expect(solve('9 欧里的电流比刚才大。')).toEqual({...change,focus:['R3']})
+  expect(solve('去掉 6 欧以后。')).toBe(change)
+  expect(solve('9 欧里的电流比刚才大。',{...change,focus:[]})).toEqual({...change,focus:[]})
+  expect(original.focus).toEqual(['R1'])
 })

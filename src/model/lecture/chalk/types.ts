@@ -61,6 +61,8 @@ export interface ChalkViewProps {
   peer?:Chalk|undefined
   /** Original graph for a topology edit. Never pass to the before panel. */
   previousGraph?:Chalk|undefined
+  /** Geometry only. Preserve positions when a question removes an edge. */
+  graphLayout?:Chalk|undefined
   zh:boolean
   narrow:boolean
   /** Editable only after '自己试试'. */

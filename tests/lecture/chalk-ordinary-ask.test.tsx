@@ -1,6 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server'
 import {it,expect} from 'vitest'
 import {SchematicCard} from '../../src/client/circuit/board.js'
+import {spokenResistor} from '../../src/model/lecture/chalk/circuit-values.js'
 import type {LecturePlayer} from '../../src/client/lecture/player.js'
 import {foldBoard,type Item} from '../../src/client/lecture/fold.js'
 import {orderBeats} from '../../src/model/lecture/order.js'
@@ -19,6 +20,37 @@ function render(question:string,reply?:string|null){
   return renderToStaticMarkup(<SchematicCard player={player} item={item}
     turn={{waiting:false,now:false,live:true,decide:()=>{},guess:undefined}}/>)
 }
+it('点到一个已给的阻值时只亮元件，进入题目立即撤下且全程无读数',()=>{
+  const circuit={...item.action.circuit,parts:item.action.circuit.parts.map(p=>p.kind==='lamp'?{...p,kind:'resistor' as const}:p)}
+  const action={...item.action,circuit}
+  const move={type:'rewire' as const,target:'c',trace:'L1'}
+  const show=(say:string,active:number)=>{
+    const segment={steps:[{do:action},{say,do:move},{say:'想一想。',do:{type:'ask',question:'哪个电阻两端电压高？'}}]}
+    const beats=segment.steps.map(step=>({step,segment}))
+    const player={getView:()=>({beats,active,phase:'playing'})} as unknown as LecturePlayer
+    return renderToStaticMarkup(<SchematicCard player={player} item={{...item,action,moves:[{action:move,beat:1}]}}
+      turn={{waiting:false,now:false,live:true,decide:()=>{},guess:undefined}}/>)
+  }
+  const cue='先经过 3 欧才到分岔。'
+  const seen=show(cue,1)
+  expect(seen).toContain('data-dc-mode="question"')
+  expect(seen).not.toMatch(/dc-light|data-dc-trace|0\.8 A|data-running="true"|role="button"/)
+  expect(seen).toMatch(/data-part="L1"[\s\S]*?opacity="0?\.105"/)
+  expect(show(cue,2)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('哪个电阻？',1)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('看一看 7 欧两端。',1)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('先过 3 欧才分流，接着去 7 欧。',1)).toMatch(/opacity="0?\.105"/)
+  expect(show('先过 7 欧才分流，接着去 3 欧。',1)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('有 3 欧和 7 欧两只。',1)).not.toMatch(/opacity="0?\.105"/)
+})
+it('相同阻值、条件句、多个值和等效电阻都不能冒充唯一指代',()=>{
+  const parts=[{kind:'resistor',id:'R1',value:1500},{kind:'resistor',id:'R2',value:20}]
+  expect(spokenResistor(parts,'看 1.5 千欧这条支路。')).toBe('R1')
+  expect(spokenResistor(parts,'电流流过 R2。')).toBe('R2')
+  for(const say of ['如果用 20 欧呢？','两只等效为 20 欧。','1.5 千欧和 20 欧。','R1 是 20 欧。','R1 与 R2 串联。'])
+    expect(spokenResistor(parts,say),say).toBeUndefined()
+  expect(spokenResistor([...parts,{kind:'resistor',id:'R3',value:20}],'20 欧两端。')).toBeUndefined()
+})
 it('ordinary questions keep connections and labels, hiding electrical answers until a reply or skip',()=>{
   for(const q of ['哪个灯更亮？','How much current passes through L1?']){
     const before=render(q)

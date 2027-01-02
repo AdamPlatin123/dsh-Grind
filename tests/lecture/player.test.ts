@@ -682,10 +682,21 @@ describe('播放器', () => {
     run(9000)
     expect(phase()).toBe('part-end')
   })
+  it('等声音备好时已退出，迟到的播放回调不能再叫旧声音开口', async () => {
+    const { player, voice } = setup([seg(1, [step('甲。')])])
+    const play = Promise.resolve().then(() => player.play())
+    player.dispose()
+    await play
+    expect(voice.said).toEqual([])
+    player.dispose()
+  })
   it('语音引擎出错就换成字幕，从同一句继续', () => {
     const { player, voice } = setup([seg(1, [step('甲。')])])
+    const cancelPrefetch = vi.fn()
+    Object.assign(voice, { cancelPrefetch })
     player.play()
     voice.now!.onFail()
+    expect(cancelPrefetch).toHaveBeenCalledTimes(1)
     expect(player.getView()).toMatchObject({ silent: true, phase: 'playing', caption: '甲。' })
   })
 })

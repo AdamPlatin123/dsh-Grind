@@ -114,7 +114,7 @@ export function PlotDot({ track, stops, spot, held, onHold, action, plot, player
   const x = sliding === 1 ? to.x : from.x + (to.x - from.x) * sliding
   const at: Pt = held ?? { x, y: along ? plot.fn(x) : from.y + (to.y - from.y) * sliding }
   const dot = { x: plot.toX(at.x), y: inside(plot, at.y) }
-  const slope = last.action.tangent && !free ? slopeAt(plot.fn, at.x, span) : undefined
+  const slope = last.action.tangent && !free && (along || held || sliding === 1) ? slopeAt(plot.fn, at.x) : undefined
   const caption = captionOf(plot, track, at, held !== undefined)
   // 水箱和横轴已经写出了两个坐标，点旁只留导师给的、有意义的注释。
   const label = onTank ? (!held && last.action.label && !/^[\d.]+\s*(?:秒|分钟|小时|米|毫米|厘米|s|min|h|mm|cm|m)$/i.test(last.action.label) ? plainMath(last.action.label) : '') : caption

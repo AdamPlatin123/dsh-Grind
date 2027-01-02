@@ -2,6 +2,7 @@ import {axes,letters,pretty,world,type Body,type Hole,type Plane,type Point,type
 import {fits,footprint,section,volume,type Section} from './solid-section.js'
 import type {Chalk,Part,Study} from './types.js'
 import {formulas,turnedVolume} from './solid-revolve.js'
+import {readable} from './readable.js'
 import {fnName} from '../fn-name.js'
 
 const glossary:Record<string,[string,string]>={
@@ -40,7 +41,9 @@ export function equation(p:Plane){
     const v=p.n[i]
     return v?[(v>0?'+':'−')+(Math.abs(v)===1?'':pretty(Math.abs(v)))+letters[i]]:[]
   }).join('').replace(/^\+/,'')
-  return `${e} = ${pretty(p.pos)}`
+  // A specified or typed coordinate is exact. Only shorten interpolated frames.
+  const shown=p.pos===p.part.pos||p.pos===p.part.from?p.pos:readable(p.pos)
+  return `${e} ${shown===p.pos?'=':'≈'} ${String(shown).replace(/^-/,'−')}`
 }
 export function sectionName(s:Section,zh:boolean):string{
   const t=(a:string,b:string)=>zh?a:b

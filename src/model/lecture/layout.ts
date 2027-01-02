@@ -12,11 +12,7 @@ export interface NodeBox {
   /** 名称折好的行；值最多会占几行（方框按最长的那个值留好位置，换值时不会忽大忽小）。 */
   readonly labelLines: readonly string[]; readonly valueLines: number
 }
-/** 某一点的斜率，两边各走一小步量出来。 */
-export function slopeAt(fn: (x: number) => number, x: number, span: number): number {
-  const h = span / 2000
-  return (fn(x + h) - fn(x - h)) / (2 * h)
-}
+export { slopeAt } from './plot-slope.js'
 
 /** 所有连线都是二次曲线，直线就是控制点在中点的特例，方块沿线移动时只用一套算法。 */
 export interface EdgeCurve { readonly edge: DiagramEdge; readonly a: Pt; readonly c: Pt; readonly b: Pt }

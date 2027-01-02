@@ -144,17 +144,18 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
   const beat = `${item.at}/${action.id}/${item.beat}/${lastMove?.beat}/${curves.at(-1)?.beat}`
   const live = (moves.length > 0 || Boolean(level)) && drawn === 1 && settled
   const hand = live && scrub?.beat === beat ? scrub : undefined
-  const track = level && tracks.find(t => !isFree(t) && (hand?.name !== undefined ? t.name === hand.name : t.last === lastMove))
+  const active = tracks.find(t => !isFree(t) && (hand?.name !== undefined ? t.name === hand.name : t.last === lastMove))
+  const track = level && active
   const target = track?.last.action.x ?? action.xMax
   const from = track?.moves.at(-2)?.action.x ?? target
   const x = (level && tracingTime(plot, action, drawn, overlay, curves.length))
     ?? hand?.x ?? (track && held[track.name]?.x) ?? (sliding === 1 ? target : from + (target - from) * sliding)
   const hold = (at: Pt, which: typeof track): void => {
-    if (level && (!which || !isFree(which))) setScrub({ beat, x: at.x, ...(which && { name: which.name }) })
+    if ((level || which?.last.action.tangent) && (!which || !isFree(which))) setScrub({ beat, x: at.x, ...(which && { name: which.name }) })
     if (which) setMine(now => ({ ...now, [which.name]: { ...at, key: which.moves.length } }))
   }
-  const sloped = tracks.find((track) => track.last.action.tangent && !isFree(track))
-  const slope = sloped && slopeAt(plot.fn, held[sloped.name]?.x ?? sloped.last.action.x, action.xMax - action.xMin)
+  const sloped = active?.last.action.tangent ? active : tracks.find(one => one.last.action.tangent && !isFree(one))
+  const slope = sloped && slopeAt(plot.fn, held[sloped.name]?.x ?? sloped.last.action.x)
 
   return (
     <div className="dt2-wb-figure">
@@ -182,7 +183,8 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
       {drawn === 1 && <TurnNote action={action} turn={turn} label={copy.mineDrawn} />}
       {live && (
         <div className="dt2-wb-play">
-          {slope !== undefined && Number.isFinite(slope) && <b>{copy.slope(short(slope))}</b>}
+          {slope !== undefined && <b>{copy.slope(short(slope))}</b>}
+          {sloped && slope === undefined && <span role="status">{zh ? '两侧算不出一致的有限斜率，暂不画切线。' : 'No matching finite slope on both sides. Tangent hidden.'}</span>}
           <span>{level ? levelHint(zh, plot, action, curves, x, level) : tracks.some(isFree) ? copy.dragFree : copy.dragHint}</span>
           {(hand || Object.keys(held).length > 0) && <button type="button" className="dt2-btn-link" onClick={() => { setMine({}); setScrub(undefined) }}>{copy.dragReset}</button>}
         </div>

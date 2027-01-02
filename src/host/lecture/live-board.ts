@@ -6,15 +6,17 @@
  */
 import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { candidates } from '../../model/lecture/chalk/rank.js'
+import { specialRouth } from '../../model/lecture/undrawn.js'
 import { spokenIn, standing } from '../../model/lecture/chalk/kit-said.js'
 import { materialLine, materialOf, materialsIn } from '../../model/lecture/chalk/kit-shelf.js'
 import { engines } from '../../model/lecture/chalk/registry.js'
 import { facts } from '../../model/lecture/chalk/state.js'
-import { elementsOf, noteElement, type Element } from '../../model/lecture/elements.js'
+import { noteElement, type Element } from '../../model/lecture/elements.js'
 import { playedParts, progressOf } from '../../model/lecture/guide.js'
 import { handsOf } from '../../model/lecture/pending.js'
 import { pointedBoard } from '../../model/lecture/pointed-board.js'
 import type { ShelfLesson } from '../../model/lecture/shelf.js'
+import { boardsForAnswer } from './standing.js'
 
 export const LIVE_BOARD = `## Live board manual
 You can build any instance of the kinds below and change it while you talk. The program does the calculating and the layout, so give only the objects and the givens.
@@ -32,18 +34,22 @@ ${engines.map(({ domain, guide }) => `### ${domain}\n${guide}`).join('\n')}`
 export function boardHint(view: LectureView | undefined, scope: ShelfLesson): string {
   if (view?.lecture.cursor) {
     const played = playedParts(view, progressOf(view).current)
-    const board = elementsOf(played, true)
     const hand = view.lecture.raised ? handsOf(view.lecture).at(-1) : undefined
-    const actions = played.flatMap(({ steps }) => steps.flatMap(stepActions))
-    const crossed = new Set(actions.flatMap((a) => (a.type === 'cross' && !a.snippet ? [a.target] : [])))
     const circled = hand?.edit?.target ?? pointedBoard(played, hand?.asked)
+    // 圈跨了多张图或不在这一帧，不能让最近画的另一张图顶替。
+    if (hand?.asked && !circled) return ''
+    const board = boardsForAnswer(played)
+    const actions = played.flatMap(({ steps }) => steps.flatMap(stepActions))
     const ids = circled ? [circled] : actions.flatMap((a) => ('id' in a ? [a.id] : 'target' in a ? [a.target] : [])).reverse()
     for (const id of ids) {
       const item = board.get(id)
       const verb = item?.type === 'chalk' ? 'revise' : item?.type === 'physics' ? 'tune' : item?.type === 'schematic' ? 'rewire' : undefined
-      if (!verb || crossed.has(id)) continue
+      if (!verb) continue
       if (hand?.edit) return `\nThe learner changed a copy of board "${id}". That copy is already on your first step, so do not draw it again.`
-      return `\n${circled ? 'The learner circled' : 'The last drawing in front of the learner is'} board "${id}". To change it: ${verb} with target "${id}", only what changes. To look at it again: show.`
+      const copy = hand && verb === 'revise'
+        ? ' Changes in an answer are local to that answer. If the question changes this example, revise this board at the first changed condition. Keep the other part ids and values, even when a connection changes. No need to redraw a separate copy.'
+        : ''
+      return `\n${circled ? 'The learner circled' : 'The last drawing in front of the learner is'} board "${id}". To change it: ${verb} with target "${id}", only what changes. To look at it again: show.${copy}`
     }
   }
   const likely = new Set<string>()
@@ -59,7 +65,8 @@ export function shelfHint(scope: ShelfLesson, asked: readonly string[], room: nu
   const { now, selected, points = [], segment, title, ask } = scope
   const named = asked.flatMap((name) => materialOf(name) ?? [])
   const found = materialsIn([now, selected ? points[selected - 1] : undefined, segment, title, ask, ...(selected ? [] : points)])
-  const fit = [...new Set([...named, ...found])].slice(0, 4)
+  const zero = specialRouth([now, selected ? points[selected-1] : undefined, segment, title, ask, scope.topic].join(' '))
+  const fit = [...new Set([...named, ...found])].filter(m=>!zero||m.name!=='routh-table').slice(0, 4)
   if (!fit.length) return ''
   const head = '\nKit materials that fit this lesson. chalk {id, domain:"kit", parts:[{id:"m", kind:"use", of:name, ...inputs}, ...your own parts]}. Fill in the values of the case you teach. Put the one you will use in "see" by its name:'
   const lines: string[] = []
@@ -75,13 +82,20 @@ export function shelfHint(scope: ShelfLesson, asked: readonly string[], room: nu
 /** 每一步画完以后，图上算出来的是什么。回给导师，下一段照着说，不用自己再算一遍。 */
 export function liveFacts(steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): string[] {
   const known = new Map(onBoard)
-  return steps.flatMap((step, i) => stepActions(step).flatMap((action) => {
-    noteElement(known, action)
-    if (action.type !== 'chalk' && action.type !== 'revise') return []
-    const scene = known.get(action.type === 'chalk' ? action.id : action.target)
-    if (scene?.type !== 'chalk') return []
-    const left = standing(scene, false, steps.map((one) => spokenIn(one)).join(' ; '))
-    // 没说到的数，图上先写成「?」：导师要知道，说出来它才露
-    return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture, or are left off it, until a line does: ${left.join(', ')}` : ''}`]
-  }))
+  const spoken = steps.map((one) => spokenIn(one)).join(' ; ')
+  return steps.flatMap((step, i) => {
+    // 学生的改动和老师接着改的动作同一步出现，只回报这一步最后看得见的数。
+    const changed = new Set<string>()
+    for (const action of stepActions(step)) {
+      noteElement(known, action)
+      if (action.type === 'chalk') changed.add(action.id)
+      if (action.type === 'revise') changed.add(action.target)
+    }
+    return [...changed].flatMap(id => {
+      const scene = known.get(id)
+      if (scene?.type !== 'chalk') return []
+      const left = standing(scene, false, spoken)
+      return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture, or are left off it, until a line does: ${left.join(', ')}` : ''}`]
+    })
+  })
 }

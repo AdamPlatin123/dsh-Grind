@@ -1,7 +1,8 @@
 /** 现场造图的说明常驻在讲课规则里。随进度只报：眼前是哪块板、怎么接着改。 */
 import { describe, expect, it } from 'vitest'
 
-import { boardHint, LIVE_BOARD, liveFacts } from '../../src/host/lecture/live-board.js'
+import { boardHint, LIVE_BOARD, liveFacts, shelfHint } from '../../src/host/lecture/live-board.js'
+import { boardGuidance } from '../../src/host/lecture/demo-guidance.js'
 import { engines } from '../../src/model/lecture/chalk/registry.js'
 import { inspect } from '../../src/model/lecture/chalk/state.js'
 import { wrongIn } from '../../src/model/sums/check.js'
@@ -32,6 +33,31 @@ describe('现场造图的说明', () => {
   it('没有图的时候只提一下可能用得上的，不替导师决定', () => {
     expect(boardHint(undefined, { title: '图的广度优先遍历' })).toMatch(/graph/)
     expect(boardHint(undefined, { title: '写作里的比喻' })).toBe('')
+  })
+  it('只有真正在追问当前图时才提示在原图的答疑副本里接着改', () => {
+    const scope = { title: '关注关系' }
+    expect(boardHint(view([graph]), scope)).not.toContain('local to that answer')
+    const hand = { raised: true, question: '取消一条关系以后呢？' }
+    expect(boardHint(view([graph], hand), scope)).toMatch(/revise with target "g".*local to that answer/)
+    expect(boardHint(view([graph, { say: '这张作废。', do: { type: 'cross', target: 'g' } }], hand), scope)).not.toContain('local to that answer')
+  })
+  it('只给确实在用的注意力教具说明分数的典型尺度与概率比，别把分数差直接说成份额增幅', () => {
+    const guide = (name: string) => boardGuidance({ title: '比较' }, [], new Map([[name, 'model']]))
+    expect(guide('attention')).toMatch(/unit-variance.*typical scale[\s\S]*Recompute both shares/)
+    expect(guide('temperature')).toContain('one softmax')
+    expect(guide('temperature')).not.toContain('variance d')
+    expect(guide('spring')).not.toContain('softmax')
+  })
+  it('学生追问保留原算法。单样本结论核对带符号的差，不要求用固定实验', () => {
+    const scope = { title: '单样本 t 检验', now: '只换一个条件会怎样？' }
+    expect(boardGuidance(scope, [], new Map())).toMatch(/signed sample mean minus null.*square deviations.*n−1.*heavier tails/)
+    expect(boardGuidance({ ...scope, title: '注意力' }, [], new Map([['attention','model']]))).toMatch(/counterexample.*normalized weights/)
+    expect(boardGuidance({ title: '两个独立样本 t 检验' }, [], new Map())).toBe('')
+    expect(boardGuidance({ title: '劳斯表整行消去' }, [], new Map())).toContain('zero remainder')
+    expect(shelfHint({ title: '劳斯表整行都是 0' }, ['routh-table'], 3000)).not.toContain('routh-table')
+    expect(shelfHint({ title: '劳斯表的符号变化' }, [], 3000)).toContain('routh-table')
+    expect(boardGuidance({ title: '俄罗斯，第一列火车' }, [], new Map())).toBe('')
+    expect(boardGuidance({ title: '螺旋弹簧', now: '换成另一根呢' }, [], new Map())).not.toContain('sample minus null')
   })
   it('每改一步，图上算出来的数都回给导师', () => {
     const steps: Step[] = [graph, { say: '走到第三个站。', do: { type: 'revise', target: 'g', at: 4 } }]

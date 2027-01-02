@@ -37,9 +37,12 @@ function renamed(value: unknown): unknown {
 /** 嘴上问的和板上写的不是同一句，选项只答得上嘴上那句：板上换成嘴上那句。 */
 export function mendQuestion(step: Fields): Fields {
   const { say, do: action } = step
-  if (typeof say !== 'string' || !isFields(action) || action['type'] !== 'ask') return step
+  if (!isFields(action) || action['type'] !== 'ask') return step
   const { question, options } = action
-  if (typeof question !== 'string' || !Array.isArray(options) || !options.every((one) => typeof one === 'string')) return step
+  if (typeof question !== 'string' || !question.trim()) return step
+  // 只漏写了口播就读题干。选项、答案和答后解释均不进入口播，仍过同一套长度与内容检查。
+  if (say == null || (typeof say === 'string' && !say.trim())) return { ...step, say: question }
+  if (typeof say !== 'string' || !Array.isArray(options) || !options.every((one) => typeof one === 'string')) return step
   return { ...step, do: { ...action, question: questionFor(say, question, options as string[]) } }
 }
 
@@ -129,8 +132,13 @@ export function mendAction(raw: unknown): unknown {
     const options = action['options'] as string[]
     return { ...action, ...(typeof action['answer'] === 'string' ? tidied({ options, answer: action['answer'] }) : { options: bareOptions(options) }) }
   }
-  // 说了要圈哪几个字，没说怎么圈，就画圈
-  if (action['type'] === 'mark' && !STYLES.has(action['style'] as string)) return { ...action, style: 'circle' }
+  // 标注沿用目标编号。只消掉原样重复的字段，目标不同仍让校验指出冲突。
+  if (action.type === 'mark') {
+    const mark = { ...action }
+    if (typeof raw.target === 'string' && raw.id === raw.target) delete mark.id
+    if (!STYLES.has(mark.style as string)) mark.style = 'circle'
+    return mark
+  }
   // 推导只有一行，就是写一个式子
   const { type, id, lines } = action
   const line: unknown = type === 'derive' && Array.isArray(lines) && lines.length === 1 ? lines[0] : undefined

@@ -71,8 +71,8 @@ export function useStageVoice({ player, want, choice, sound, shared, early, fail
     if (aloud && now && !now.voice && !now.told) { now.told = true; mute() }
     player.setVoice(now?.voice ?? silentVoice)
   }
-  /** 已经挑好的不重挑。 */
-  const bind = async (aloud: boolean, warmed = false): Promise<void> => {
+  /** 已经挑好的不重挑。返回这次绑定的序号，中途换了声音就不返回。 */
+  const bind = async (aloud: boolean, warmed = false): Promise<number | undefined> => {
     if (!want) return
     const now = bound.current
     if (now?.locale !== want || now.choice !== choice) {
@@ -89,6 +89,7 @@ export function useStageVoice({ player, want, choice, sound, shared, early, fail
       bound.current = { locale: want, choice, voice }
     } else if (warmed) now.voice?.markWarmed?.()
     give(aloud)
+    return turn.current
   }
   /** GPT-SoVITS 没起来，或者不想等它：这一会儿先用电脑自带的声音讲。 */
   const standIn = async (): Promise<void> => {
@@ -101,24 +102,32 @@ export function useStageVoice({ player, want, choice, sound, shared, early, fail
     give(true)
   }
   const apply = async (on: boolean): Promise<void> => {
-    if (!on || !want) { player.setVoice(silentVoice); return }
-    if (!choice.startsWith('gptsovits:') || Date.now() < restUntil.current) return bind(true)
+    if (!on || !want) { turn.current += 1; player.setVoice(silentVoice); return }
+    if (!choice.startsWith('gptsovits:') || Date.now() < restUntil.current) { await bind(true); return }
+    const mine = turn.current
     try {
-      if (!(await ensureGptSovitsReady(choice, copy.gptsovitsStarting, copy.skipStarting))) return standIn()
+      const ready = await ensureGptSovitsReady(choice, copy.gptsovitsStarting, copy.skipStarting)
+      if (mine !== turn.current) return
+      if (!ready) return standIn()
     } catch (error) {
+      if (mine !== turn.current) return
       complain(problemOf(error), error instanceof Error ? error.message : undefined)
       return standIn()
     }
     if (bound.current?.standIn) bound.current = null
-    return bind(true, true)
+    await bind(true, true)
   }
   /** 声音先备着，服务在后台启动；起来了就开始备开头几句。中间换了声音、点了「先用电脑自带的」，就不管它了。 */
   const wake = async (): Promise<void> => {
-    await bind(false)
-    const mine = turn.current
+    const mine = await bind(false)
+    if (mine !== turn.current) return
     if (await wakeGptSovits(choice) && mine === turn.current) await bind(false, true)
   }
-  const renew = (): void => { bound.current = null; restUntil.current = 0; turn.current += 1 }
+  const renew = (): void => {
+    // 新音色可能要等系统把列表交回来，旧队列现在就停。
+    bound.current?.voice?.cancelPrefetch?.()
+    bound.current = null; restUntil.current = 0; turn.current += 1
+  }
 
   failed.current = () => { bound.current = bound.current && { ...bound.current, voice: undefined, told: true }; mute() }
   // 课一打开、换了声音，就把声音备好：直接举手问、答题、点下一步，都是老师自己开讲的，不经过播放按钮，不然是哑的

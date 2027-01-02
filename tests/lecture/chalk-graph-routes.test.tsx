@@ -1,6 +1,6 @@
 import {renderToStaticMarkup} from 'react-dom/server'
 import {describe,expect,it} from 'vitest'
-import {arrange} from '../../src/client/lecture/chalk/graph-layout.js'
+import {arrange,seating} from '../../src/client/lecture/chalk/graph-layout.js'
 import {View} from '../../src/client/lecture/chalk/graph.js'
 import {conflict,engine} from '../../src/model/lecture/chalk/graph.js'
 import {cell,lineName,network} from '../../src/model/lecture/chalk/graph-data.js'
@@ -9,6 +9,25 @@ import {frames,pathText,visibleRoute} from '../../src/model/lecture/chalk/graph-
 import type {Chalk,Inquiry,Revise} from '../../src/model/lecture/chalk/types.js'
 
 const question=(text:string,previous?:Chalk,context=''):Inquiry=>({text,zh:true,id:'town',context,previous})
+it('删边后从同一个点继续遍历，保留顶点位置，不保留旧连线。移点、换端点重新排',()=>{
+  const original:Chalk={type:'chalk',domain:'graph',id:'town',parts:[
+    ...['P','Q','R','T'].map(id=>({id,kind:'vertex'})),
+    {id:'pq',kind:'edge',from:'P',to:'Q'},{id:'pr',kind:'edge',from:'P',to:'R'},
+    {id:'qt',kind:'edge',from:'Q',to:'T'},{id:'rt',kind:'edge',from:'R',to:'T'},
+    {id:'w',kind:'walk',directed:true,algorithm:'none',start:'P'},
+  ]}
+  const before=network(original)
+  const next=apply(original,{type:'revise',target:original.id,drop:['pq'],set:[{id:'w',algorithm:'bfs'}]})
+  const now=network(next)
+  for(const width of [280,690]){
+    expect(arrange(seating(now,before),width).seats).toEqual(arrange(before,width).seats)
+  }
+  expect(now.edges.map(e=>e.id)).toEqual(['pr','qt','rt'])
+  for(const delta of [{id:'P',x:27,y:31},{id:'pr',to:'T'},{id:'Q',label:'换个名字'}]){
+    const edited=network(apply(next,{type:'revise',target:original.id,set:[delta]}))
+    expect(seating(edited,before)).toBe(edited)
+  }
+})
 function apply(s:Chalk,d:Revise):Chalk{
   const parts=s.parts.filter(p=>!d.drop?.includes(p.id)).map(p=>({...p,...d.set?.find(t=>p.id===t.id)}))
   return {...s,parts:parts.concat(d.add??[]),at:d.at??s.at,vars:d.vars??s.vars,focus:d.focus??s.focus,guess:undefined}

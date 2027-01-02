@@ -1,6 +1,7 @@
 /** 优先用本段已提供参数的实验。超出假设才退回常规板书。只讲方法，不回显题干。 */
 import { irqBoundary, normalizeTopic, powerTransfer, sendAllowance, singleLink, supports } from '../../model/lecture/physics/choose.js'
 import { imagingTask } from '../../model/lecture/physics/waves.js'
+import { specialRouth } from '../../model/lecture/undrawn.js'
 import { aboutCircuits } from '../../model/lecture/quantity-names.js'
 import { analogTopic } from '../../model/lecture/physics/analog.js'
 import type { Circuit } from '../../model/circuit/plan.js'
@@ -32,6 +33,13 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
   const text = normalizeTopic([now, focus, segment, title, en, ask, ...observations, ...(!focus ? points : [])].filter(Boolean).join('、'))
   const lines: string[] = []
   // 只随当前题实际能用的教具给出一句易混处，不向每节课发送整个专业的清单。
+  if (now?.trim() && (ready.has('attention') || ready.has('temperature'))) lines.push('Answer the interruption now using the original givens. A shortcut shown as a counterexample is not the requested answer. Recompute the normalized weights before resuming.')
+  if (ready.has('attention')) lines.push('For vector attention keep the same keys through scores → divide by √d_k → exponentiate → divide by their sum. Give actual softmax shares now, before an ask. The scalar demo has no width. Independent zero-mean unit-variance products give variance d for the sum. √d is a typical scale, never a guaranteed gap.')
+  if (ready.has('attention') || ready.has('temperature')) lines.push('At temperature T, exp((a−b)/T) compares the probabilities of two scores in one softmax. Changing a score also changes the total. Recompute both shares before comparing runs.')
+  if (/(?:单样本|one[- ]sample).{0,18}(?:[tz]\s*检验|[tz][- ]test|均值检验)/i.test(text+'、'+(topic??'')))
+    lines.push('Keep the sign of mean minus null. Compute s around the sample mean: sum squared deviations, divide by n−1 (deviations sum to zero), take the root. Distinguish s from s/√n. For independent normal data, estimating σ gives t heavier tails. Unless asked for words only, at the first decision (also in a follow-up) show or revise sample-vs-claim with current claim, mean, sd, n, side and law. Compare the displayed p with α (p tails differ from rejection regions), or mark statistic and cutoff on one scale. Match readout precision. A test alone proves neither equality nor product quality.')
+  if (specialRouth(text+'、'+(topic??'')))
+    lines.push('Use table labelled 劳斯表 or Routh array with descending powers and fill, since kit cannot handle a zero pivot. Contrast a lone zero (positive ε) with a zero row (zero remainder). Work backwards to show the preceding polynomial is a common factor. Its derivative supplies the missing parity to continue counting. Check that factor for symmetric roots, including off-axis pairs.')
   if (ready.has('atpcoupling')) lines.push('Compare complete reactions under the same conditions. Breaking a bond costs energy. Show the shared transfer that couples them before adding ΔG. Negative ΔG alone says nothing about speed.')
   if (ready.has('glycolysis')) lines.push('Follow one 6-carbon skeleton into two 3-carbon paths. Keep ATP spent, produced and net separate. Count per free glucose and do not convert NADH to ATP here.')
   if (ready.has('citriccycle')) lines.push('State the start. Mark the incoming acetyl carbons through the first turn. Separate the CO₂ released before entry from the two released inside the cycle.')

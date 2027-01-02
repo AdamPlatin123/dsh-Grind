@@ -1,13 +1,44 @@
+import { boardThrough } from '../board-through.js'
+import { stepActions, type Cursor, type Segment } from '../types.js'
 import type { Chalk, Change, Revise } from './types.js'
-import { revise } from './state.js'
+import { inspect, revise } from './state.js'
 
 const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 const structural=(s:Chalk)=>[s.parts.map(p=>Object.entries(p).filter(([k,v])=>v!==undefined).sort()),s.vars??[],s.at,s.track||false]
 
-/** Transfer a copy of the changed conditions, never the client-computed answer or executable code.
- * A reordered suffix is re-added in order because it may determine tie breaking in a graph. */
-export function trialEdit(before:Chalk,after:Chalk):Revise|undefined {
-  if(before.id!==after.id||before.domain!==after.domain||same(structural(before),structural(after)))return
+/** The card being edited may be higher on the page. Replay only its target at
+ * the playhead where the host will apply the patch, including answer frames. */
+export function trialBase(segments: readonly Segment[], cursor: Cursor, id: string): Chalk | undefined {
+  let base: Chalk | undefined
+  for (const part of boardThrough(segments, cursor)) for (const a of part.steps.flatMap(stepActions)) {
+    if ('id' in a && a.id === id) {
+      if (base || a.type !== 'chalk' || (a.guess && !Object.hasOwn(part.guesses ?? {}, id))) return
+      base = a
+    }
+    if (a.type === 'cross' && a.target === id && !a.snippet) return
+    if (a.type === 'revise' && a.target === id) {
+      if (!base) return
+      const next = revise(base, a)
+      if (!next.ok) return
+      base = next.scene
+    }
+  }
+  return base
+}
+
+/** Detect edits relative to the selected card, but diff against the host's
+ * board before the hand raise. Only conditions are transferred. Re-add a
+ * reordered suffix in order because it may determine tie breaking in a graph. */
+export function trialEdit(selected:Chalk,after:Chalk,before:Chalk=selected):Revise|undefined {
+  if(selected.id!==after.id||selected.domain!==after.domain||same(structural(selected),structural(after)))return
+  if(before.id!==after.id||before.domain!==after.domain)return
+  // An omitted clock on the selected drawing means the end. On a patch it
+  // would instead keep the other card's position.
+  if(before.at!==undefined&&after.at===undefined){
+    const target=inspect(after)
+    if(!target.ok)return
+    after={...after,at:target.study.end??0}
+  }
   const patch:Revise={type:'revise',target:before.id,compare:true}
   const set:Change[]=[],drop:string[]=[]
   let i=0

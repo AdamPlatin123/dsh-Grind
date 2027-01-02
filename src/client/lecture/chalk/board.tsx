@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import { trialEdit } from '../../../model/lecture/chalk/trial.js'
+import { trialBase, trialEdit } from '../../../model/lecture/chalk/trial.js'
+import type { Segment } from '../../../model/lecture/types.js'
 import { inspect, manual, revise, validPrediction } from '../../../model/lecture/chalk/state.js'
 import type { Revision, Snapshot } from '../../../model/lecture/chalk/state.js'
 import type { Chalk, ChalkViewProps } from '../../../model/lecture/chalk/types.js'
@@ -34,6 +35,7 @@ function difference(left:Good,right:Good,zh:boolean) {
 }
 interface Props {
   item:Drawing; width:number; player:LecturePlayer; frozen:boolean; turn:Turn
+  segments?:readonly Segment[]|undefined
 }
 // Pointing at a component cannot replace the two states being compared.
 function pointing(item:Drawing,a:Drawing['moves'][number]['action']) {
@@ -106,7 +108,7 @@ function snapshotAt(item:Good,frame:number,zh:boolean):Good {
   return output.ok?output:item
 }
 
-function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&{
+function Workbench({current,before,beat,item,segments,player,width,turn,frozen,zh}:Props&{
   current:Good;before:Good|undefined;beat:number;zh:boolean
 }) {
   const progress=useProgress(player,beat)
@@ -221,7 +223,14 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
     root.addEventListener('touchmove',drag,{passive:false})
     return ()=>root.removeEventListener('touchmove',drag)
   },[editable,trying])
-  const edit=turn.onAsk&&editable?trialEdit(base,scene):undefined
+  const canAsk=!!turn.onAsk&&editable
+  const source=useMemo(()=>{
+    const here=playback.beats[playback.active]
+    if(!canAsk||!here)return
+    const history=segments??[...new Set(playback.beats.map(b=>b.segment))]
+    return trialBase(history,{segmentId:here.segment.id,step:here.index},base.id)
+  },[canAsk,segments,playback.beats,playback.active,base.id])
+  const edit=source&&trialEdit(base,scene,source)
   const ask=edit?changes(base,scene,zh):''
   const spoken=playback.beats[beat]?.step.say??''
   const repeated=!editing&&playback.active===beat&&study.caption&&spoken.includes(study.caption)
@@ -253,8 +262,10 @@ function Workbench({current,before,beat,item,player,width,turn,frozen,zh}:Props&
   }
   const axisFirst=editable&&narrow
   const previousGraph=scene.domain==='graph'&&!hidden&&!item.action.guess?peer?.resolved:undefined
+  const graphLayout=scene.domain==='graph'&&!hidden&&!item.action.guess&&!item.action.vars?.length&&
+    item.moves.some(m=>m.action.drop?.length)?item.action:undefined
   const panel=<>{axisFirst&&tracking(model,editable)}<Picture scene={resolved} peer={other?.resolved??(editable?current.resolved:undefined)} zh={zh} narrow={narrow} hidden={hidden||quiet} cover={cover} over={partOver(playback.beats,item.beat,playback.active)} guess={proposed}
-    previousGraph={previousGraph} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
+    previousGraph={previousGraph} graphLayout={graphLayout} detail={detail} preview={preview} predict={trying&&turn.live?predict:undefined} edit={editable?change:undefined} pick={editable?pick:undefined}/>{!axisFirst&&tracking(model,editable)}</>
   const title=hidden?undefined:scene.title
   return <div ref={paper} className="dt2-chalk" data-domain={scene.domain} data-step={hidden?undefined:at}
       data-mode={held?'question':hidden?'guess':editing?'explore':'lesson'}>
