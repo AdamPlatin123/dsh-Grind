@@ -144,6 +144,14 @@ export function comingUp(rest: readonly Sentence[], { waiting, beat, ahead, flow
   return out.slice(0, limit).map(({ aloud }) => aloud)
 }
 
+/** 走开时停在哪。`at`：讲了一半的那一步；讲完的、自己读的、停在请他猜的图前面的没有。`playing`：走开时正讲着。 */
+export interface Left { readonly at: Breakpoint | undefined; readonly playing: boolean }
+/** `now`：眼前这一步。`hand`：举着手、还没问出去的，是停在哪被打断的；问出去了的没有，回来先听回答。 */
+export function leftAt(now: Breakpoint, { reading, onward, hand }: { readonly reading: boolean; readonly onward: boolean; readonly hand: Breakpoint | undefined }): Left {
+  const at = now.phase === 'interrupted' ? hand : /^(playing|paused)$/.test(now.phase) && !reading ? now : undefined
+  return { at: !at || at.finished || at.key !== now.key || !/^(playing|paused)$/.test(at.phase) ? undefined : { ...at, phase: 'paused' }, playing: onward || /^(playing|guessing)$/.test(now.phase) }
+}
+
 /** 文字可以补完，正在问的物体却不能突然跑到别处。用原步骤的 key 找回打断时的画面。 */
 export function breakpoint(beat: Beat | undefined, sentence: number, from: number, finished: boolean, phase: Phase, elapsed: number, duration: number): Breakpoint {
   const action = beat?.step.do

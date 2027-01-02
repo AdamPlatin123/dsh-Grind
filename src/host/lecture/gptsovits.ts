@@ -139,8 +139,8 @@ export class GptSovitsRuntime {
     const installed = await this.isInstalled(config, installDir)
     const managed = this.managed
     if (this.#starting) return { phase: 'starting', reachable: false, managed, lastError: this.#lastError, logs: [...this.#logs] }
-    if (managed && this.#ready && (this.#runningTask || this.#queue.length > 0)) {
-      return { phase: 'running', reachable: true, managed: true, activeDevice: this.#activeDevice, logs: [...this.#logs] }
+    if (this.#speaking(config) || (managed && this.#ready && this.#queue.length > 0)) {
+      return { phase: 'running', reachable: true, managed, activeDevice: this.#activeDevice, logs: [...this.#logs] }
     }
     const reachable = config.baseUrl ? await this.probe(config.baseUrl) : false
     if (reachable) {
@@ -181,9 +181,12 @@ export class GptSovitsRuntime {
     ]
   }
 
+  /** 正在念着，就是好好的。它一次只做一件事，这会儿去问要等念完才回话，别当成没启动。 */
+  #speaking(config: GptSovitsConfig): boolean { return this.#runningTask && this.#loadedUrl === config.baseUrl.replace(/\/+$/, '') }
+
   async isReadyFor(config: GptSovitsConfig, voice?: GptSovitsVoice): Promise<boolean> {
     if (this.#starting) return false
-    const up = (this.managed && this.#ready) || (config.baseUrl ? await this.probe(config.baseUrl) : false)
+    const up = this.#speaking(config) || (this.managed && this.#ready) || (config.baseUrl ? await this.probe(config.baseUrl) : false)
     if (!up) return false
     if (this.managed) this.#ready = true
     return this.#weightsFor(config, voice).length === 0
@@ -199,7 +202,7 @@ export class GptSovitsRuntime {
 
   /** 按需确保服务在线。本地模式会拉起子进程并阻塞等待直到就绪或失败。 */
   async ensureRunning(config: GptSovitsConfig, installDir: string): Promise<void> {
-    if (this.managed && this.#ready) { this.touch(config.idleMinutes); return }
+    if (this.#speaking(config) || (this.managed && this.#ready)) { this.touch(config.idleMinutes); return }
     if (await this.probe(config.baseUrl)) {
       this.#lastError = undefined
       if (this.managed) this.#ready = true
@@ -260,7 +263,7 @@ export class GptSovitsRuntime {
   async stop(): Promise<void> {
     if (this.#idleTimer) { clearTimeout(this.#idleTimer); this.#idleTimer = null }
     const child = this.#child
-    this.#child = null; this.#ready = false; this.#activeDevice = undefined; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#lastError = undefined
+    this.#child = null; this.#ready = false; this.#activeDevice = undefined; this.#loadedGpt = undefined; this.#loadedSovits = undefined; this.#loadedUrl = undefined; this.#lastError = undefined
     if (!child || child.exitCode !== null || child.killed) return
     await new Promise<void>((resolve) => {
       const killTimer = setTimeout(() => { stopTree(child, true); resolve() }, 3000)

@@ -339,6 +339,32 @@ describe('GptSovitsRuntime 托管进程、串行优先队列与权重切换', ()
     expect(fakeChild.kill).toHaveBeenCalledWith('SIGTERM')
   })
 
+  it('自己开着的、装在别的电脑上的，正念着一句时问它要等念完才回话：不当成没启动，也不报没连上', async () => {
+    let speaking = false
+    let finish!: () => void
+    const send = vi.fn<typeof fetch>(async (input) => {
+      if (String(input).endsWith('/tts')) { speaking = true; await new Promise<void>((done) => { finish = done }); speaking = false; return new Response(new Uint8Array(wav())) }
+      if (speaking) throw Object.assign(new Error('timeout'), { name: 'TimeoutError' })
+      return new Response('{}')
+    })
+    const runtime = new GptSovitsRuntime({ send })
+    const cfg = GptSovitsConfigSchema.parse({ enabled: true, mode: 'remote', baseUrl: 'http://192.168.1.9:9880/' })
+    const voice = { id: 'gs-1', name: '角色A', refAudio: 'a.wav', promptText: '你好', promptLang: 'zh' as const, textLang: 'auto' as const }
+    const say = (text: string) => runtime.synthesize(cfg, '', voice as never, '/tmp/a.wav', text, 'zh', 'play')
+    const first = say('第一句')
+    await vi.waitFor(() => expect(speaking).toBe(true))
+    expect([await runtime.isReadyFor(cfg, voice as never), (await runtime.status(cfg, '')).phase]).toEqual([true, 'running'])
+    const second = say('第二句')
+    finish()
+    await first
+    await vi.waitFor(() => expect(speaking).toBe(true))
+    finish()
+    expect((await second).length).toBeGreaterThan(44)
+    // 它真的停了，念不着的时候照样认得出来
+    send.mockRejectedValue(new Error('ECONNREFUSED'))
+    expect(await runtime.isReadyFor(cfg, voice as never)).toBe(false)
+  })
+
   it('仅有 api_v2.py 但没有虚拟环境和启动命令的半成品目录不会被误判为已安装', async () => {
     const bareDir = await mkdtemp(join(tmpdir(), 'dt2-gs-bare-'))
     await writeFile(join(bareDir, 'api_v2.py'), '# stub')

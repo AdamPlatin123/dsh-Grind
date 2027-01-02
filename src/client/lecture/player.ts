@@ -9,6 +9,7 @@
  * - 导师请学习者先猜的图，先空着停下来；选了试试还是直接听，才开始讲这一步。
  * - 暂停以后再播、中途换语速或换声音，从停下的那个字接着讲，不从句首重来。
  * - 插话时记住停在哪一句；答完由学习者点一下，从那一句的开头接着讲，没问就回来的从停下的字接着讲。听回答时又插话，就一层层退回来。
+ * - 讲到一半走开（切到 DSH 别的页面、关掉 DSH），回来停在那个字，再播接着讲。
  * - 自己读的时候没有「正在讲」：一段的话和板书一次摆完，停在要他动手和一段末尾，点了才往下。
  * - 问题发出去以后才等回答，而且只认新来的那一份：还在打字时，别的回答到了也不抢话。
  */
@@ -17,7 +18,7 @@ import { aloudOf, linesOf } from '../../model/lecture/said.js'
 import { drawingMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats, type Beat } from './order.js'
-import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, restoreAt, saidIn, spokenOf, stoppedAt, type Breakpoint, type Pace, type Phase, type PlayerHooks, type PlayerLine, type PlayerView } from './playing.js'
+import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, leftAt, repliedTo, restPhaseOf, restoreAt, saidIn, spokenOf, stoppedAt, type Breakpoint, type Left, type Pace, type Phase, type PlayerHooks, type PlayerLine, type PlayerView } from './playing.js'
 import { silentVoice, type Voice } from './voice.js'
 import { openFollowup } from '../../model/lecture/ask.js'
 export type { Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
@@ -152,9 +153,7 @@ export class LecturePlayer {
   pause(): void {
     if (this.#onward()) { this.#flowing = false; this.#emit(); return }
     if (this.#phase !== 'playing') return
-    this.#hush()
-    this.#phase = 'paused'
-    this.#emit()
+    this.#hush(); this.#phase = 'paused'; this.#emit()
   }
   /** 点开追问题先停声停推进；写不进服务端时 release 回滚，正常完成由 load 的 repliedAt 清门。 */
   holdFollowup(segmentId: string): void { this.#followupPlay = this.#phase === 'playing'; this.#followup = segmentId; this.#flowing = false; if (this.#phase === 'playing') { this.#hush(); this.#phase = 'paused' }; this.#emit() }
@@ -186,14 +185,8 @@ export class LecturePlayer {
     if (at.phase === 'guessing' || at.phase === 'restart') { this.#begin(index, true); this.#emit(); return }
     this.#settle(index); this.#since = at.since
     if (at.experiment) { this.#elapsed = at.experiment.elapsed; this.#duration = at.experiment.duration }
-    if (at.finished) {
-      this.#phase = this.#restPhase()
-      this.#breathe()
-    } else {
-      this.#finished = false
-      this.#phase = 'playing'
-      this.#say(at.sentence, straight ? at.from : 0)
-    }
+    if (at.finished) { this.#phase = this.#restPhase(); this.#breathe() }
+    else { this.#finished = false; this.#phase = 'playing'; this.#say(at.sentence, straight ? at.from : 0) }
     this.#emit()
   }
 
@@ -223,9 +216,17 @@ export class LecturePlayer {
   skip(): void {
     if (this.#phase !== 'playing' && this.#phase !== 'paused') return
     if (this.#sentence === -1) { this.#elapsed = this.#duration; this.#phase = 'playing'; this.#say(0); this.#emit(); return }
-    this.#hush()
-    this.#finish(true)
-    this.#emit()
+    this.#hush(); this.#finish(true); this.#emit()
+  }
+
+  /** 要走开了，停在哪。 */
+  leaving(): Left { return leftAt(breakpoint(this.#order[this.#active], this.#sentence, this.#at(), this.#finished, this.#phase, this.#elapsed, this.#duration), { reading: this.#reading, onward: this.#onward(), hand: this.#sent ? undefined : this.#breaks.at(-1) }) }
+  /** 回来了：停回走开时的那个字，等人点播放。宿主只记到步，那一步剩下的话靠这个接上；它已经讲到别处的，不算。 */
+  rejoin(at: Breakpoint): void {
+    const index = this.#order.findIndex(({ key }) => key === at.key)
+    if (index < 0 || (index !== this.#active && index !== this.#shown) || this.#followup || !/^(ready|paused)$/.test(this.#phase)) return
+    this.#shown = Math.max(this.#shown, index + 1); this.#breaks.push(at); this.#phase = 'interrupted'
+    this.resume(); this.pause()
   }
 
   tick(dt: number): void {
@@ -271,9 +272,7 @@ export class LecturePlayer {
     this.#say(guess && beat.step.do?.type === 'physics' && this.#duration > 0 ? -1 : 0)
   }
 
-  #inviteAt(index: number): string | undefined {
-    return this.#offer && this.guessAt(index) === undefined ? inviteOf(this.#order[index]?.step.do) : undefined
-  }
+  #inviteAt(index: number): string | undefined { return this.#offer && this.guessAt(index) === undefined ? inviteOf(this.#order[index]?.step.do) : undefined }
 
   /** 把某一步摆成「已经演完」的样子。 */
   #settle(index: number): void {
@@ -326,7 +325,7 @@ export class LecturePlayer {
   /** 还没开讲，或者停一下就自己往下讲：一开口要说的那几句先备上。同样的几句只备一次，没备成的等开口时再说。 */
   #prime(): void {
     if (this.#hooks.offline || !/^(ready|paused|part-end)$/.test(this.#phase) || (this.#since !== undefined && !this.#onward())) return
-    const soon = this.#coming(Infinity, this.#order[this.#shown]), key = soon.join('\n')
+    const soon = this.#finished ? this.#coming(Infinity, this.#order[this.#shown]) : this.#coming(this.#sentence - 1), key = soon.join('\n')
     if (key !== this.#primed) { this.#primed = key; this.#voice.prepare?.(soon) }
   }
   /** 第 `index` 句后面紧跟着要说的几句。`beat` 是正在说的那一步。 */

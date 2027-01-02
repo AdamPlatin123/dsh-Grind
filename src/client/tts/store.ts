@@ -78,7 +78,12 @@ export async function refreshTtsState(): Promise<TtsClientState> {
   return state
 }
 
+/** 进过几次语音设置。进去过，就可能改了声音的样子，以前备好的不能接着用。 */
+let visits = 0
+export const settingsVisits = (): number => visits
+
 export function openVoiceSettings(tab?: TtsTab): void {
+  visits += 1
   emit({ dialogOpen: true, ...(tab ? { tab } : {}) })
   void refreshTtsState()
 }

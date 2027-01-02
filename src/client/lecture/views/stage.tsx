@@ -11,6 +11,7 @@ import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { deskOf } from '../desk.js'
 import { foldBoard } from '../fold.js'
+import { comeBack, leave } from '../left.js'
 import { LecturePlayer } from '../player.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useLocale, useText } from '../text.js'
@@ -172,7 +173,9 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }), [api, run, offline])
   useEffect(() => {
     player.setInstant(matchMedia('(prefers-reduced-motion: reduce)').matches)
-    return () => player.dispose()
+    const going = (): void => leave(api.lesson, player.leaving())
+    window.addEventListener('pagehide', going)
+    return () => { window.removeEventListener('pagehide', going); going(); player.dispose() }
   }, [player])
   // 遇到能先猜的图，停不停下来请他试，由他在设置里定。学法不拦：选了听老师讲，也照样请
   const offer = trying !== 'listen'
@@ -203,7 +206,14 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const waitingAnswer = useMemo(() => !offline && !!lecture && pending(lecture).ids.length > 0, [lecture, offline])
   spoken.current = lecture?.lecture.locale ?? locale
   const pauses = useMemo(() => (lecture && !shared ? pausesOf(lecture) : []), [lecture, shared])
-  useEffect(() => { if (lecture) player.load(lecture.segments, lecture.lecture.cursor, lecture.lecture.raised) }, [player, lecture])
+  /** 上次走开时停在哪，是不是正讲着。 */
+  const [left] = useState(() => comeBack(api.lesson))
+  useEffect(() => {
+    if (!lecture) return
+    const opened = player.getView().phase === 'empty'
+    player.load(lecture.segments, lecture.lecture.cursor, lecture.lecture.raised)
+    if (opened && left.at) player.rejoin(left.at)
+  }, [player, lecture])
   useClock(player, view.phase === 'playing' || view.onward)
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
@@ -266,6 +276,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 试听课是点了「试听一下」进来的，不用再点一次播放
   const autoplay = sample !== undefined && view.phase === 'ready'
   useEffect(() => { if (autoplay) play() }, [autoplay])
+  // 正听着走开一下，回来接着讲，不用再点一次。来看某一段、来提问的不算；只在刚打开时看一眼，请导师重讲的那一遍等他自己点
+  const goOn = useRef(left.playing && look === null && ask === null)
+  useEffect(() => {
+    if (view.phase === 'empty' || !goOn.current) return
+    goOn.current = false
+    if (view.phase === 'paused' || view.phase === 'part-end') play()
+  }, [view.phase])
   /** 两段中间手一动，就是还想看看，不往下讲了。 */
   const stay = (): void => { if (view.onward) player.pause() }
   const [calledAt, setCalledAt] = useState<number | null>(null)
