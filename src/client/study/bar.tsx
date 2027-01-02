@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react'
 import { Fragment } from 'react'
 
-import type { StudyMode, StudyTopic } from '../../model/study.js'
+import type { StudyMode, StudyTopic, Subject } from '../../model/study.js'
 import { GiveCourse } from '../course/shared.js'
 import { showRoute, showTab, useCourse } from '../course/state.js'
 import { useCourseText } from '../course/text.js'
@@ -20,13 +20,13 @@ interface Option { readonly key: string; readonly icon: IconName; readonly label
 
 export interface Level { readonly at: 'home' | 'route' | 'leave-sample'; readonly label: string; readonly go: () => void }
 /** 主页 › 课程 › 某一节。箭头回上一层，点名字能一下回到那一层；地方窄就只留箭头和现在这一层。 */
-export function Trail({ levels, title, cover }: { readonly levels: readonly Level[]; readonly title: string; readonly cover?: string }): ReactNode {
+export function Trail({ levels, title, cover, coverSubject }: { readonly levels: readonly Level[]; readonly title: string; readonly cover?: string; readonly coverSubject?: Subject | undefined }): ReactNode {
   const copy = useStudyText()
   const back = levels.at(-1)
   return (
     <nav className="dt2-bar-left" aria-label={copy.trail} data-depth={levels.length}>
       {back && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-action={back.at} aria-label={copy.backTo(back.label)} title={copy.backTo(back.label)} onClick={back.go}><Icon name="back" /></button>}
-      {cover !== undefined && <Cover title={cover} />}
+      {cover !== undefined && <Cover title={cover} subject={coverSubject} />}
       {levels.map(({ at, label, go }) => <Fragment key={at}><button type="button" className="dt2-crumb" data-dt2-crumb={at} title={plainMath(label)} onClick={go}><Line text={label} /></button><i className="dt2-crumb-gap" aria-hidden="true" /></Fragment>)}
       <h1 className="dt2-bar-title" title={plainMath(title)}><Line text={title} /></h1>
     </nav>
@@ -56,7 +56,7 @@ export function StudyBar({ topic, mode, narrow }: { readonly topic: StudyTopic; 
     : (['teach', 'review'] as const).map((key) => ({ key, icon: key === 'teach' ? 'board' : 'quiz', label: copy.modes[key], on: mode === key, go: () => switchMode(topic.sessionId, key) }))
   return (
     <header className="dt2-bar" data-window-drag="">
-      <Trail levels={levels} title={inside ?? topic.title} cover={topic.original ?? topic.title} />
+      <Trail levels={levels} title={inside ?? topic.title} cover={topic.original ?? topic.title} coverSubject={topic.subject} />
       {options.length > 0 ? (
         <div className="dt2-seg" role="group" data-of={options.length} data-at={options.findIndex(({ on }) => on)} aria-label={lesson ? course.tabsLabel : copy.switchLabel}>
           {options.map(({ key, icon, label, on, go }) => <button key={key} type="button" className="dt2-seg-item" aria-pressed={on} data-dt2-mode={key} onClick={go}><Icon name={icon} size={16} />{label}</button>)}

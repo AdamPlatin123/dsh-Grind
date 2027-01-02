@@ -149,7 +149,7 @@ function Resume({ topic, quiet }: { readonly topic: StudyTopic; readonly quiet: 
   return (
     <section className="dt2-resume" data-dt2-latest={topic.sessionId}>
       <button type="button" className="dt2-resume-open" onClick={() => openTopic(topic.sessionId)}>
-        <Cover title={nameOf(topic)} />
+        <Cover title={nameOf(topic)} subject={topic.subject} />
         <span className="dt2-resume-name"><Line text={topic.title} /></span>
         <span className="dt2-resume-at">{progressText(copy, topic)} · {whenText(copy, locale, topic.lastAt)}</span>
       </button>

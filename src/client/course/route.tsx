@@ -8,6 +8,9 @@ import { isSprint } from '../../model/course/sprint.js'
 import { isRight } from '../../model/course/picks.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
+import { RenameInput } from '../study/shelf.js'
+import { useStudy } from '../study/state.js'
+import { useStudyText } from '../study/text.js'
 import { useTitle } from '../study/title.js'
 import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
@@ -78,6 +81,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const { course, lessons, phase, next } = view
   const root = useRef<HTMLDivElement | null>(null)
   const [editing, setEditing] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   // 回看完一节回来，还停在那一站
   useEffect(() => {
     const stop = open && root.current?.querySelector(`[data-dt2-detail="${open}"]`)
@@ -95,8 +99,11 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const day = useToday()
   const dayName = useDayName(course.startOn)
   const title = useTitle(course)
+  const studyTopic = useStudy().topics[course.sessionId] ?? undefined
+  const studyCopy = useStudyText()
   const plan = course.plan!
   const draft = phase === 'draft'
+  const showTitle = phase !== 'finished' && !(draft && !course.fromOther)
   const gauge = useGaugeText()
   const walks = lessons.some(isWalk)
   const over = new Set(lessons.flatMap(({ done, blocks: own = [] }) => (done ? own : [])))
@@ -120,10 +127,35 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   return (
     <div ref={root} className="dt2-route" data-dt2-course={phase}>
       <header className="dt2-route-head">
-        <Cover title={course.topic} draw />
+        <Cover title={course.topic} subject={studyTopic?.subject} draw />
         <div>
           <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{isSprint(course) ? gauge.sprint : copy.routeName[course.kind]}</p>
-          <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : <Line text={title} />}</h1>
+          {renaming && studyTopic
+            ? <div className="dt2-route-title"><RenameInput topic={studyTopic} onClose={() => setRenaming(false)} /></div>
+            : showTitle
+              ? (
+                <div className="dt2-route-title">
+                  <h1><Line text={title} /></h1>
+                  {studyTopic && (
+                    <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-route-rename" data-dt2-action="rename-course" aria-label={studyCopy.rename} title={studyCopy.rename} onClick={() => setRenaming(true)}>
+                      <Icon name="edit" size={16} />
+                    </button>
+                  )}
+                </div>
+              )
+              : (
+                <>
+                  <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : copy.draftTitle}</h1>
+                  {studyTopic && (
+                    <div className="dt2-route-sub">
+                      <span className="dt2-muted"><Line text={title} /></span>
+                      <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-route-rename" data-dt2-action="rename-course" aria-label={studyCopy.rename} title={studyCopy.rename} onClick={() => setRenaming(true)}>
+                        <Icon name="edit" size={16} />
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
           <p className="dt2-muted">{phase === 'finished' && walks
             ? gauge.finishedFacts(blocks.length - later, lessons.length, tested.reduce((sum, { items }) => sum + items.length, 0), tested.reduce((sum, { correct }) => sum + correct, 0)) + (later > 0 ? ` ${gauge.leftOut(later)}` : '')
             : phase === 'finished'

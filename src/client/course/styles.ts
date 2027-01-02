@@ -70,7 +70,13 @@ export const COURSE_STYLES = `
 .dt2-route { width: 100%; max-width: 1120px; margin: 0 auto; padding: 32px 32px 40px; }
 .dt2-route-head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 24px; }
 .dt2-route-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 20px; }
-.dt2-route-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.dt2-route-title { display: flex; align-items: flex-start; gap: 6px; min-width: 0; margin: 2px 0 4px; }
+.dt2-route-title > h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.dt2-route-title > .dt2-input { max-width: 560px; font-size: 18px; font-weight: 600; }
+.dt2-route-sub { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 2px 0; font-size: 14px; }
+.dt2-route-sub > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt2-route-rename { flex: none; margin-top: 1px; color: var(--dt2-muted); opacity: 0.7; transition: opacity 160ms; }
+.dt2-route-title:hover > .dt2-route-rename, .dt2-route-rename:focus-visible { opacity: 1; }
 .dt2-route-head .dt2-row { margin-top: 10px; } :is(.dt2-route-head, .dt2-notes-head) h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-route-body { display: flex; flex-direction: column; gap: 22px; margin-top: 24px; } .dt2-route-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .dt2-route-main { min-width: 0; }

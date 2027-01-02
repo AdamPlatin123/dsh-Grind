@@ -234,6 +234,14 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-kind-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: none; box-shadow: inset 0 0 0 1px var(--dt2-line); color: var(--dt2-muted); font: inherit; font-size: 13px; cursor: pointer; } .dt2-kind-chip:hover { background: var(--dt2-hover); color: var(--dt2-text); }
 .dt2-kind-chip small { font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-kind-chip[aria-pressed="true"] { background: var(--dt2-tint); box-shadow: none; color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-search { position: relative; flex: 0 1 220px; margin-left: auto; } .dt2-search > svg { position: absolute; left: 11px; top: 50%; color: var(--dt2-muted); transform: translateY(-50%); pointer-events: none; } .dt2-search > .dt2-input { min-height: 34px; padding: 4px 10px 4px 34px; border-radius: 99px; font-size: 13px; }
+.dt2-shelf-tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin: -4px 0 16px; border-bottom: 1px solid var(--dt2-line); overflow-x: auto; scrollbar-width: none; }
+.dt2-shelf-tabs::-webkit-scrollbar { display: none; }
+.dt2-shelf-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px 2px; border: 0; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: color 160ms; }
+.dt2-shelf-tab:hover { color: var(--dt2-text); }
+.dt2-shelf-tab small { font-size: 12px; font-variant-numeric: tabular-nums; opacity: 0.78; }
+.dt2-shelf-tab[aria-selected="true"] { color: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-shelf-tab[aria-selected="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 99px; background: var(--dt2-accent); }
+.dt2-shelf-tab:focus-visible { outline: 2px solid var(--dt2-accent); outline-offset: -2px; border-radius: 8px; }
 
 /* 一门学科一条：左边封面，右边是学过的几门，名字、进度、时间上下对齐 */
 .dt2-binders { display: flex; flex-direction: column; gap: 12px; }
@@ -247,9 +255,18 @@ body[data-ds-dark-theme] .dt2-snips > div { filter: brightness(0.9); } .dt2-snip
 .dt2-topic-at, .dt2-topic-open > time { min-width: 0; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 1.5; } .dt2-topic-open > time { text-align: right; white-space: nowrap; }
 .dt2-topic-at { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .dt2-topic-steps { grid-column: 3; display: flex; gap: 2px; } .dt2-topic-at { grid-column: 4; } .dt2-topic-open > time { grid-column: 5; } .dt2-topic-steps > i { flex: 1; max-width: 26px; height: 4px; border-radius: 99px; background: var(--dt2-tint-line); } .dt2-topic-steps > i[data-on] { background: var(--dt2-accent); }
-.dt2-row-menu { position: relative; } .dt2-row-menu > .dt2-btn { color: var(--dt2-muted); opacity: 0; } .dt2-topic:hover .dt2-row-menu > .dt2-btn, .dt2-row-menu > .dt2-btn:focus-visible, .dt2-row-menu[data-open="true"] > .dt2-btn { opacity: 1; }
-@media (hover: none) { .dt2-row-menu > .dt2-btn { opacity: 1; } }
+.dt2-topic-actions { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
+.dt2-row-menu { position: relative; }
+.dt2-topic-actions > .dt2-topic-edit, .dt2-row-menu > .dt2-btn { color: var(--dt2-muted); opacity: 0.85; transition: opacity 160ms, color 160ms; }
+.dt2-topic:hover .dt2-topic-actions > .dt2-topic-edit, .dt2-topic:hover .dt2-row-menu > .dt2-btn, .dt2-topic:focus-within .dt2-topic-actions > .dt2-topic-edit, .dt2-topic:focus-within .dt2-row-menu > .dt2-btn, .dt2-topic-actions > .dt2-topic-edit:focus-visible, .dt2-row-menu > .dt2-btn:focus-visible, .dt2-row-menu[data-open="true"] > .dt2-btn { opacity: 1; }
+@media (hover: none) { .dt2-topic-actions > .dt2-topic-edit, .dt2-row-menu > .dt2-btn { opacity: 1; } }
 .dt2-menu { position: absolute; z-index: 5; right: 4px; top: calc(100% - 4px); display: flex; flex-direction: column; min-width: 148px; padding: 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); animation: dt2-unfold 160ms var(--dt2-out); } .dt2-menu > .dt2-btn { justify-content: flex-start; font-weight: 400; }
+.dt2-row-menu[data-up] > .dt2-menu { top: auto; bottom: calc(100% - 4px); }
+.dt2-menu-cats { min-width: 184px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.dt2-menu-cats > .dt2-menu-back { margin-bottom: 2px; border-bottom: 1px solid var(--dt2-line); border-radius: 10px 10px 0 0; font-weight: 600; color: var(--dt2-text); }
+.dt2-menu-cats > [role="menuitemradio"] { gap: 8px; }
+.dt2-menu-cats > [role="menuitemradio"][aria-checked="true"] { color: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-menu-check { display: inline-flex; align-items: center; justify-content: center; width: 14px; flex: none; }
 .dt2-binder-all { width: 100%; }
 
 /* 删掉以前问一句；删完底下留一条能撤销；最近删除里一行一个 */
