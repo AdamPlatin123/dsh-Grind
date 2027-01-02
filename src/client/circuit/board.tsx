@@ -106,7 +106,7 @@ function SolvedCard({item,player,turn,action}:{item:Sheet;player:LecturePlayer;t
     const line=view.beats[active]?.step
     const derives=line?.do?.type==='derive'&&line.accent?.type==='rewire'&&line.accent.target===action.id&&line.accent.trace===p?.id
     const points=line?.do?.type==='rewire'&&line.do.target===action.id&&line.do.trace===p?.id&&
-      item.moves.at(-1)?.beat===active&&spokenResistor(d.parts,line.say)===p?.id
+      item.moves.at(-1)?.beat===active&&spokenResistor(d.parts,line.say,p?.id)===p?.id
     const focus=p?.kind==='resistor'&&(derives||points)?[p.id]:[]
     return <div className="dt2-dc" data-dc-mode="question">
       <Drawing circuit={d} emphasis={focus} pins={[]} paths={false} running={false}/>

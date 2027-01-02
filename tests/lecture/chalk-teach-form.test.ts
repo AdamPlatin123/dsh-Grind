@@ -82,6 +82,25 @@ import { mendAction } from '../../src/host/lecture/mend.js'
 import { resolveEdits } from '../../src/host/lecture/board-references.js'
 import type { Action, Chalk, Schematic, Step } from '../../src/model/lecture/types.js'
 
+it('现场电路只合并相同量同单位的重复标注。不同单位、冲突和备注留给原校验',()=>{
+  const power={kind:'source',id:'V',a:'p',b:'0',value:24,note:'24 V'}
+  const load={kind:'lamp',id:'L',a:'p',b:'0',value:8,note:'8.0 Ω'}
+  const branch={kind:'resistor',id:'R',a:'p',b:'0',value:3,note:'3 Ω'}
+  const raw:Chalk={type:'chalk',domain:'circuit',id:'net',parts:[power,load]}
+  const change={type:'revise' as const,target:raw.id,add:[branch]}
+  const run=(...acts:Action[])=>resolveEdits(acts.map(a=>({say:'看这条支路。',do:a})),new Map(),new Set())
+  const normal=run(raw,change)
+  expect(normal.details).toHaveLength(2)
+  expect(JSON.stringify(normal.steps)).not.toContain('"note"')
+  expect(normal.steps[1]?.do).toMatchObject({add:[{id:'R',value:3}]})
+  expect(load.note).toBe('8.0 Ω')
+  for(const note of ['8 V','80 Ω','8 kΩ','8 Ω 开关断开','约 8 Ω','灯泡']){
+    const conflict={...raw,parts:[{...load,note}]}
+    expect(run(conflict).steps[0]?.do).toBe(conflict)
+  }
+  expect(run({...raw,domain:'graph'}).details).toEqual([])
+})
+
 it('edits exact visible parts, never an invented target, a reserved ID, or the first of two matches',()=>{
   const g:Chalk={type:'chalk',domain:'graph',id:'town',parts:[
     {kind:'vertex',id:'N'},{kind:'vertex',id:'S'},{kind:'edge',id:'road',from:'N',to:'S',weight:7},

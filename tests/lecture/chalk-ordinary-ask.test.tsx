@@ -39,6 +39,9 @@ it('点到一个已给的阻值时只亮元件，进入题目立即撤下且全�
   expect(show(cue,2)).not.toMatch(/opacity="0?\.105"/)
   expect(show('哪个电阻？',1)).not.toMatch(/opacity="0?\.105"/)
   expect(show('看一看 7 欧两端。',1)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('先过 3 欧才分流，接着去 7 欧。',1)).toMatch(/opacity="0?\.105"/)
+  expect(show('先过 7 欧才分流，接着去 3 欧。',1)).not.toMatch(/opacity="0?\.105"/)
+  expect(show('有 3 欧和 7 欧两只。',1)).not.toMatch(/opacity="0?\.105"/)
 })
 it('相同阻值、条件句、多个值和等效电阻都不能冒充唯一指代',()=>{
   const parts=[{kind:'resistor',id:'R1',value:1500},{kind:'resistor',id:'R2',value:20}]

@@ -2,7 +2,7 @@
  * a static cut can use an explicit coordinate, subject to the learner's own givens. */
 import {bindCue,type Cues} from './semantic-position.js'
 import { resolveSolidSlice } from '../../model/lecture/chalk/solid-said.js'
-import { spokenResistor } from '../../model/lecture/chalk/circuit-values.js'
+import { spokenResistor, withoutRepeatedRatings } from '../../model/lecture/chalk/circuit-values.js'
 import { alignGraphStart } from '../../model/lecture/chalk/graph-said.js'
 import { noteElement, type Element } from '../../model/lecture/elements.js'
 import type { Rewire, Step } from '../../model/lecture/types.js'
@@ -67,7 +67,7 @@ function afterTrial(a:Revise,trial:Revise):Revise {
 
 export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,reserved:ReadonlySet<string>,cues:Cues=new Map(), learner?:string) {
   const details:string[]=[]
-  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'||s.do?.type==='rewire'||(s.do?.type==='chalk'&&s.do.domain==='solid')))return {steps,details}
+  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'||s.do?.type==='rewire'||(s.do?.type==='chalk'&&(s.do.domain==='solid'||s.do.domain==='circuit'))))return {steps,details}
   const known=new Map(onBoard)
   const ids=new Set([...reserved,...steps.flatMap(s=>s.do&&'id'in s.do?[s.do.id]:[])])
   const missing=new Set(cues.keys())
@@ -102,6 +102,9 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
     if(a.type==='chalk'||a.type==='revise'){
       const old=a.type==='revise'?known.get(a.target):undefined
       const previous=old?.type==='chalk'?old:undefined
+      const rated=withoutRepeatedRatings(a,previous)
+      if(rated!==a)details.push('Step '+(index+1)+' keeps the component values. Their units and numbers already appear on the circuit, so omit duplicate notes.')
+      a=rated
       if(a.type==='revise'&&previous?.domain==='graph'){
         const aligned=alignGraphStart(a,step.say,previous,learner)
         if(aligned!==a)details.push('Step '+(index+1)+' moves the start marker to the named vertex "'+a.focus![0]+'". The edges are unchanged.')
