@@ -63,7 +63,7 @@ export const GRID: readonly Material[] = [
   }),
   material<{ how: string; n: number; cut: number }>({
     name: 'feed-lines', title: ['电网怎么接：断了一处，谁家停电', 'How a grid is wired'], course: 'electric power',
-    cue: /(?:电力系统|电网|供电|配电|主|电气)(?:主)?接线|(?:单|双)母线|(?:放射|辐射|环|链)(?:式|形|网)(?:供电|接线|电网|网络)?|(?:双电源|双回路|环网)供电|供电可靠性|(?:radial|ring|loop) (?:feed|network|distribution)|one-line diagram|single[- ]line diagram|busbar/i,
+    cue: /(?:电力系统|电网|供电|配电|主|电气)(?:主)?接线|(?:单|双)母线|(?:放射|辐射|环|链)(?:式|形|网)(?:供电|接线|电网)|(?:供电|配电|输电|电网).{0,12}(?:放射|辐射|环|链)(?:式|形|网)|(?:双电源|双回路|环网)供电|供电可靠性|(?:radial|ring|loop) (?:feed|network|distribution)|one-line diagram|single[- ]line diagram|busbar/i,
     shows: 'one source and the customers strung along a line: when a piece is cut out, a plain line loses everybody behind it, a ring can feed them from the other side',
     inputs: { how: { value: 'ring', pick: ['radial', 'ring'] }, n: num(4, 2, 6, ['几户', 'customers'], { step: 1 }), cut: num(2, 1, 7, ['第几段坏了', 'which piece fails'], { step: 1 }) }, end: ({ how }) => (how === 'ring' ? 3 : 2),
     check: ({ how, n, cut }) => (cut > n + (how === 'ring' ? 1 : 0) ? 'there is no such piece of line' : undefined),
@@ -81,7 +81,7 @@ export const GRID: readonly Material[] = [
   }),
   material<{ how: string; X1: number; X2: number; X0: number; S: number; U: number }>({
     name: 'fault-current', title: ['短路电流：三个网络怎么接到一起', 'Short-circuit current'], course: 'electric power',
-    cue: /短路(?:电流|计算|容量|故障)|(?:单相接地|两相|三相|两相接地)(?:短路|故障)|序网(?:络)?|标幺(?:值|制)?|short[- ]circuit (?:current|calc|capacity)|fault (?:current|calc|analysis)|sequence networks?|per[- ]unit|(?:line|phase)[- ]to[- ](?:ground|line) fault/i,
+    cue: /短路(?:电流|计算|容量|故障)|(?:单相接地|两相|三相|两相接地)(?:短路|故障)|序网(?:络)?|标幺(?:值|制)?|short[- ]circuit (?:current|calc|capacity)|fault (?:current|calc|analysis)|sequence networks?|per[- ]unit (?:system|value|impedance|quantit)|(?:line|phase)[- ]to[- ](?:ground|line) fault/i,
     shows: 'the positive, negative and zero networks as three reactances, joined the way the fault joins them, and the current that follows',
     inputs: { how: { value: 'one phase to ground', pick: ['three-phase', 'one phase to ground', 'two phases', 'two phases to ground'] }, X1: num(0.2, 0.0001, 100, ['正序电抗', 'positive reactance'], { step: 0.05 }), X2: num(0.2, 0.0001, 100, ['负序电抗', 'negative reactance'], { step: 0.05, opt: true, unsaid: (v) => v.X1 as number, need: ({ how }) => how !== 'three-phase' }), X0: num(0.1, 0.0001, 100, ['零序电抗', 'zero reactance'], { step: 0.05, opt: true, unsaid: (v) => v.X1 as number, need: ({ how }) => String(how).endsWith('ground') }), S: num(100, 0.001, 1e6, ['基准容量', 'base power'], { step: 10, unit: 'MVA' }), U: num(115, 0.1, 2000, ['基准电压', 'base voltage'], { step: 5, unit: 'kV' }) },
     parts: ({ how, X1, X2, X0, S, U }, z) => {
@@ -111,7 +111,7 @@ export const GRID: readonly Material[] = [
   }),
   material<{ how: string; U: number; leak: number; body: number; earth: number }>({
     name: 'leak-guard', title: ['接地和漏电保护：外壳带电了，谁来救你', 'Earthing and residual-current protection'], course: 'electric power',
-    cue: /漏电(?:保护|开关|断路)?|(?:保护|安全|重复)接地|接地(?:保护|电阻|线)|(?:保护|工作)?接零|触电|(?:人体|跨步|接触)(?:触电|电压|电阻)|\bRC(?:D|CB|BO)\b|(?:protective )?earthing|residual[- ]current|ground[- ]fault|electric shock|leakage current/i,
+    cue: /漏电(?:保护|开关|断路|事故|(?!流|压|极|阻|导))|(?:保护|安全|重复)接地|接地(?:保护|电阻|线)|(?:保护|工作)?接零|触电|(?:人体|跨步|接触)(?:触电|电压|电阻)|\bRC(?:D|CB|BO)\b|(?:protective )?earthing|residual[- ]current|ground[- ]fault|electric shock|leakage current/i,
     shows: 'a machine whose live wire touches its case and a person touching it: without an earth wire all the leak goes through the person, with one nearly all goes round, and the guard notices what does not come back',
     inputs: { how: { value: 'no earth wire', pick: ['no earth wire', 'with earth wire'] }, U: num(220, 1, 1000, ['相电压', 'phase voltage'], { step: 10, unit: 'V' }), leak: num(500, 1, 1e7, ['漏电处的电阻', 'resistance of the leak'], { step: 100, unit: 'Ω', opt: true, unsaid: 500 }), body: num(1500, 100, 1e6, ['人体电阻', 'body resistance'], { step: 100, unit: 'Ω', opt: true, unsaid: 1500 }), earth: num(4, 0.01, 1e5, ['接地电阻', 'earth resistance'], { step: 1, unit: 'Ω', opt: true, unsaid: 4 }) }, end: 1,
     parts: ({ how, U, leak, body, earth }, z) => {

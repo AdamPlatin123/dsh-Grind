@@ -170,7 +170,7 @@ export const SCHOOL: readonly Material[] = [
   }),
   material<{ a: number; b: number; t: number }>({
     name: 'hyperbola', title: ['双曲线和它的渐近线', 'The hyperbola and its asymptotes'], course: 'school math',
-    cue: /双曲线(?!正|余|函数|抛物)|实(?:半)?轴|虚(?:半)?轴|hyperbola|transverse axis|difference of (?:the )?distances/i,
+    cue: /双曲线(?!正|余|函数|抛物)|实半轴|虚半轴|(?:双曲|焦点|渐近).{0,24}[实虚]轴|[实虚]轴(?:长|.{0,24}(?:双曲|焦点|渐近))|hyperbola|transverse axis|difference of (?:the )?distances/i,
     shows: 'both branches, the two lines they run along without touching, the box that gives those lines, and a point whose two distances always differ by 2a',
     inputs: { a: num(2, 0.1, 100, ['a', 'a'], { step: 0.5 }), b: num(1.5, 0.1, 100, ['b', 'b'], { step: 0.5 }), t: num(0.8, -1.3, 1.3, ['P 的位置', 'where P is'], { step: 0.1, opt: true }) },
     parts: ({ a, b, t }, z) => {

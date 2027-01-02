@@ -62,7 +62,7 @@ export const METAL: readonly Material[] = [
   }),
   material<{ h: number; k: number; l: number; a: number }>({
     name: 'crystal-plane', title: ['晶面指数：一刀切在晶胞哪里', 'Miller indices of a crystal plane'], course: 'fluids, heat and materials',
-    cue: /晶面(?:指数|间距)?|密勒指数|米勒指数|[({]\s*(?:100|110|111|200|210|211|220|311|123)\s*[)}]|miller ind(?:ex|ices)|crystal(?:lographic)? plane|(?:inter)?planar spacing/i,
+    cue: /晶面(?:指数|间距)?|密勒指数|米勒指数|(?<!\\frac|\}|[A-Za-z_^])[({]\s*(?:100|110|111|200|210|211|220|311|123)\s*[)}]|miller ind(?:ex|ices)|crystal(?:lographic)? plane|(?:inter)?planar spacing/i,
     shows: 'the unit cube with the plane cut through it and the points where it meets the edges: the indices are one over those lengths. Change h, k and l, minus signs too',
     inputs: { h: num(1, -4, 4, ['h', 'h'], { step: 1 }), k: num(1, -4, 4, ['k', 'k'], { step: 1 }), l: num(1, -4, 4, ['l', 'l'], { step: 1 }), a: num(0.4, 0.01, 100, ['晶格常数', 'lattice constant'], { step: 0.01, unit: 'nm', opt: true, unsaid: NONE }) },
     check: ({ h, k, l }) => (!h && !k && !l ? 'not all three can be zero' : undefined),

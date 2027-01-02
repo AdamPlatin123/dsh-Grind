@@ -26,7 +26,7 @@ const rowAt = (n: number): number[] => range(n + 1).reduce<number[]>((row, k) =>
 export const SHAPES: readonly Material[] = [
   material<{ how: string; d: number; k: number }>({
     name: 'moving-point', title: ['动点的轨迹', 'The path of a point that keeps a rule'], course: 'school math',
-    cue: /(?:动点|轨迹|点的集合)(?:的)?(?:方程|问题|是什么|图形)?|阿波罗尼斯|垂直平分线.{0,8}(?:距离|上的点|轨迹)|(?:到|与).{0,10}距离(?:相等|之比|的比)|\blocus\b|loci\b|Apollonius|equidistant/i,
+    cue: /动点(?:的)?(?:方程|问题|轨迹)?|轨迹(?:的)?(?:方程|问题|是什么|图形)|点的(?:集合|轨迹)|阿波罗尼斯|垂直平分线.{0,8}(?:距离|上的点|轨迹)|(?:到|与).{0,10}距离(?:相等|之比|的比)|\blocus\b|loci\b|Apollonius|equidistant/i,
     shows: 'a few points that keep the rule, with their two distances drawn, and then the whole path they lie on: a line, a circle or a parabola',
     inputs: { how: { value: 'same distance from two points', pick: ['same distance from two points', 'distances in a ratio', 'same distance from a point and a line', 'middle of a chord point'] }, d: num(4, 0.5, 50, ['两个定点（点和线）相距', 'distance between the fixed things'], { step: 0.5 }), k: num(2, 0.1, 10, ['比 |PA| : |PB|', 'ratio |PA| : |PB|'], { step: 0.1, opt: true, unsaid: 2, need: (v) => v.how === 'distances in a ratio' }) }, end: 2,
     check: ({ how, k }) => (how === 'distances in a ratio' && Math.abs(k - 1) < 0.05 ? 'with a ratio of 1 it is the line half way between: use "same distance from two points"' : undefined),
@@ -84,7 +84,7 @@ export const SHAPES: readonly Material[] = [
   }),
   material<{ points: string[]; how: string; dx: number; dy: number; angle: number; axis: string }>({
     name: 'move-shape', title: ['平移、旋转、翻折', 'Shift, turn and flip'], course: 'school math',
-    cue: /(?:图形|三角形|点).{0,8}(?:平移|旋转|翻折|对折)|轴对称|中心对称|对称轴.{0,8}(?:图形|折|翻)|平移(?:变换|、|后)|旋转(?:变换|后|中心|角)|(?:translation|rotation|reflection) of (?:a|the) (?:shape|figure|triangle|point)|line of symmetry|reflect(?:ed)? (?:in|across|over)/i,
+    cue: /(?:图形|三角形|(?<![节结顶支交])点)(?!.{0,8}绕.{0,6}轴).{0,8}(?:平移|旋转|翻折|对折)|轴对称|中心对称|对称轴.{0,8}(?:图形|折|翻)|平移(?:变换|、|后)|旋转(?:变换|后|中心|角)|(?:translation|rotation|reflection) of (?:a|the) (?:shape|figure|triangle|point)|line of symmetry|reflect(?:ed)? (?:in|across|over)/i,
     shows: 'a shape on a grid and where it lands after a shift, a turn about a point or a flip over a line, with a line from each corner to its new place',
     inputs: { points: { value: ['1 1', '4 1', '2 3'], most: 6, is: 'corners as "x y"' }, how: { value: 'rotate', pick: ['translate', 'rotate', 'reflect'] }, dx: num(-5, -50, 50, ['右移', 'right by'], { step: 1, opt: true, unsaid: 0, need: (v) => v.how === 'translate' }), dy: num(-2, -50, 50, ['上移', 'up by'], { step: 1, opt: true, unsaid: 0, need: (v) => v.how === 'translate' }), angle: num(90, -360, 360, ['转多少度（逆时针）', 'turn by (deg, anticlockwise)'], { step: 15, opt: true, unsaid: 90, need: (v) => v.how === 'rotate' }), axis: { value: 'y axis', pick: ['x axis', 'y axis', 'y = x', 'y = -x'], opt: true, unsaid: 'y axis', need: (v: Record<string, unknown>) => v.how === 'reflect' } }, end: 1,
     check: ({ points }) => (spotsOf(points).every((q) => q.length === 2 && q.every(Number.isFinite)) && points.length >= 2 ? undefined : 'write each corner as "x y"'),

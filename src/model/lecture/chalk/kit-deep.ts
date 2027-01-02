@@ -16,7 +16,7 @@ export function overlap(a: readonly number[], b: readonly number[]): { both: num
 export const DEEP: readonly Material[] = [
   material<{ forget: number; take: number; give: number; old: number; fresh: number }>({
     name: 'lstm-gates', title: ['长短期记忆：三道门管忘、记、说', 'The three gates of an LSTM'], course: 'machine learning',
-    cue: /长短期记忆|(?:遗忘|输入|输出)门|门控循环|\bLSTM\b|\bGRU\b|forget gate|long short[- ]term memory/i,
+    cue: /长短期记忆|(?:遗忘|(?<![二两三四单双多\d])输入|输出)门(?!电路|极|限)|门控循环|\bLSTM\b|\bGRU\b|forget gate|long short[- ]term memory/i,
     shows: 'the memory running along the top; the forget gate scales the old memory, the input gate lets part of the new in, the output gate decides how much is said. Drag the gates',
     inputs: { old: num(0.8, -2, 2, ['原来记着', 'old memory'], { step: 0.1 }), forget: num(0.5, 0, 1, ['遗忘门', 'forget gate'], { step: 0.05 }), fresh: num(0.6, -1, 1, ['新来的内容', 'new content'], { step: 0.1 }), take: num(0.9, 0, 1, ['输入门', 'input gate'], { step: 0.05 }), give: num(0.7, 0, 1, ['输出门', 'output gate'], { step: 0.05 }) },
     parts: (_, z) => {

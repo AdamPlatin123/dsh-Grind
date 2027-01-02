@@ -150,7 +150,7 @@ export const CODE: readonly Material[] = [
   }),
   material<{ data: number[]; from: number; to: number }>({
     name: 'prefix-sum', title: ['前缀和', 'Prefix sums'], course: 'data structures',
-    cue: /前缀和(?!主机|后缀|长度|掩码|网络)|区间和|prefix sum|range sum/i,
+    cue: /前缀和(?!主机|后缀|长度|掩码|网络|一|地址|子网)|区间和|prefix sum|range sum/i,
     shows: 'the row and its running totals underneath: the sum of a stretch is one total minus another',
     inputs: { data: LIST('the numbers', 10), from: num(1, 0, 9, ['从下标', 'from index'], { step: 1 }), to: num(3, 0, 9, ['到下标', 'to index'], { step: 1 }) },
     check: ({ data, from, to }) => (from > to || to >= data.length ? 'from and to have to be indexes of the row, from first' : undefined),

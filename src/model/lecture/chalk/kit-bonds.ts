@@ -90,7 +90,7 @@ export const BONDS: readonly Material[] = [
   }),
   material<{ metal: string; charge: number; ligands: string[]; shape: string }>({
     name: 'complex-shape', title: ['配合物：中间一个，周围几个，怎么站', 'The shape of a complex'], course: 'chemistry',
-    cue: /配(?:位)?(?:合物|离子|位数|位体|体)|络(?:合物|离子)|中心离子|(?:八面体|平面正方形).{0,8}(?:配|构型|场)?|内界|外界|coordination (?:compound|number|complex|sphere)|ligands?\b|complex ion|octahedral|square planar/i,
+    cue: /配(?:位)?(?:合物|离子|位数|位体|体(?!.{0,2}门控))|络(?:合物|离子)|中心离子|(?:八面体|平面正方形).{0,8}(?:配|构型|场)?|内界|外界|coordination (?:compound|number|complex|sphere)|ligands?\b|complex ion|octahedral|square planar/i,
     shows: 'a metal ion with its ligands standing around it in a six-cornered, four-cornered or straight shape, the charge added up, and whether two like ones are side by side or opposite',
     inputs: { metal: { value: 'Co', is: 'symbol of the metal' }, charge: num(3, 0, 8, ['金属的电荷', 'charge of the metal'], { step: 1 }), ligands: { value: ['Cl -1', 'NH₃ 0', 'Cl -1', 'NH₃ 0', 'NH₃ 0', 'NH₃ 0'], most: 6, is: '2, 4 or 6, each "name charge"; 1st and 2nd stand opposite each other, so do 3rd and 4th, 5th and 6th' }, shape: { value: 'tetrahedral', pick: ['tetrahedral', 'square planar'], opt: true } }, end: 1,
     check: ({ ligands }) => (![2, 4, 6].includes(ligands.length) ? 'give 2, 4 or 6 ligands' : ligands.some((one) => !/^\S+(?:\s+[+\-−]?\d)?$/.test(one.trim())) ? 'write each ligand as "NH₃ 0" or "Cl -1"' : undefined),

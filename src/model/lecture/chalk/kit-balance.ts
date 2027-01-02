@@ -145,7 +145,7 @@ export const BALANCE: readonly Material[] = [
   }),
   material<{ what: string; goes: string }>({
     name: 'hold-steady', title: ['稳住：偏了就往回拉', 'Keeping things steady'], course: 'physiology',
-    cue: /(?:体温|水盐|水平衡|渗透压|血钙|钙磷|甲状腺(?:激素)?)(?:的)?(?:分泌)?(?:调节|平衡|稳定|稳态)|稳态(?!浓度|血药|误差|解|响应|电路|分析)|内环境|负反馈(?:调节)?(?!放大)|(?:body )?temperature regulation|thermoregulation|water balance|osmoregulation|calcium (?:balance|regulation)|homeostasis|internal environment/i,
+    cue: /(?:体温|水盐|水平衡|渗透压|血钙|钙磷|甲状腺(?:激素)?)(?:的)?(?:分泌)?(?:调节|平衡|稳定|稳态)|(?<!直流|交流)稳态(?!浓度|血药|误差|解|响应|电路|分析|下|值|时)|内环境|负反馈调节|(?:激素|体温|血糖|血钙|水盐|甲状腺).{0,20}负反馈|负反馈.{0,20}(?:激素|体温|血糖|血钙|水盐|甲状腺)|(?:body )?temperature regulation|thermoregulation|water balance|osmoregulation|calcium (?:balance|regulation)|homeostasis|internal environment/i,
     shows: 'a ring: something drifts up or down, a centre notices, two answers push it back the other way, and once it is back they stop',
     inputs: { what: { value: 'temperature', pick: Object.keys(LOOPS) }, goes: { value: 'up', pick: ['up', 'down'] } }, end: 3,
     parts: ({ what, goes }, z) => {

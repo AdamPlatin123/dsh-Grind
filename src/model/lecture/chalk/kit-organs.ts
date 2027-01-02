@@ -81,7 +81,7 @@ export const ORGANS: readonly Material[] = [
   }),
   atlas({
     name: 'ear-path', title: ['耳朵：声音一路传到神经', 'How the ear works'], course: 'physiology',
-    cue: /(?<!木)耳(?:朵|与听觉|的结构|蜗|廓)|(?:外|中|内)耳(?!机)|听(?:觉|小骨|神经|骨链)|鼓膜|半规管|耳蜗|(?:structure|parts) of the ear|eardrum|tympanic|ossicle|cochlea|hearing (?:path|mechanism)|semicircular canal/i,
+    cue: /(?<!木)耳(?:朵(?:的)?(?:结构|构造|里有|怎么)|与听觉|的结构|蜗|廓)|(?:外|中|内)耳(?!机)|听(?:觉|小骨|神经|骨链)|鼓膜|半规管|耳蜗|(?:structure|parts) of the ear|eardrum|tympanic|ossicle|cochlea|hearing (?:path|mechanism)|semicircular canal/i,
     shows: 'the ear cut open from outside to inside: canal, drum, three tiny bones, the snail where hairs turn shaking into nerve signals, and the loops that feel turning',
     y: [-2.9, 2.3], first: 'cochlea',
     places: { canal: ['外耳道', 'ear canal', [-1.35, 0], [-2.6, 1.5], 'left', '把声音引进来', 'leads the sound in'], drum: ['鼓膜', 'eardrum', [-0.45, -0.3], [-2.6, -0.9], 'left', '声音一碰就跟着抖', 'shakes along with the sound'], bones: ['三块听小骨', 'three bones', [0.05, 0.2], [-2.6, -1.8], 'left', '把抖动放大二十来倍传进去', 'pass the shaking on, about 20 times stronger'], loops: ['半规管', 'loops', [1.05, 1.15], [2.6, 1.7], 'right', '不管听，管转头和平衡', 'not for hearing: they feel turning'], nerve: ['听神经', 'nerve', [2.05, 0.3], [2.6, 0.5], 'right', '把信号送到颞叶', 'carries the signal to the brain'], cochlea: ['耳蜗', 'cochlea', [1.2, -0.55], [2.6, -1.1], 'right', '毛细胞把抖动变成电信号', 'hair cells turn shaking into signals'] },

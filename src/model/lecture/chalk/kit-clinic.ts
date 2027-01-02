@@ -143,7 +143,7 @@ export const CLINIC: readonly Material[] = [
   }),
   material<{ drug: string }>({
     name: 'bp-drugs', title: ['降压药：心、血管、肾，打在哪一个', 'Where blood-pressure drugs act'], course: 'medicine',
-    cue: /(?:降|高血)压(?:用)?药(?:物)?|(?:普利|沙坦|洛尔|地平)(?:类)?|利尿(?:剂|药)|β(?:受体)?阻滞|(?<![A-Za-z])(?:ACEI|ARB)(?![A-Za-z])|钙(?:通道|离子)?(?:阻滞|拮抗)|antihypertensive|ACE inhibitor|(?:beta|β)[- ]?blocker|calcium[- ](?:channel )?blocker|diuretic|blood pressure (?:drug|medicine)/i,
+    cue: /(?:降|高血)压(?:用)?药(?:物)?|(?:普利|沙坦|洛尔|地平(?!线|面|坐标|高度|以|上|下))(?:类)?|利尿(?:剂|药)|β(?:受体)?阻滞|(?<![A-Za-z])(?:ACEI|ARB)(?![A-Za-z])|钙(?:通道|离子)?(?:阻滞|拮抗)|antihypertensive|ACE inhibitor|(?:beta|β)[- ]?blocker|calcium[- ](?:channel )?blocker|diuretic|blood pressure (?:drug|medicine)/i,
     shows: 'pressure as output times resistance with the three places that set it, heart, vessels and kidneys; the drug points at its place and the side of the product it brings down',
     inputs: { drug: { value: 'ACE inhibitor', pick: Object.keys(BP) } }, end: 1,
     parts: ({ drug }, z) => {

@@ -115,7 +115,7 @@ export const REACT: readonly Material[] = [
   }),
   material<{ bath: string; I: number; t: number }>({
     name: 'electrolysis', title: ['电解：两极各出什么', 'Electrolysis'], course: 'chemistry',
-    cue: /电解(?!质)|电镀|法拉第(?:电解)?定律|阴极.{0,14}阳极|阳极.{0,14}阴极|氯碱|electrolysis|electrolytic|electroplat|faraday'?s? laws? of/i,
+    cue: /电解(?!质)|电镀|法拉第(?:电解)?定律|(?<!二极管.{0,16})(?:阴极.{0,14}阳极|阳极.{0,14}阴极)(?!.{0,16}(?:二极管|导通|截止))|氯碱|electrolysis|electrolytic|electroplat|faraday'?s? laws? of/i,
     shows: 'two inert electrodes in a solution: positive ions drift to the cathode, negative ones to the anode, what is set free on each side, and how much from the current and the time',
     inputs: { bath: { value: 'CuCl2', pick: Object.keys(BATHS) }, I: num(2, 0.001, 1e5, ['电流 I', 'current I'], { step: 0.5, unit: 'A' }), t: num(30, 0.1, 1e5, ['通电多久', 'time'], { step: 5, unit: 'min' }) }, end: 2,
     parts: ({ bath, I, t }, z) => {

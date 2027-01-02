@@ -124,7 +124,7 @@ export const EARTH: readonly Material[] = [
   }),
   material<{ season: string; lat: number }>({
     name: 'wind-belts', title: ['气压带和风带', 'Pressure belts and winds of the world'], course: 'earth and sky',
-    cue: /气压带|风带|三圈环流|(?:信|西|极地东)风(?:带)?|副热带高|赤道低压|(?:pressure|wind) belts?|trade winds?|westerl(?:y|ies)|(?:hadley|ferrel|polar) cell|(?:global|general) (?:atmospheric )?circulation/i,
+    cue: /气压带|风带|三圈环流|(?:信|西|极地东|盛行)风(?:带)?|副热带高|赤道低压|(?:pressure|wind) belts?|trade winds?|westerl(?:y|ies)|(?:hadley|ferrel|polar) cell|(?:global|general) (?:atmospheric )?circulation/i,
     shows: 'the globe with its belts of low and high pressure and the winds between them turned aside by the spin. In July everything moves north with the sun, in January south',
     inputs: { season: { value: 'equinox', pick: ['equinox', 'July', 'January'] }, lat: num(40, -90, 90, ['看哪个纬度（北正南负）', 'look at latitude, south is minus'], { step: 1, unit: '°' }) },
     parts: ({ season, lat }, z) => {

@@ -33,7 +33,7 @@ export const HEREDITY: readonly Material[] = [
   }),
   material<{ mRNA: string; k: number }>({
     name: 'ribosome-steps', title: ['翻译：核糖体一次走三个字母', 'Translation on the ribosome'], course: 'cells and genetics',
-    cue: /翻译(?!成|为|一下)|反密码子|(?<![A-Za-z])tRNA|核糖体.{0,10}(?:移动|位点|合成|工作)|[APE]\s*位(?:点)?|肽链(?:的)?(?:延伸|合成)|translation (?:on|by|step|elongation)|anticodon|\btRNA\b|ribosom(?:e|al) (?:site|move)|peptide chain elongation/i,
+    cue: /(?:转录|基因|蛋白质?|mRNA|核糖体|密码子?|氨基酸|遗传信息|中心法则|DNA|RNA).{0,40}翻译(?!成|为|一下|器|软件)|翻译(?!成|为|一下|器|软件).{0,40}(?:转录|蛋白质?|mRNA|核糖体|密码子|氨基酸|肽)|^翻译$|反密码子|(?<![A-Za-z])tRNA|核糖体.{0,10}(?:移动|位点|合成|工作)|[APE]\s*位(?:点)?|肽链(?:的)?(?:延伸|合成)|translation (?:on|by|step|elongation)|anticodon|\btRNA\b|ribosom(?:e|al) (?:site|move)|peptide chain elongation/i,
     shows: 'the mRNA through the ribosome: a loaded tRNA sits down in the A place, the chain is handed over to it, everything moves on by three letters and the empty one leaves from E',
     inputs: { mRNA: { value: 'AUGUUUGGCAAAUAA', is: 'the mRNA, 5′ to 3′, in threes' }, k: num(2, 1, 20, ['P 位上是第几个密码子', 'the codon now in the P place'], { step: 1, opt: true, unsaid: 2 }) }, end: 2,
     check: ({ mRNA, k }) => (!/^[AUGC]{6,60}$/i.test(mRNA) || mRNA.length % 3 ? 'write the mRNA with A, U, G, C, its length a multiple of three' : Math.round(k) * 3 > mRNA.length - 3 ? 'there must be one more codon after the P place' : undefined),

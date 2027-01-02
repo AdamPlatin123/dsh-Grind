@@ -179,7 +179,7 @@ export const HEAT: readonly Material[] = [
   }),
   material<{ V1: number; V2: number; n: number }>({
     name: 'free-expansion', title: ['自由膨胀：没做功，为什么回不去', 'Free expansion'], course: 'thermal physics',
-    cue: /自由膨胀|(?:向|对)真空膨胀|熵(?:增|变|的变化)|不可逆(?:过程)?|微观状态数|free expansion|entropy (?:change|increase)|irreversib|microstates/i,
+    cue: /自由膨胀|(?:向|对)真空膨胀|熵(?:增|变|的变化)|不可逆(?:过程|性|循环|热机|膨胀)|微观状态数|free expansion|entropy (?:change|increase)|irreversib|microstates/i,
     shows: 'gas on one side of a wall, then spread over the whole box after the wall is pulled out: same temperature, no work, yet far more ways to be arranged',
     inputs: { V1: num(1, 0.01, 1e4, ['原来的体积', 'volume before'], { step: 0.5, unit: 'L' }), V2: num(2, 0.02, 1e4, ['后来的体积', 'volume after'], { step: 0.5, unit: 'L' }), n: num(1, 0.001, 1e4, ['物质的量', 'amount'], { step: 0.5, unit: 'mol' }) }, end: 1,
     check: ({ V1, V2 }) => (V2 <= V1 ? 'the box has to be larger than the gas was' : V2 / V1 > 8 ? 'take a box at most eight times larger' : undefined),

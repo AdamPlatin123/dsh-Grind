@@ -93,7 +93,7 @@ export const ODDS: readonly Material[] = [
   }),
   material<{ how: Shape; m: number; n: number; alpha: number; stat: number; tail: string }>({
     name: 'test-curves', title: ['t、卡方、F：检验用的三条曲线', 'The t, chi-square and F curves'], course: 'probability',
-    cue: /卡方(?:分布|检验)|χ\s*(?:²|\^2)|\\chi|(?:^|[^a-z])t\s*(?:分布|检验)|(?:^|[^a-z])F\s*(?:分布|检验)|自由度.{0,10}(?:临界|检验|分布)|临界值|chi[- ]?squared? (?:distribution|test|curve)|t[- ](?:distribution|test)|F[- ](?:distribution|test)|critical value/i,
+    cue: /卡方(?:分布|检验)|χ\s*(?:²|\^2)|\\chi|(?<!单样本\s*)(?<![a-z])t\s*(?:分布|检验)|(?:^|[^a-z])F\s*(?:分布|检验)|自由度.{0,10}(?:临界|检验|分布)|(?:检验|显著|拒绝域|分布|统计量).{0,20}临界值|临界值.{0,20}(?:检验|显著|拒绝|分布|统计量)|chi[- ]?squared? (?:distribution|test|curve)|t[- ](?:distribution|test)|F[- ](?:distribution|test)|critical value/i,
     shows: 'the curve for these degrees of freedom with the rejection tail shaded from the critical value on, and where your own number falls',
     inputs: { how: { value: 't', pick: ['t', 'chi-square', 'F'] }, m: num(9, 1, 200, ['自由度', 'degrees of freedom'], { step: 1 }), n: num(10, 1, 200, ['第二个自由度（F 才有）', 'second degrees of freedom (F only)'], { step: 1, opt: true, unsaid: 10, need: ({ how }) => how === 'F' }), alpha: num(5, 0.1, 50, ['显著性水平（%）', 'level (%)'], { step: 0.5, opt: true, unsaid: 5 }), stat: num(2.6, -100, 1000, ['算出来的统计量', 'your statistic'], { step: 0.1, opt: true, unsaid: NONE }), tail: { value: 'both tails', pick: ['right tail', 'both tails'], opt: true, unsaid: ({ how }) => (how === 't' ? 'both tails' : 'right tail') } },
     parts: ({ how, m, n, alpha, stat, tail }, z) => {

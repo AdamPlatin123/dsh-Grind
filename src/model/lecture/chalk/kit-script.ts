@@ -67,7 +67,7 @@ export const SCRIPT: readonly Material[] = [
   }),
   material<{ names: string[]; values: number[]; target: string; write: number }>({
     name: 'pointer-boxes', title: ['指针：里面装的是别人的地址', 'A pointer holds an address'], course: 'programming and databases',
-    cue: /(?<!双|栈|栈顶|快慢|左右|头|尾|快|慢|两个|基址|帧)指针(?!法|式|偏转|指向\s*\d|读数|移动)|取地址|解引用|间接访问|\*p\b|&[a-z]\b|pointers?\b|dereferenc|address[- ]of/i,
+    cue: /(?<!双|栈|栈顶|快慢|左右|头|尾|快|慢|两个|基址|帧)指针(?!法|式|偏转|指向\s*\d|读数|移动)|取地址|解引用|间接访问|(?<!\*)\*p\b(?!\*)|(?<![\\\w\s}])&[a-z]\b(?!\s*\\)|pointers?\b|dereferenc|address[- ]of/i,
     shows: 'variables as boxes with their addresses; the pointer box holds one of the addresses, and writing through it changes the box it points at',
     inputs: { names: { value: ['a', 'b'], most: 4, is: 'the plain variables' }, values: { value: [5, 8], most: 4, is: 'what they hold' }, target: { value: 'a', is: 'the one p points at' }, write: num(9, -1e6, 1e6, ['写进 *p 的值', 'value written to *p'], { step: 1 }) }, end: 1,
     check: ({ names, values, target }) => (names.length !== values.length ? 'names and values need the same number of entries' : !names.includes(target) ? 'target has to be one of the names' : undefined),
@@ -209,7 +209,7 @@ export const SCRIPT: readonly Material[] = [
   }),
   material<{ left: string; right: string; link: string; how: string; leftHas: string[]; rightHas: string[] }>({
     name: 'er-link', title: ['实体联系图，以及要建几张表', 'An ER diagram and its tables'], course: 'programming and databases',
-    cue: /(?:E-?R|实体(?:联系|关系))\s*(?:图|模型)|一对多|多对多|外键|主键|(?:entity|ER)[- ]?(?:relationship)?[- ]?(?:diagram|model)|one[- ]to[- ]many|many[- ]to[- ]many|foreign key|primary key/i,
+    cue: /(?:E-?R|实体(?:联系|关系))\s*(?:图|模型)|(?:一|多)对多(?:的)?(?:联系|关系|关联)|(?:表|实体|学生|课程|数据库).{0,20}[一多]对多|外键|主键|(?:entity|ER)[- ]?(?:relationship)?[- ]?(?:diagram|model)|one[- ]to[- ]many|many[- ]to[- ]many|foreign key|primary key/i,
     shows: 'two entities and the relationship between them with its 1, n or m, their attributes below, then the tables it turns into and where the foreign key goes',
     inputs: { left: { value: '学生', en: 'Student', is: 'the left entity' }, right: { value: '课程', en: 'Course', is: 'the right entity' }, link: { value: '选修', en: 'takes', is: 'the relationship' }, how: { value: 'm:n', pick: ['1:1', '1:n', 'm:n'] }, leftHas: { value: ['学号', '姓名'], en: ['sid', 'name'], most: 3, is: 'attributes of the left one, its key first' }, rightHas: { value: ['课号', '课名'], en: ['cid', 'title'], most: 3, is: 'attributes of the right one, its key first' } }, end: 1,
     parts: ({ left, right, link, how, leftHas, rightHas }, z) => {

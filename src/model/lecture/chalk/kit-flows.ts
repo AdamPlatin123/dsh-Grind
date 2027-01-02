@@ -81,7 +81,7 @@ export const FLOWS: readonly Material[] = [
   }),
   material<{ U: number; rho: number; where: number }>({
     name: 'stream-past', title: ['流线：挤得越密，流得越快', 'Streamlines round a cylinder'], course: 'fluids, heat and materials',
-    cue: /(?<!边|主)流线(?!型车|形车|压缩)|(?:迹线|流函数|势流|势函数)|驻点(?!管)|(?:绕|流过)(?:圆柱|球)|streamline(?!d)|stream function|potential flow|stagnation point|flow (?:past|around) a (?:cylinder|sphere)/i,
+    cue: /(?<!边|主)流线(?!型车|形车|压缩)|(?:迹线|流函数|势流|势函数)|驻点(?!管)(?=.{0,10}(?:压|流|速度))|(?:流线|绕流|流体|气流|来流).{0,16}驻点|(?:绕|流过)(?:圆柱|球)|streamline(?!d)|stream function|potential flow|stagnation point|flow (?:past|around) a (?:cylinder|sphere)/i,
     shows: 'lines that the water follows round a cylinder: they spread in front where it slows, and crowd at the top where it runs fastest and the pressure is lowest; move the spot round the cylinder',
     inputs: { U: num(5, 0.001, 300, ['远处的流速', 'speed far away'], { step: 1, unit: 'm/s' }), rho: num(1000, 0.1, 2e4, ['流体密度', 'density'], { step: 100, unit: 'kg/m³' }), where: num(90, 0, 180, ['离正前方多少度', 'degrees from the front'], { step: 10, unit: '°' }) },
     parts: ({ U, rho, where }, z) => {

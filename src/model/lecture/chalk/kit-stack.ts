@@ -117,7 +117,7 @@ export const STACK: readonly Material[] = [
   }),
   material<{ ops: string[]; how: string; lines: number }>({
     name: 'write-policy', title: ['写 Cache：马上写内存，还是换出去时再写', 'Write-through and write-back'], course: 'computer organization',
-    cue: /写直达|写穿|写回|全写法|回写法|脏位|写策略|write[- ](?:through|back|policy)|dirty bit/i,
+    cue: /写直达|写穿|写回(?:法|策略|式|缓存|方式)|(?:缓存|[Cc]ache|脏).{0,20}写回|写回.{0,16}(?:缓存|主存|内存|[Cc]ache)|全写法|回写法|脏位|写策略|write[- ](?:through|back|policy)|dirty bit/i,
     shows: 'reads and writes one per step, what the cache holds with its dirty marks, and how many times memory has been written so far',
     inputs: { ops: { value: ['wA', 'wA', 'wB', 'rA', 'rC', 'wC'], most: 10, is: 'r or w and the block, such as "wA"' }, how: { value: 'back', pick: ['back', 'through'] }, lines: num(2, 1, 4, ['Cache 有几行', 'cache lines'], { ...INT, opt: true }) },
     end: ({ ops }) => ops.length,

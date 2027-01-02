@@ -122,7 +122,7 @@ export const CONTROL: readonly Material[] = [
   }),
   material<{ K: number; T: number[] }>({
     name: 'nyquist-loop', title: ['奈奎斯特图：绕没绕过 −1', 'Nyquist plot'], course: 'signals and control',
-    cue: /奈(?:奎斯特|氏)(?:图|曲线|判据|稳定)|乃奎斯特|[(（]\s*[-−]1\s*[,，]\s*j?0\s*[)）]|包围.{0,6}[-−]1|nyquist (?:plot|criterion|diagram|stability)|encircle/i,
+    cue: /奈(?:奎斯特|氏)(?:图|曲线|判据|稳定)|乃奎斯特|[(（]\s*[-−]1\s*[,，]\s*j0\s*[)）]|(?:临界|包围|绕|经过).{0,6}[(（]\s*[-−]1\s*[,，]\s*0\s*[)）]|包围.{0,6}[-−]1|nyquist (?:plot|criterion|diagram|stability)|encircle/i,
     shows: 'the open-loop curve for all frequencies and its mirror image with the point −1: if the curve goes round it, the closed loop is unstable. Raise the gain and watch',
     inputs: { K: num(5, 0.01, 1e4, ['增益 K', 'gain K'], { step: 0.5 }), T: { value: [1, 1, 1], most: 5, is: 'time constants of the lags in K/((T₁s+1)(T₂s+1)…)' } },
     check: ({ T }) => (!T.length || T.some((v) => v <= 0) ? 'time constants are positive' : undefined),

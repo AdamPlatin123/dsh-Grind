@@ -83,7 +83,7 @@ export const GROUND: readonly Material[] = [
   }),
   atlas({
     name: 'coast-shapes', title: ['海浪把岸边打成什么样', 'How waves shape a coast'], course: 'earth and sky',
-    cue: /海岸(?!线长|警卫)|海蚀|(?:海浪|波浪).{0,6}(?:侵蚀|堆积)|沙嘴|(?:沙|海)滩(?:的)?形成|潟湖|coast(?:al)? (?:landform|erosion|feature)|sea (?:cliff|stack|arch|cave)|wave-cut|headland/i,
+    cue: /海岸(?:地貌|侵蚀|堆积|类型|线(?:的)?(?:变化|后退|前进))|(?:海浪|波浪).{0,12}海岸|海蚀|(?:海浪|波浪).{0,6}(?:侵蚀|堆积)|沙嘴|(?:沙|海)滩(?:的)?形成|潟湖|coast(?:al)? (?:landform|erosion|feature)|sea (?:cliff|stack|arch|cave)|wave-cut|headland/i,
     shows: 'a rocky shore cut open: waves hollow the foot of the cliff, the top falls and the cliff moves back, leaving a flat shelf, an arch and a lone pillar',
     y: [-3.6, 2.9], first: 'notch',
     places: { cliff: ['海蚀崖', 'cliff', [1.2, 1.1], [2, 2.3], 'right', '脚下空了，上面塌，崖往后退', 'its foot goes, the top falls: it backs off'], notch: ['海蚀穴', 'notch', [1.5, -0.2], [2.5, 0.4], 'right', '浪天天打在这个高度，掏出洞', 'waves hit at this height day after day'], shelf: ['海蚀平台', 'shelf', [-0.1, -0.72], [0.6, -2], 'right', '崖退走以后，剩下一片平地', 'the flat floor left by the retreat'], stack: ['海蚀柱', 'stack', [-0.6, 0.8], [-0.5, 2.1], 'right', '拱桥塌了，剩一根柱子', 'what stays when an arch falls'], arch: ['海蚀拱桥', 'arch', [-2.45, 0.6], [-2.7, 1.8], 'left', '两边的洞打通了', 'two caves have met'] },
@@ -91,7 +91,7 @@ export const GROUND: readonly Material[] = [
   }),
   material<{ where: string }>({
     name: 'river-valley', title: ['一条河，从上游到入海口', 'A river from source to sea'], course: 'earth and sky',
-    cue: /河流地貌|河谷|[VＶ]\s?(?:形|字)谷|河漫滩|三角洲|冲积(?:扇|平原)|(?:河|江)(?:的)?(?:上|中|下)游|(?:river|V-shaped) valley|flood ?plain|(?:river )?delta|alluvial|fluvial/i,
+    cue: /河流地貌|河谷|[VＶ]\s?(?:形|字)谷|河漫滩|三角洲|冲积(?:扇|平原)|(?:河|江)(?:的)?(?:上|中|下)游|(?:river|V-shaped) valley|flood ?plain|river delta|delta (?:of|at) (?:a|the) river|alluvial|fluvial/i,
     shows: 'one stretch of a river: the steep upper part cutting a narrow V, the middle part swinging over a flat plain, or the mouth splitting over the mud it drops',
     inputs: { where: { value: 'upper', pick: Object.keys(RIVERS) } },
     parts: ({ where }, z) => {

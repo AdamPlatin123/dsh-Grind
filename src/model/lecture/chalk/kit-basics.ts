@@ -19,7 +19,7 @@ const open = (name: string, x: number): boolean => (name === 'log' ? x > -1 : na
 export const BASICS: readonly Material[] = [
   material<{ gap: number; v1: number; v2: number; late: number; motion: string; t: number; names: string[]; length: string; time: string }>({
     name: 'two-movers', title: ['两个人相遇和追上', 'Two movers meeting or catching up'], course: 'school math',
-    cue: /相遇|相向而行|迎面|追及|追上|追赶|同向而行|行程问题|什么时候碰[上到]|catch(?:es|ing)? up|towards? each other|from opposite (?:ends|directions)|when (?:do|will) they meet/i,
+    cue: /(?<!曲线|直线|射线|波|图像|图象|线)(?<!曲线.{1,10}|直线.{1,10}|同一拍|一拍)相遇|相向而行|迎面|追及|追上|追赶|同向而行|行程问题|什么时候碰[上到]|catch(?:es|ing)? up|towards? each other|from opposite (?:ends|directions)|when (?:do|will) they meet/i,
     shows: 'above, both on one road at the time t; below, place against time as two lines that cross where they meet. toward: they start at the two ends. chase: the second starts at 0 and follows the first, who is gap ahead',
     inputs: {
       gap: num(180, 0, 10000, ['相距', 'distance apart'], { step: 1 }), v1: num(60, 0.1, 2000, ['先走的速度', 'speed of the first'], { step: 1 }), v2: num(90, 0.1, 2000, ['后走的速度', 'speed of the second'], { step: 1 }), late: num(0, 0, 1000, ['后走的晚多久', 'second starts later by'], { step: 0.25, opt: true }),

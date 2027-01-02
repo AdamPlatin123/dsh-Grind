@@ -114,7 +114,7 @@ export const PROTEIN: readonly Material[] = [
   }),
   material<{ ladder: number[]; lanes: string[]; look: string }>({
     name: 'protein-gel', title: ['SDS-PAGE：蛋白质按大小排开', 'SDS-PAGE'], course: 'biochemistry',
-    cue: /SDS|PAGE(?![a-z])|聚丙烯酰胺|(?:蛋白(?:质)?).{0,8}(?:电泳|条带|分子量.{0,4}(?:测|估))|(?:还原|非还原)(?:胶|条件)|polyacrylamide|protein (?:gel|band|ladder)|\bkDa\b.{0,16}(?:band|gel)/i,
+    cue: /SDS|SDS-?PAGE|(?:非?变性|native|还原|凝胶|蛋白).{0,6}PAGE(?![a-z])|聚丙烯酰胺|(?:蛋白(?:质)?).{0,8}(?:电泳|条带|分子量.{0,4}(?:测|估))|(?:还原|非还原)(?:胶|条件)|polyacrylamide|protein (?:gel|band|ladder)|\bkDa\b.{0,16}(?:band|gel)/i,
     shows: 'a gel with a ladder of known sizes and the samples beside it: SDS gives every chain the same charge per length, so small ones run further, by the logarithm of their mass',
     inputs: { ladder: { value: [170, 100, 70, 55, 40, 25, 15], most: 9, is: 'the sizes of the ladder in kDa' }, lanes: { value: ['IgG: 150', 'IgG+DTT: 50 25'], most: 5, is: 'one lane each: "name: kDa kDa"' }, look: { value: '', is: 'the lane to read', opt: true, unsaid: '' } }, end: 1,
     check: ({ ladder, lanes }) => (ladder.length < 2 || ladder.some((v) => !(v > 0)) ? 'the ladder needs at least two sizes' : !lanes.length || lanes.some((l) => !readLane(l)) ? 'write each lane as "IgG: 50 25"' : undefined),

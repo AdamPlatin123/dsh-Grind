@@ -109,7 +109,7 @@ export const WIRES: readonly Material[] = [
   }),
   material<{ count: number; stages: string[]; stalls: number[]; waits: string; hands: string; code: string[] }>({
     name: 'pipeline-steps', title: ['流水线一拍一拍走', 'The pipeline cycle by cycle'], course: 'computer organization',
-    cue: /流水线|(?:数据|结构|控制)冒险|流水段|(?:数据)?转发|旁路|吞吐率|加速比|instruction pipeline|pipelin(?:e|ing)|data hazard|forwarding|load-use|speedup/i,
+    cue: /流水线|(?:数据|结构|控制)冒险|流水段|转发(?!表|分组|报文|消息|数据报|数据包|微博|朋友|给朋友)|(?:数据|结果)旁路|旁路(?:转发|技术|单元)|吞吐率|加速比|instruction pipeline|pipelin(?:e|ing)|data hazard|forwarding|load-use|speedup/i,
     shows: 'one row per instruction, one column per cycle. A stall is a dashed box in front of the stage that waits. An arrow hands a result to a later instruction; if it points to the left, the result would come too late',
     inputs: {
       count: num(4, 1, 8, ['几条指令', 'instructions'], INT), stages: { value: ['IF', 'ID', 'EX', 'MEM', 'WB'], most: 7, opt: true, is: 'names of the stages' }, stalls: { value: [0, 0, 0, 0], most: 8, opt: true, is: 'cycles each instruction waits' }, waits: { value: '', opt: true, is: 'the stage it waits in front of; without it, the stage a result is handed to, else the second stage' },

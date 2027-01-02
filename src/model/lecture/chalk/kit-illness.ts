@@ -17,7 +17,7 @@ const DEPTH: Readonly<Record<string, readonly [number, string, string, string, s
 export const ILLNESS: readonly Material[] = [
   material<{ where: string }>({
     name: 'plaque-grow', title: ['动脉粥样硬化：斑块怎么长、怎么突然堵死', 'How a plaque grows and breaks'], course: 'medicine',
-    cue: /(?:动脉)?粥样(?:硬化|斑块)|斑块(?:破裂)?|泡沫细胞|冠心病|动脉硬化|atheroscleros|atheroma|plaque (?:rupture|formation)|foam cell|coronary (?:artery|heart) disease/i,
+    cue: /(?:动脉)?粥样(?:硬化|斑块)|斑块(?:破裂|形成|脱落|稳定)|(?:动脉|血管|管壁|脂质).{0,12}斑块|泡沫细胞|冠心病|动脉硬化|atheroscleros|atheroma|plaque (?:rupture|formation)|foam cell|coronary (?:artery|heart) disease/i,
     shows: 'an artery cut lengthways: fat seeps into the wall, eater cells swell with it, a lump with a cap grows, and when the cap tears a clot shuts the vessel in minutes',
     inputs: { where: { value: 'heart', pick: Object.keys(PLACES) } }, end: 3,
     parts: ({ where }, z) => {
