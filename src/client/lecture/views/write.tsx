@@ -8,7 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { findSnippet, lineUnits, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
 import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/types.js'
-import { closing, Held, opening } from '../../ui/hold.js'
+import { closing, Held, holdable, opening } from '../../ui/hold.js'
 import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
@@ -40,7 +40,7 @@ export function heldUnits(units: readonly Unit[], first: number, shown?: boolean
     const unit = units[at]
     let end = at + 1
     while (sign(end, closing)) end++
-    if (unit?.kind === 'math' && !unit.display && end - i > 1) out.push(<Held key={`h${first + i}`}>{views.slice(i, end)}</Held>)
+    if (unit?.kind === 'math' && !unit.display && end - i > 1 && holdable(unit.tex)) out.push(<Held key={`h${first + i}`}>{views.slice(i, end)}</Held>)
     else { end = Math.max(at, i + 1); out.push(...views.slice(i, end)) }
     i = end
   }

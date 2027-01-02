@@ -5,6 +5,7 @@
 import { filled, formula, shown } from './kit-expr.js'
 import { fitted, widened } from './kit-fit.js'
 import { materialLine, materialOf, materials } from './kit-shelf.js'
+import { bowed } from './kit-stay.js'
 import { has, type Given, type Input, type Say, type Value } from './kit-types.js'
 import type { Chalk, Field, Knob, Part } from './types.js'
 
@@ -294,7 +295,7 @@ export class Kit {
           return [target.at, target.id]
         }
         const [a, from] = end('from', 'x', 'y'), [b, to] = end('to', 'x2', 'y2')
-        return [{ ...base, k: 'link', a, b, from, to, text, arrow, dash, thick, thin, bend: n('bend', 0), lost: part.lost === undefined ? false : n('lost') !== 0 }]
+        return [{ ...base, k: 'link', a, b, from, to, text, arrow, dash, thick, thin, bend: bowed(n('bend', 0)), lost: part.lost === undefined ? false : n('lost') !== 0 }]
       }
       case 'force': {
         const size = n('size'), on = part.on === undefined ? undefined : this.find(scope, String(part.on), loop) ?? wrong(`${part.id}.on: nothing called "${String(part.on)}"`)

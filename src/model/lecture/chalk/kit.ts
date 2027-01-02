@@ -4,6 +4,7 @@ import { shown } from './kit-expr.js'
 import { place } from './kit-place.js'
 import { planFor } from './kit-say.js'
 import { shelfIndex } from './kit-shelf.js'
+import { astray } from './kit-stay.js'
 import type { Chalk, Engine, Study } from './types.js'
 
 const WIDTHS = [350, 640] as const
@@ -32,6 +33,15 @@ function check(scene: Chalk): string[] {
   }
 }
 
+/** 哪样东西写到画板外面很远。只在导师交图时问；学生看的时候照画，不能因为一个点把整张图换成一句报错。 */
+export function outside(scene: Chalk): string[] {
+  try {
+    const end = Math.min(new Kit(scene, true, false).board().end, 12)
+    for (let at = 0; at <= end; at += 1) { const far = astray(new Kit({ ...scene, at }, true, false).board()); if (far) return [far] }
+  } catch { /* 摆不出来的，check 已经说了 */ }
+  return []
+}
+
 /** `x_1`、`b^2` 写成一行字也认得：x₁、b²。 */
 const inline = (text: string): string => text.replace(/([_^])\{?([0-9+-]+)\}?/g, (_, way: string, some: string) => [...some].map((one) => (way === '_' ? '₀₁₂₃₄₅₆₇₈₉₊₋' : '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻')['0123456789+-'.indexOf(one)]).join(''))
 
@@ -57,7 +67,7 @@ const GUIDE = `kit = any picture, put together from parts. Take a ready material
 - {id,kind:"use",of:material,...its inputs}. A step (at) unfolds it. Its inputs become handles and sliders by themselves. Inside other parts write id.input, such as "sq.b/2".
 - Any number may be a formula: x:"r*cosd(a)". Names come from vars, inputs, {id,kind:"let",is:formula} and at. Text takes {formula} or {formula:2}: "x = {b/2}". Never write a number you worked out yourself where a formula can give it. Functions: sin cos tan asin acos atan2 (radians), sind cosd tand (degrees), sqrt abs exp ln log log2 min max floor ceil round mod sign fact choose phi if(cond,a,b).
 - Panels (up to 3, left out when one plain sheet is enough): axes {x:[a,b],y?:[a,b],xLabel,yLabel,equal?} for graphs; space {x?,y?} for shapes, same scale both ways, y goes up; lanes {names:[..],end} for messages in time: x is the number of the lane from 0, y is time and runs down. With several panels say in:panelId.
-- Lines: line or arrow {x,y,x2,y2 or from,to:ids, text?, bend?, dash?, both?, lost?}; curve {y:"formula in x",from?,to?} or {x,y formulas in t, t:[a,b]}; area {y,y2?,from,to}; poly {points:["0,0","b,0","b,h"],fill?,open?}; circle {x,y,r,ry?,fill?}; arc {x,y,r,from,to,arrow?} in degrees; dim {x,y,x2,y2,text} for a length.
+- Lines: line or arrow {x,y,x2,y2 or from,to:ids, text?, bend? (0.2 is a shallow bow, 0.5 a deep one, minus bows the other way), dash?, both?, lost?}; curve {y:"formula in x",from?,to?} or {x,y formulas in t, t:[a,b]}; area {y,y2?,from,to}; poly {points:["0,0","b,0","b,h"],fill?,open?}; circle {x,y,r,ry?,fill?}; arc {x,y,r,from,to,arrow?} in degrees; dim {x,y,x2,y2,text} for a length.
 - Things: dot {x,y,text?,move?:[names it changes when dragged]}; box {x,y,w?,h?,text,note?,fill?,square?}; cells {x,y,values:[..],index?,hot?:[..]}: a row of unit squares starting at x; force {on:id or x,y, size, angle, text?}: all arrows share one scale, 0 is right, 90 is up; thing {what:person|car|phone|laptop|server|cpu|ram|file…,x,y,size?,text?}; text {x,y,text,big?}.
 - On every part: tone blue|hot|green|violet|ink|muted, show:step and hide:step to build it up, each:"i=0..n-1" to repeat it, secret:true for what gives the answer away. read {is:formula,text,unit?,options?} is the value they can be asked for. It stays covered while they guess. With several readings, guess needs focus:[the reading], such as "m.x2".
 Shelf, by course (the state lists the ones that fit this lesson with their inputs):

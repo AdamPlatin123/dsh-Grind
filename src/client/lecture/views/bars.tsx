@@ -1,9 +1,10 @@
 /** 条形图：比几样东西的大小。导师请先猜时，第一根给出来，后面几根自己拖。 */
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react'
 import { useState } from 'react'
 
 import { barsStep, barsTop } from '../../../model/lecture/guess.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { textWidth } from '../../../model/lecture/layout.js'
 import { Line } from '../../ui/words.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
@@ -25,7 +26,12 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
   const asked = turn.waiting || turn.guess !== undefined
   const top = asked ? barsTop(item.action) : most
   const step = barsStep(item.action)
-  const text = (value: number): string => Number(value.toFixed(2)).toLocaleString('en') + unit
+  const count = (value: number): string => Number(value.toFixed(2)).toLocaleString('en')
+  const text = (value: number): string => count(value) + unit
+  // 「737,248.66 mol·L⁻¹·s⁻¹」比平常的数长得多：右边照最长的留，不然数会冲出去。太长的，数和单位分两行写
+  const widest = (say: (value: number) => string): number => Math.max(...items.map(({ value }) => textWidth(say(value), 17)))
+  const tall = unit !== '' && widest(text) > 150
+  const room = Math.max(92, Math.ceil(tall ? Math.max(widest(count), textWidth(unit, 17)) : widest(text)) + 18)
   const set = (index: number, value: number): void => setMine((now) => now.map((one, i) => (i === index ? Number((Math.round(Math.min(top, Math.max(0, value)) / step) * step).toPrecision(12)) : one)))
   const nudge = (index: number) => (event: KeyboardEvent): void => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key]
@@ -37,7 +43,7 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
   const grab = (index: number) => (event: PointerEvent): void => follow(event, { current: event.currentTarget }, ({ x }) => set(index, x * top), true)
 
   return (
-    <figure className="dt2-wb-bars">
+    <figure className="dt2-wb-bars" style={{ '--room': `min(${room}px, 64%)` } as CSSProperties}>
       {label && <figcaption><Line text={label} /></figcaption>}
       {turn.live && trying && <p className="dt2-wb-bars-hint">{copy.dragBars}</p>}
       <ul>
@@ -53,7 +59,7 @@ export function BarsCard({ item, player, turn }: { readonly item: Extract<Item, 
               <span {...name}><Line text={one.label} /></span>
               <span className="dt2-wb-bar-track">
                 <i {...name} data-most={!asked && one.value === most ? '' : undefined} data-mine={own ? '' : undefined} style={{ width: `${((value ?? 0) / top) * 100}%` }} />
-                <b {...name} style={{ opacity: own ? 1 : part }}>{shown}</b>
+                <b {...name} style={{ opacity: own ? 1 : part, ...(tall && { display: 'grid', lineHeight: 1.25 }) }}>{tall && shown !== '?' ? <><span>{shown.slice(0, -unit.length)}</span><span>{unit}</span></> : shown}</b>
                 {own && trying && turn.live && (
                   <span className="dt2-wb-bar-room" tabIndex={0} role="slider" aria-label={plainMath(one.label)} aria-valuemin={0} aria-valuemax={top} aria-valuenow={value ?? 0} aria-valuetext={value === null ? '?' : text(value)} onPointerDown={grab(i)} onKeyDown={nudge(i)}>
                     <u style={{ left: `${((value ?? 0) / top) * 100}%` }} />

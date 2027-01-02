@@ -1,5 +1,6 @@
 /** 板书的语义检查。报错给导师，写清出错的那一步和改法。 */
 import { inspect, revise } from './chalk/state.js'
+import { outside } from './chalk/kit.js'
 import { checkDrawing, checkDCWords, rewired } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
@@ -246,6 +247,7 @@ export function checkAction(action: Action, known: ReadonlyMap<string, Element>,
       if (!base) break
       const result = action.type==='revise' ? revise(base,action) : inspect(base)
       if (!result.ok) issues.push(...result.issues)
+      else if (result.scene.domain === 'kit') issues.push(...outside(result.scene))
       break
     }
     case 'physics': issues.push(...checkModel(action)); break

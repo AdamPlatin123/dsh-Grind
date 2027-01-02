@@ -65,7 +65,7 @@ function Track({p,compact,zh,counterpart,a,waiting,time,end}:SceneProps&{a:Ion;w
       <FieldSpace width={w} height={h} lens={lens} draw={paint} label={zh?'粒子与导引中心的三维运动':'Particle and guiding center in three dimensions'}/>
       <Orbit width={w} height={h} yaw={yaw} tilt={tilt} zh={zh}/>
     </g>
-    <Axes3 x={36} y={compact?282:200} lens={lens} zh={zh} yaw={28} tilt={52}/>
+    <Axes3 x={36} y={compact?282:192} lens={lens} zh={zh} yaw={28} tilt={52}/>
     <Txt x={compact?115:210} y={compact?205:185} w={compact?202:241} text={'z '+(waiting?'?':sign(a.z))+' cm'} c={muted} size={15} id="height"/>
     {!waiting&&<g {...spot('clock',zh?'同一时刻比较粒子与中心':'Compare the particle and the center at one instant')}>
       <path d={`M${left} ${y}H${right}`} stroke={muted} strokeWidth={1.6}/>

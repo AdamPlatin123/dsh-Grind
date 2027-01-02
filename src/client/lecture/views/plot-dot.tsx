@@ -96,6 +96,12 @@ export function placeLabels(plot: PlotLayout, tracks: readonly Track[], held: Re
   })
 }
 
+/** 每个点停下来以后，点和它的名字各占哪块地方。涂色那块的字要躲开它们；还没讲到的点也算上，字就不会讲着讲着跳走。 */
+export function dotNames(plot: PlotLayout, marks: readonly PointAction[], names: readonly Area[]): Area[] {
+  const tracks = tracksOf(marks.map((action) => ({ action, beat: 0, at: '' }))), spots = placeLabels(plot, tracks, {}, names)
+  return tracks.flatMap((track, i) => { const to = placeOf(plot, track.last.action), at = spotOf(plot, to); return [dotArea(at), labelArea(at, spots[i]!, captionOf(plot, track, to, false))] })
+}
+
 export function PlotDot({ track, stops, spot, held, onHold, action, plot, player, svg, drawn, onTank }: {
   readonly onTank?: boolean
   readonly stops: readonly number[]

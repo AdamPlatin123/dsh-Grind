@@ -18,7 +18,7 @@ const COLOR: Readonly<Record<Ink, string>> = { ink: 'var(--kit-ink)', blue: 'var
 const STYLE = `
 .dt2-kit{--kit-ink:#1f2f6b;--kit-blue:#3a6ee0;--kit-hot:#c2551b;--kit-green:#0a7568;--kit-violet:#6a4bb0;width:100%;max-width:680px;margin:auto;color:var(--chalk-ink)}
 body[data-ds-dark-theme] .dt2-kit{--kit-ink:#b9c8f2;--kit-blue:#7aaaff;--kit-hot:#ff9c66;--kit-green:#52d5b6;--kit-violet:#c3a9ff}
-.dt2-kit svg{display:block;width:100%;height:auto;overflow:visible}
+.dt2-kit svg{display:block;width:100%;height:auto;overflow:hidden}
 .dt2-kit svg text{font-variant-numeric:tabular-nums;stroke-linejoin:round}
 .dt2-kit [data-dim]{opacity:.26}
 .dt2-kit g[data-chalk-id]{transition:opacity .25s}
@@ -146,7 +146,7 @@ export function View({ scene, peer, zh, narrow, hidden, cover, over, edit, pick 
   return <div ref={host} className="dt2-kit">
     <style>{STYLE}</style>
     <svg ref={svg} viewBox={'0 0 ' + paper.w + ' ' + paper.h} role="img" aria-label={hidden ? undefined : [scene.title, ...board.reads.filter(({ id }) => !cover?.includes(id)).map(({ text, value, unit }) => text + ' ' + shown(value) + unit)].filter(Boolean).join(zh ? '，' : ', ')}>
-      <defs>{paper.panels.map(({ frame, x, y, w: pw, h }) => <clipPath key={frame.id} id={clip(frame.id)}><rect x={x} y={y - 2} width={pw} height={h + 4} /></clipPath>)}</defs>
+      <defs>{paper.panels.map(({ frame, room }) => <clipPath key={frame.id} id={clip(frame.id)}><rect x={room.x} y={room.y} width={room.w} height={room.h} /></clipPath>)}</defs>
       {paper.rules.map((item, i) => <g key={i} opacity={item.k === 'line' && item.w < 1 ? 0.28 : 1}><Shape item={item} clip={clip} /></g>)}
       {[...groups].map(([owner, items]) => <g key={owner} data-chalk-id={owner} data-dim={focus.length && !lit(owner) ? '' : undefined}
         onClick={pick && !items.some((item) => item.k === 'dot' && item.mark) ? () => pick(owner) : undefined}>
