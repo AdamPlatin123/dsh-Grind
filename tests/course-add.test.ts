@@ -56,7 +56,8 @@ describe('走真的接口和工具', () => {
     const { view } = await h.post('/basics', { answers: BASICS })
     await h.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
     const plan = (args: object) => h.use(h.a, 'course_plan', { note: '按顺序排', after: '', instead_of: [], ...args })
-    const first = { ...lesson('极限'), exam: [] }
+    const first = { ...lesson('极限'), exam: [], ask: '', unit: '', depth: null, pages: null, blocks: null }
+    await expect(plan({ lessons: [{ ...first, title: '' }] })).rejects.toThrow('lesson 1 title')
     await expect(plan({ lessons: [] })).rejects.toThrow('lessons')
     await expect(plan({ instead_of: ['bad'], lessons: [first] })).rejects.toThrow('instead_of[0]')
     await expect(plan({ lessons: [{ ...first, exam: ['t1'] }] })).rejects.toThrow('no past papers')

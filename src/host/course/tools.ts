@@ -34,18 +34,13 @@ import { wantsWork } from '../../model/course/work.js'
 import { reviewed } from './work.js'
 import { WORK_DESCRIPTION } from './work-protocol.js'
 
-/** 有的模型用空值占住可选栏。只清理排课参数副本上的空占位，非空编号仍交给原来的校验。 */
-function omitPlanPlaceholders(plan: Record<string, unknown>) {
-  const emptyList = (value: unknown) => value === null || (Array.isArray(value) && value.length === 0)
-  if (plan.after === '' || plan.after === null) delete plan.after
-  if (emptyList(plan.instead_of)) delete plan.instead_of
-  if (Array.isArray(plan.lessons)) {
-    plan.lessons = plan.lessons.map((lesson: unknown) => {
-      if (!lesson || typeof lesson !== 'object' || Array.isArray(lesson) || !('exam' in lesson) || !emptyList(lesson.exam)) return lesson
-      const { exam, ...rest } = lesson
-      return rest
-    })
-  }
+/** 有的模型用空值占住可选栏：空着就当没写。必填的照样要填，写了的照样查。 */
+function unpadded(plan: Record<string, unknown>): Record<string, unknown> {
+  const without = (from: object, optional: readonly string[]) => Object.fromEntries(Object.entries(from).filter(([key, value]) =>
+    !(optional.includes(key) && (value === null || value === '' || (Array.isArray(value) && value.length === 0)))))
+  const { lessons } = plan
+  return { ...without(plan, ['after', 'instead_of']), ...(Array.isArray(lessons) ? { lessons: lessons.map((lesson: unknown) =>
+    (lesson && typeof lesson === 'object' && !Array.isArray(lesson) ? without(lesson, ['en', 'ask', 'unit', 'pages', 'exam', 'depth', 'blocks']) : lesson)) } : {}) }
 }
 
 /** 有的模型会把整个数组写成一段 JSON 文字，先还原再查。 */
@@ -53,8 +48,7 @@ function read<T>(schema: z.ZodType<T>, raw: unknown): T {
   let plain = raw
   if (typeof raw === 'object' && raw !== null) {
     const fields = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, unwrap(value)]))
-    if (Object.is(schema, PlanArgsSchema)) omitPlanPlaceholders(fields)
-    plain = fields
+    plain = Object.is(schema, PlanArgsSchema) ? unpadded(fields) : fields
   }
   const parsed = schema.safeParse(plain)
   if (parsed.success) return parsed.data
