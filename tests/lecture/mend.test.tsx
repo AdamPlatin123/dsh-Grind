@@ -8,11 +8,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { Board } from '../../src/client/lecture/views/board.js'
 import { setLocale } from '../../src/client/text.js'
-import { idFor, mendAction, mendPour } from '../../src/host/lecture/mend.js'
+import { idFor, mendAction, mendPour, mendQuestion } from '../../src/host/lecture/mend.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
 import { bitWith } from '../../src/model/lecture/bits.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
-import { ActionSchema } from '../../src/model/lecture/schema.js'
+import { ActionSchema, StepSchema } from '../../src/model/lecture/schema.js'
 import type { Action, DeriveAction, Segment, TermAction, VersusAction } from '../../src/model/lecture/types.js'
 
 const derive: DeriveAction = { type: 'derive', id: 'ex', lines: [{ tex: '(x+3)^2=49', why: '两边都是平方' }, { tex: 'x+3=\\pm 7', why: '49 有两个平方根' }] }
@@ -22,6 +22,16 @@ const mark = (target: string, snippet: string, note?: string): Action => ({ type
 const issues = (...actions: Action[]): string[] => checkSteps({ kind: 'answer', steps: actions.map((action) => ({ say: '看这里。', do: action })), onBoard: new Map(), checkTex }).map(({ step, message }) => `${step} ${message}`)
 
 describe('小毛病由程序补好', () => {
+  it('漏写口播只沿用老师的题干，不读选项、答案或提示，也不改已有口播', () => {
+    const question = '哪一支路的电流不变？'
+    const ask = { type: 'ask', question, options: ['甲', '乙'], answer: '甲', replies: ['电压没变', '再看并联', '先看电源'] }
+    expect(mendQuestion({ do: ask })).toEqual({ do: ask, say: question })
+    expect(mendQuestion({ do: { type: 'ask', question }, say: ' ' })['say']).toBe(question)
+    expect(mendQuestion({ do: ask, say: '你会选哪条？' })['say']).toBe('你会选哪条？')
+    for (const action of [{ type: 'write', id: 'msg', text: question }, { ...ask, question: '' }, { ...ask, question: '长'.repeat(401) }]) {
+      expect(StepSchema.safeParse(mendQuestion({ do: action })).success).toBe(false)
+    }
+  })
   it('编号写成中文或带撇号，换成合格的；同样的字换出来一样，后面还对得上', () => {
     const drawn = mendAction({ type: 'plane', id: '图', vectors: [{ name: "a'", x: 1, y: 2 }] }) as { id: string; vectors: { name: string; label: string }[] }
     const later = mendAction({ type: 'vector', target: '图', name: 'c', combo: [{ of: "a'", by: 2 }] }) as { target: string; combo: { of: string }[] }

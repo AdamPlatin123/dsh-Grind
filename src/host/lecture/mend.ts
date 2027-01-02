@@ -37,9 +37,12 @@ function renamed(value: unknown): unknown {
 /** 嘴上问的和板上写的不是同一句，选项只答得上嘴上那句：板上换成嘴上那句。 */
 export function mendQuestion(step: Fields): Fields {
   const { say, do: action } = step
-  if (typeof say !== 'string' || !isFields(action) || action['type'] !== 'ask') return step
+  if (!isFields(action) || action['type'] !== 'ask') return step
   const { question, options } = action
-  if (typeof question !== 'string' || !Array.isArray(options) || !options.every((one) => typeof one === 'string')) return step
+  if (typeof question !== 'string' || !question.trim()) return step
+  // 只漏写了口播就读题干。选项、答案和答后解释均不进入口播，仍过同一套长度与内容检查。
+  if (say == null || (typeof say === 'string' && !say.trim())) return { ...step, say: question }
+  if (typeof say !== 'string' || !Array.isArray(options) || !options.every((one) => typeof one === 'string')) return step
   return { ...step, do: { ...action, question: questionFor(say, question, options as string[]) } }
 }
 
