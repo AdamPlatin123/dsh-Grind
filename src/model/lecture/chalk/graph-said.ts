@@ -18,7 +18,7 @@ function declares(text: string, names: string[], name: string) {
   const label = escape(name)
   const vertex = `(?:"${label}"|${label})`
   const lead = String.raw`(?:^|[,.;:。！!\n])\s*(?:(?:那么|现在|这次|这一回|这一步|接下来|然后|接着|再|先|我们|就|改|换|重新|now\b|then\b|we\b|let's\b)\s*){0,5}`
-  const depart = String.raw`(?:从|由)\s*(?:顶点|节点|结点)?\s*${vertex}\s*(?:出发|起步|开始)(?=\s*(?:[,.。;:！!]|$|以?后|沿|先|就|只|能|可|会|走|往|仍|还|再|顺|到|[则正却]?相反))`
+  const depart = String.raw`(?:从|由)\s*(?:顶点|节点|结点)?\s*${vertex}\s*(?:走(?=\s*[:,。]|$)|(?:出发|起步|开始)(?=\s*(?:[,.。;:！!]|$|以?后|沿|先|就|只|能|可|会|走|往|仍|还|再|顺|到|[则正却]?相反)))`
   const choose = String.raw`(?:起点|源点|出发点|起始点)\s*(?:是|为|改[成为]|设为|换[成为]|在|[:=])\s*|start(?:ing)?\s+(?:at|from)\s+`
   const start = String.raw`(?:以\s*${vertex}\s*(?:作?为|作)起点|(?:${choose})${vertex})(?=\s*(?:[,.。;:！!]|$|\band\b))`
   const match = new RegExp(lead + `(?:${depart}|${start})`, 'iu').exec(text)
@@ -27,6 +27,23 @@ function declares(text: string, names: string[], name: string) {
   if (origin.test(text.slice(0, match.index)) || origin.test(rest)) return false
   const list = rest.match(/^\s*(?:[,;]|\band\b)\s*"?(.+)/iu)?.[1]
   return !list || !names.some(n => list.startsWith(n))
+}
+
+/** The student may ask for the two directions in one sentence or two questions.
+ * Read only the reachability questions. A change to an edge is not a third origin. */
+function bothWays(text: string, names: string[], name: string) {
+  if (/起点|源点|必须|始终|只准|禁止|不要|不能改|固定|初始|保持从/.test(text)) return false
+  const v = '(' + [...names].sort((a,b)=>b.length-a.length).map(escape).join('|') + ')'
+  const from = new RegExp(String.raw`(?:^|[,:;。])\s*(?:为什么|现在|那|那么)?从\s*${v}\s*(?:出发|起步|还?能(?:不能|否)?(?:去|到|抵达))`, 'gu')
+  const reverse = new RegExp(String.raw`从\s*${v}\s*(?:出发)?\s*(?:能|可以)?(?:到|去|抵达)\s*${v}\s*,?\s*(?:那|可|却)?(?:反过来|倒过来|反向)`,'u')
+  const origins = new Set<string>()
+  for (const q of text.split(/[?？]/).slice(0,-1)) {
+    const pair = reverse.exec(q)
+    if (pair) { origins.add(pair[1]!); origins.add(pair[2]!) }
+    const last = [...q.matchAll(from)].at(-1)
+    if (last) origins.add(last[1]!)
+  }
+  return origins.size > 1 && origins.has(name)
 }
 
 /** The endpoints of a named edge are not instructions for the whole walk.
@@ -62,13 +79,8 @@ export function alignGraphStart(action: Revise, say: string, previous: Chalk, le
   if (action.title && origin.test(action.title) && !declares(cleanText(action.title), names, name)) return action
   if (learner) {
     const given = withoutEdgeEndpoints(cleanText(learner), names)
-  if ((origin.test(given) || endpoints(given, names).start) && !declares(given, names, name)) {
-    // An interruption can ask about two origins in separate questions.
-    // Do not treat an endpoint in the first as a constraint on the second.
-    const questions = given.split(/[?？]/).slice(0, -1)
-    if (questions.length < 2 || /起点|必须|始终|只准|禁止|不要|不能改|固定/.test(given) ||
-        !questions.some(q => declares(q.trim().replace(/呢$/, ''), names, name))) return action
-  }
+    if ((origin.test(given) || endpoints(given, names).start) &&
+        !declares(given, names, name) && !bothWays(given, names, name)) return action
   }
   return { ...action, set: [{ ...update, id: walk.id, start: id }] }
 }

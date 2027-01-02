@@ -18,6 +18,17 @@ const point: Revise = { type: 'revise', target: route.id, focus: ['hut', 'span',
 const line = '现在从雨亭出发，沿着箭头就能到栈桥。'
 const learner = '把栈桥指向雨亭的边反过来，其他连线保持不变。'
 
+it('问往返时，把当前出发地与讲解对上，不拿问题里的地名一律当指定起点', () => {
+  const ask = '为什么从栈桥能到雨亭，反向就不行？'
+  const opposite = '反过来，从雨亭出发。路是单向的。'
+  expect(alignGraphStart(point, opposite, route, ask).set).toEqual([{id:'tour',start:'hut'}])
+  const both = '把路改成只从雨亭去栈桥，从栈桥还能到雨亭吗？从雨亭出发能走多远？'
+  expect(alignGraphStart(point,'从雨亭走：只到栈桥。',route,both).set).toEqual([{id:'tour',start:'hut'}])
+  expect(alignGraphStart(point,'从雨亭走到书院的路。',route,both)).toBe(point)
+  expect(alignGraphStart(point, opposite, route, '固定起点为栈桥。'+both)).toBe(point)
+  expect(alignGraphStart(point, opposite, route, ask.replace('雨亭','书院'))).toBe(point)
+})
+
 it('举手问两边，老师在同一张静态图逐步解释相反方向', async () => {
   const { resolveEdits } = await import('../../src/host/lecture/board-references.js')
   const turns = resolveEdits([
