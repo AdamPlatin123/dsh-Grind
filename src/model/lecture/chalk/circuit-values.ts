@@ -44,6 +44,20 @@ export function givens(text:string):Given[]{
   }
   return out
 }
+
+/** A cue about one labelled resistor, never a computed equivalent resistance.
+ * Ambiguous labels, comparisons and hypothetical values must not pick a part. */
+export function spokenResistor(parts: readonly {id:string; kind:string; value?:unknown}[], say:string):string|undefined {
+  const text=clean(say)
+  if(/[?？]|如果|假如|要是|假设|假定|等效|总电阻|阻值之和|相当于|分别|哪(?:一|个|只)|\b(?:if|which|equivalent|total)\b/i.test(text))return
+  const ids=new Set(text.match(/(?<![\w])[Rr]\d+(?![\w])/g))
+  const stated=givens(text).filter(v=>v.unit==='Ω')
+  if(ids.size>1||stated.length>1)return
+  const r=stated[0]
+  if(!ids.size&&(!r||r.symmetric||!/^(?:里|上|中|这|那|的|两端|电阻|支路|才|再|后|去|到|[，。；,.:;\s]|resistor\b|branch\b)/i.test(r.right)))return
+  const matches=parts.filter(p=>p.kind==='resistor'&&(!ids.size||ids.has(p.id))&&(!r||p.value===r.value))
+  if(matches.length===1)return matches[0]!.id
+}
 export function listRs(g:Given[]){
   const rs=g.filter(v=>v.unit==='Ω')
   const named=rs.flatMap(x=>x.id?[x.id]:[])

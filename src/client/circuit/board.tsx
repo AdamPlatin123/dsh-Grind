@@ -5,6 +5,7 @@ import { drawnOnly } from '../../model/circuit/drawn.js'
 import { nodeOf, rewired } from '../../model/circuit/lesson.js'
 import { num, units } from '../../model/circuit/plan.js'
 import { solveDC } from '../../model/circuit/solve.js'
+import { spokenResistor } from '../../model/lecture/chalk/circuit-values.js'
 import { stepActions, type Segment } from '../../model/lecture/types.js'
 import type { Item } from '../lecture/fold.js'
 import type { LecturePlayer } from '../lecture/player.js'
@@ -103,8 +104,10 @@ function SolvedCard({item,player,turn,action}:{item:Sheet;player:LecturePlayer;t
     // Highlight the component being calculated, never its live readings.
     // Remove the cue when we reach the question or move to another diagram.
     const line=view.beats[active]?.step
-    const focus=line?.do?.type==='derive'&&line.accent?.type==='rewire'&&line.accent.target===action.id&&
-      line.accent.trace===p?.id&&p?.kind==='resistor'? [p.id]:[]
+    const derives=line?.do?.type==='derive'&&line.accent?.type==='rewire'&&line.accent.target===action.id&&line.accent.trace===p?.id
+    const points=line?.do?.type==='rewire'&&line.do.target===action.id&&line.do.trace===p?.id&&
+      item.moves.at(-1)?.beat===active&&spokenResistor(d.parts,line.say)===p?.id
+    const focus=p?.kind==='resistor'&&(derives||points)?[p.id]:[]
     return <div className="dt2-dc" data-dc-mode="question">
       <Drawing circuit={d} emphasis={focus} pins={[]} paths={false} running={false}/>
     </div>

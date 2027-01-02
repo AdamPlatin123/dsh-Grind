@@ -2,6 +2,7 @@
  * a static cut can use an explicit coordinate, subject to the learner's own givens. */
 import {bindCue,type Cues} from './semantic-position.js'
 import { resolveSolidSlice } from '../../model/lecture/chalk/solid-said.js'
+import { spokenResistor } from '../../model/lecture/chalk/circuit-values.js'
 import { noteElement, type Element } from '../../model/lecture/elements.js'
 import type { Rewire, Step } from '../../model/lecture/types.js'
 import type { Chalk, Part, Revise } from '../../model/lecture/chalk/types.js'
@@ -100,6 +101,15 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
     if(a.type==='chalk'||a.type==='revise'){
       const old=a.type==='revise'?known.get(a.target):undefined
       const previous=old?.type==='chalk'?old:undefined
+      // After removing a branch, do not keep highlighting the previous
+      // resistor when the teacher explicitly refers to a different survivor.
+      if(a.type==='revise'&&previous?.domain==='circuit'&&a.drop?.length&&!a.focus&&!a.add&&!a.set&&!a.vars&&!a.compare){
+        const id=spokenResistor(previous.parts,step.say)
+        if(id&&!a.drop.includes(id)&&previous.focus?.[0]!==id){
+          a={...a,focus:[id]}
+          details.push('Step '+(index+1)+' highlights the named remaining resistor "'+id+'".')
+        }
+      }
       if((a.type==='chalk'?a.domain:previous?.domain)==='solid'){
         const { action: aligned, conflict }=resolveSolidSlice(a,step.say,previous,learner)
         if(conflict)throw new Error('rejected, nothing was shown to the learner. Fix the items below:\n- step '+(index+1)+': '+conflict)

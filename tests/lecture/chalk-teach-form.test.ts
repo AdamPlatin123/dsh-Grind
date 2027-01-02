@@ -119,3 +119,18 @@ it('resolves a pointer to a visible circuit part across spellings without transl
   expect(run(scene, { ...trace, change: { id:'R', value:30 } }).details).toEqual([])
   expect(run({ ...scene, domain: 'graph' }, trace).details).toEqual([])
 })
+
+it('断支路时，不把上一步的焦点带到讲另一只电阻的那一步', () => {
+  const original: Chalk = { type: 'chalk', domain: 'circuit', id: 'd', focus:['R1'], parts:[
+    {kind:'source',id:'V',a:'a',b:'0',value:18},
+    {kind:'resistor',id:'R1',a:'a',b:'m',value:1},
+    {kind:'resistor',id:'R2',a:'m',b:'0',value:6},
+    {kind:'resistor',id:'R3',a:'m',b:'0',value:9},
+  ]}
+  const change={type:'revise' as const,target:'d',drop:['R2']}
+  const solve=(say:string,a:Action=change)=>resolveEdits([{say,do:a}],new Map([['d',original]]),new Set()).steps[0]!.do
+  expect(solve('9 欧里的电流比刚才大。')).toEqual({...change,focus:['R3']})
+  expect(solve('去掉 6 欧以后。')).toBe(change)
+  expect(solve('9 欧里的电流比刚才大。',{...change,focus:[]})).toEqual({...change,focus:[]})
+  expect(original.focus).toEqual(['R1'])
+})
