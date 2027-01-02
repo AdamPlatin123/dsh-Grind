@@ -32,8 +32,11 @@ export function boardGuidance({ title, en, ask, now, points = [], selected, segm
   const text = normalizeTopic([now, focus, segment, title, en, ask, ...observations, ...(!focus ? points : [])].filter(Boolean).join('、'))
   const lines: string[] = []
   // 只随当前题实际能用的教具给出一句易混处，不向每节课发送整个专业的清单。
-  if (ready.has('attention')) lines.push('For vector attention the scalar demo has no width. Keep the same two keys through dot products, scaling and softmax-bars. Independent zero-mean unit-variance products give variance d for their sum. √d is a typical scale, never a guaranteed score gap.')
+  if (now?.trim() && (ready.has('attention') || ready.has('temperature'))) lines.push('Answer the interruption now using the original givens. A shortcut shown as a counterexample is not the requested answer. Recompute the normalized weights before resuming.')
+  if (ready.has('attention')) lines.push('For vector attention keep the same keys through scores → divide by √d_k → exponentiate → divide by their sum. Give actual softmax shares now, before an ask. The scalar demo has no width. Independent zero-mean unit-variance products give variance d for the sum. √d is a typical scale, never a guaranteed gap.')
   if (ready.has('attention') || ready.has('temperature')) lines.push('At temperature T, exp((a−b)/T) compares the probabilities of two scores in one softmax. Changing a score also changes the total. Recompute both shares before comparing runs.')
+  if (/(?:单样本|one[- ]sample).{0,18}(?:[tz]\s*检验|[tz][- ]test|均值检验)/i.test(text+'、'+(topic??'')))
+    lines.push('For a one-sample mean keep the sign of sample minus null even for a two-sided test. Separate lack of evidence from equality. With independent normal data s varies across samples, so the ratio has heavier tails than z. Deviations from the sample mean sum to zero, leaving n−1 degrees of freedom.')
   if (ready.has('atpcoupling')) lines.push('Compare complete reactions under the same conditions. Breaking a bond costs energy. Show the shared transfer that couples them before adding ΔG. Negative ΔG alone says nothing about speed.')
   if (ready.has('glycolysis')) lines.push('Follow one 6-carbon skeleton into two 3-carbon paths. Keep ATP spent, produced and net separate. Count per free glucose and do not convert NADH to ATP here.')
   if (ready.has('citriccycle')) lines.push('State the start. Mark the incoming acetyl carbons through the first turn. Separate the CO₂ released before entry from the two released inside the cycle.')

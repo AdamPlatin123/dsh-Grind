@@ -48,6 +48,13 @@ describe('现场造图的说明', () => {
     expect(guide('temperature')).not.toContain('variance d')
     expect(guide('spring')).not.toContain('softmax')
   })
+  it('学生追问保留原算法。单样本结论核对带符号的差，不要求用固定实验', () => {
+    const scope = { title: '单样本 t 检验', now: '只换一个条件会怎样？' }
+    expect(boardGuidance(scope, [], new Map())).toMatch(/sign of sample minus null.*n−1 degrees/)
+    expect(boardGuidance({ ...scope, title: '注意力' }, [], new Map([['attention','model']]))).toMatch(/counterexample.*normalized weights/)
+    expect(boardGuidance({ title: '两个独立样本 t 检验' }, [], new Map())).toBe('')
+    expect(boardGuidance({ title: '螺旋弹簧', now: '换成另一根呢' }, [], new Map())).not.toContain('sample minus null')
+  })
   it('每改一步，图上算出来的数都回给导师', () => {
     const steps: Step[] = [graph, { say: '走到第三个站。', do: { type: 'revise', target: 'g', at: 4 } }]
     const facts = liveFacts(steps, new Map())
