@@ -102,7 +102,7 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
     }
     if (route === 'POST /arrange') {
       const parsed = Arranged.safeParse(await readBody(req))
-      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, title?, pinned?, away?}')
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, title?, subject?, pinned?, away?}')
       const { sessionId, ...change } = parsed.data
       if (!study.topic(sessionId)) return fail(res, 404, 'not-found', 'this conversation is not a topic')
       await study.arrange(sessionId, change)

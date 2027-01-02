@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TutorMainPanel } from '../src/client/layout/index.js'
 import { ReturnButton } from '../src/client/layout/return-button.js'
+import { Route } from '../src/client/course/route.js'
 import { Home } from '../src/client/study/home.js'
+import { courseView } from '../src/model/course/guide.js'
 import { ApiError } from '../src/client/request.js'
 import { createStudyHost, openableSessions } from '../src/client/study/host.js'
 import { bindStudyHost, closeSample, finishSample, continueAs, currentWorkspaceId, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
@@ -18,7 +20,7 @@ import { RELEASES } from '../src/client/study/releases.js'
 import { levelOf, Today } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
 import { localDay } from '../src/model/course/types.js'
-import type { StudyTopic } from '../src/model/study.js'
+import { arranged, type Arrange, type StudyTopic } from '../src/model/study.js'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -52,7 +54,18 @@ beforeEach(() => {
         if (known && body.mode) server[id] = { ...known, mode: body.mode as StudyTopic['mode'] }
         reply = { status: 200, body: { ok: true, topic: server[id] ?? null } }
       }
-      if (path === 'study/arrange') { const { sessionId: _, ...change } = body; server[id] = { ...server[id]!, ...change }; reply = { status: 200, body: { ok: true, topic: server[id] } } }
+      if (path === 'study/arrange') {
+        const { sessionId: _, ...change } = body as { sessionId: string } & Arrange
+        const current = server[id]!
+        server[id] = arranged(current, {
+          title: change.title === null ? undefined : change.title ?? current.title,
+          subject: change.subject === null ? undefined : change.subject ?? current.subject,
+          pinned: change.pinned ?? current.pinned,
+          away: change.away ?? current.away,
+          deletedAt: current.deletedAt,
+        })
+        reply = { status: 200, body: { ok: true, topic: server[id] } }
+      }
       if ((path === 'study/remove' && !answers[path]) || path === 'study/restore') { const { deletedAt: _, ...known } = server[id]!; server[id] = path === 'study/remove' ? { ...known, deletedAt: new Date().toISOString() } : known; reply = { status: 200, body: { ok: true, topic: server[id] } } }
       if (path === 'study/erase') { delete server[id]; reply = { status: 200, body: { ok: true, topic: null } } }
       if (path === 'lecture/start' && !answers[path]) server[id] = topic(id, String(body.topic), { teach: { ready: false, finished: false } })
@@ -274,6 +287,92 @@ describe('home page', () => {
     await press($(home, '[data-dt2-kind="away"]'))
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).not.toBeNull()
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
+  })
+
+  it('书架行上有直接的改名按钮，按 Esc 取消不会因为失焦存上去', async () => {
+    server = { a: topic('a', 'https://newsletter.systemdesign.one/p/how-rag-works'), b: topic('b', '导数') }
+    const home = await render(<Home />)
+    const row = $(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!
+    await press($(row, '[data-dt2-action="rename"]'))
+    const input = $(row, 'input') as HTMLInputElement
+    input.value = '不想存的草稿'
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      input.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    })
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('how-rag-works')
+    expect(posts).toEqual([])
+    await press($(row, '[data-dt2-action="rename"]'))
+    const second = $(row, 'input') as HTMLInputElement
+    second.value = 'RAG 工作原理'
+    await act(async () => {
+      second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      second.dispatchEvent(new FocusEvent('blur', { bubbles: true }))
+    })
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('RAG 工作原理')
+    expect(posts.map(({ path, body: { sessionId: _, ...change } }) => ({ path, change }))).toEqual([{ path: 'study/arrange', change: { title: 'RAG 工作原理' } }])
+  })
+
+  it('以前学过的按分类出标签页，能切标签看全那一类，也能手动改分类并改回自动', async () => {
+    server = {
+      ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`m${i}`, topic(`m${i}`, `导数 ${i}`)])),
+      h: topic('h', '罗马共和国'),
+      u: topic('u', 'https://example.com/notes'),
+    }
+    const home = await render(<Home />)
+    const tabs = () => [...home.querySelectorAll<HTMLElement>('[data-dt2-tab]')].map((el) => el.dataset.dt2Tab)
+    // 网址带 https，自动认成「网络」
+    expect(tabs()).toEqual(['all', 'math', 'history', 'network'])
+    // 点数学标签：只看数学，并一次展开全部 6 条
+    await press($(home, '[data-dt2-tab="math"]'))
+    expect([...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-subject]')].map((el) => el.dataset.dt2Subject)).toEqual(['math'])
+    expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(6)
+    // 键盘右键切到历史
+    await act(async () => { $(home, '[data-dt2-tab="math"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
+    expect($(home, '[data-dt2-tab="history"]').getAttribute('aria-selected')).toBe('true')
+    // 回到全部，把网址手动分到人工智能，再改回自动
+    await press($(home, '[data-dt2-tab="all"]'))
+    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
+    await press($(home, '[data-dt2-subject-pick="ai"]'))
+    expect(tabs()).toContain('ai')
+    expect($(home, '.dt2-shelf [data-dt2-subject="ai"]').textContent).toContain('https://example.com/notes')
+    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
+    await press($(home, '[data-dt2-subject-pick="auto"]'))
+    expect(tabs()).not.toContain('ai')
+    expect($(home, '.dt2-shelf [data-dt2-subject="network"]').textContent).toContain('https://example.com/notes')
+    // 在某一个标签里把唯一的课挪走后，自动回到「全部」
+    await press($(home, '[data-dt2-tab="network"]'))
+    await manage($(home, '.dt2-shelf [data-dt2-topic="u"]').parentElement!, 'folder')
+    await press($(home, '[data-dt2-subject-pick="ai"]'))
+    expect($(home, '[data-dt2-tab="all"]').getAttribute('aria-selected')).toBe('true')
+    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ subject: 'ai' }, { subject: null }, { subject: 'ai' }])
+  })
+
+  it('课程页上能直接改课件名，顶栏和书架用的标题跟着一起变', async () => {
+    const at = '2026-12-24T01:00:00.000Z'
+    const url = 'https://newsletter.systemdesign.one/p/how-rag-works'
+    server.c1 = topic('c1', url, { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 1, done: 0 } })
+    await loadTopic('c1')
+    const baseCourse = {
+      v: 1 as const, sessionId: 'c1', kind: 'short' as const, topic: url, locale: 'zh' as const, createdAt: at, rounds: [], lastLesson: 0,
+      plan: { rev: 1, note: '先看概览', by: 'tutor' as const, lessons: [{ id: 'l1', kind: 'lesson' as const, title: '概览', goal: '看懂', points: ['一'], minutes: 10, day: 1 }] },
+    }
+    const learning = courseView({ course: { ...baseCourse, confirmedAt: at, startOn: '2026-12-24' }, quizzes: [], lectureOf: () => undefined })
+    const route = await render(<Route view={learning} onHome={() => {}} />)
+    expect($(route, '.dt2-route-title h1').textContent).toBe(url)
+    await press($(route, '[data-dt2-action="rename-course"]'))
+    const input = $(route, '.dt2-route-title input') as HTMLInputElement
+    input.value = 'RAG 是怎么工作的'
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    expect($(route, '.dt2-route-title h1').textContent).toBe('RAG 是怎么工作的')
+    expect(getStudy().topics.c1?.title).toBe('RAG 是怎么工作的')
+    expect(getStudy().topics.c1?.original).toBe(url)
+    // 草稿页上也能改名，并且不会贴着「导师给你排好了」让人看混
+    const draft = courseView({ course: baseCourse, quizzes: [], lectureOf: () => undefined })
+    const draftRoute = await render(<Route view={draft} onHome={() => {}} />)
+    expect($(draftRoute, '.dt2-route-head h1').textContent).toBe('导师给你排好了，看看行不行')
+    expect($(draftRoute, '.dt2-route-sub').textContent).toContain('RAG 是怎么工作的')
+    expect($(draftRoute, '.dt2-route-sub [data-dt2-action="rename-course"]')).toBeTruthy()
   })
 
   it('改名没存上：退回原来的名字，说一声', async () => {
