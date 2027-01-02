@@ -107,6 +107,8 @@ export interface Course {
     sessionId: string;
     kind: CourseKind;
     topic: string;
+    /** `/grind` 带来的科目与要求原话；只有从学习页新主题开始才带。 */
+    brief?: string | undefined;
     source?: CourseSource | undefined;
     /** 路线是别人排好、存成文件发过来的。 */
     fromOther?: FromOther | undefined;

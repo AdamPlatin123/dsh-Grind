@@ -37,6 +37,7 @@ export declare class CourseStore {
         sessionId: string;
         kind: CourseKind;
         topic: string;
+        brief?: string | undefined;
         locale: Locale;
         source?: CourseSource | undefined;
         books?: CourseBook[] | undefined;

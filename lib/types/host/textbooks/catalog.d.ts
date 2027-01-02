@@ -31,12 +31,15 @@ export declare const catalog: {
 export declare const chapterCard: (book: Title, topic: string | undefined) => Title;
 /** 量子力学包含力学；先保留完整的名字。多个独立主题时取后面点明的小节。 */
 export declare function topicOf(text: string): string | undefined;
-export declare function wantsBooks(course: Course): boolean;
-export declare function profile(course: Course): {
+/** 挑书要看的那几样。 */
+type Learner = Pick<Course, 'topic' | 'kind' | 'locale' | 'basics' | 'rounds'>;
+export declare function wantsBooks(course: Learner): boolean;
+export declare function profile(course: Learner): {
     level: "middle" | "high" | "college" | "advanced";
     pace: "exam" | "depth" | "start" | "quick" | "practice";
     language: import("../../model/lecture/types.js").Locale;
     first: boolean;
 };
-export declare function recommend(course: Course, topic?: string | undefined): SelectionState;
+export declare function recommend(course: Learner, topic?: string | undefined): SelectionState;
+export {};
 //# sourceMappingURL=catalog.d.ts.map

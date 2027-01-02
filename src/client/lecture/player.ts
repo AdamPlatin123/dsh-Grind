@@ -340,7 +340,6 @@ export class LecturePlayer {
   }
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
-
   #reportEnd(): void {
     const beat = this.#order[this.#active]
     if (!this.#finished && !this.#reached && beat && beat.index === beat.segment.steps.length - 1) this.#hooks.onCursor?.(cursorOf(beat, true), this.#rate)

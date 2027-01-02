@@ -14,6 +14,8 @@ interface Options {
     signal?: AbortSignal;
     resolve?: (name: string) => Promise<string[]>;
     read?: Load;
+    /** 最多等几毫秒。读一页网页 9 秒够了，下载一份几兆的文件不够。 */
+    patience?: number;
 }
 export declare function probe(link: string, options?: Options): Promise<{
     url: string;

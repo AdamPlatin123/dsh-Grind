@@ -377,6 +377,18 @@ export interface AdjustAction {
     to?: Medium | undefined;
 }
 /** `replies`：每个选项选了以后导师会说的话，和 `options` 一一对应；多出来的最后一句给跳过的人。选完马上就说，不用等导师现想。 */
+export interface AskFollow {
+    question: string;
+    options: string[];
+    answer: string;
+    replies?: string[] | undefined;
+}
+/** 答错某个选项后按错因补讲，再问一道同一点的新题。 */
+export interface AskFix {
+    for: string;
+    say: string;
+    follow: AskFollow;
+}
 export interface AskAction {
     type: 'ask';
     question: string;
@@ -387,6 +399,24 @@ export interface AskAction {
     /** 问的是第几个知识点；`of` 是以前哪一节的，不写就是这一节。 */
     point?: number | undefined;
     of?: string | undefined;
+    /** 只在答错指定选项时出现；答对、跳过和自由输入不套用。 */
+    fixes?: AskFix[] | undefined;
+}
+/** 打开、作答和跳过追问的请求；correct 不由客户端传。 */
+export type AskFollowMove = {
+    act: 'open';
+} | {
+    act: 'answer';
+    reply: string;
+} | {
+    act: 'skip';
+};
+/** 存在原题上的追问状态。没有 `repliedAt` 就是打开后还没答。 */
+export interface AskFollowAttempt {
+    for: string;
+    openedAt: string;
+    reply?: string | null | undefined;
+    repliedAt?: string | undefined;
 }
 /** 把前面画过的一样东西原样摆到正在讲的这一段，不改它。 */
 export interface ShowAction {
@@ -554,6 +584,10 @@ export interface Segment {
     missed?: number[] | undefined;
     /** 这份 `answer` 是专门补哪个反复错的知识点的（`l3:2`，第 3 节第 2 个）。 */
     mends?: string | undefined;
+    /** 这道题答错时没有用预写的即时反馈（例如要导师专门补讲）；不要再拿出 fixes。 */
+    fixBypassed?: boolean | undefined;
+    /** 学习者点开了一次预写的追问题。存在原题上，刷新后还在。 */
+    followup?: AskFollowAttempt | undefined;
     /** 先猜的结果，按图的编号记。没有就是还没讲到，或者一直选直接听。 */
     guesses?: Record<string, number[] | null> | undefined;
     /** 作答那一刻最新一段的序号。之后再有新的段落，就算导师回应过了。 */
