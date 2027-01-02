@@ -6,6 +6,12 @@ describe('带符号的单样本差', () => {
   const topic = '单样本 t 检验。厂家标称平均 7.5 kg，这批平均 7.1 kg。做双侧检验。'
   const work: Step = { say: '先算出分子的差。', do: { type: 'derive', id: 'm', lines: [{ tex: 't = \\frac{7.1−7.5}{0.1}=-4' }] } }
   const review = (say: string, question = topic) => meanDirection([work, { say }], question)
+  it('分清样本标准差的中心、偏差和平均绝对距离', () => {
+    expect(meanDirection([{say:'样本标准差量的是一件离 7.5 多远。'}],topic)).toHaveLength(1)
+    expect(review('每件离平均值多远，平均下来就是标准差。')).toHaveLength(1)
+    for (const say of ['样本标准差量的是一件离 7.1 多远。','平均距离不是样本标准差。','样本标准差量的是一件离 7.5 多远吗？','离平均数多远先各自平方，平均下来再开方，这叫总体标准差。'])
+      expect(review(say)).toEqual([])
+  })
   it('按抽样均值减给定均值，退回说反的一步，显著性仍由导师核对', () => {
     expect(review('可以判为偏重。')).toEqual([{ step: 2, message: expect.stringContaining('< 0') }])
     expect(review('可以判为偏轻。')).toEqual([])
