@@ -31,6 +31,8 @@ export interface Voice {
   speak(text: string, options: SpeakOptions): () => void
   /** 马上要读的几句，先备着。 */
   prepare?(texts: readonly string[]): void
+  /** 换声音或离开课堂时，撤掉还没发出的请求。已经在合成的那句留着复用。 */
+  cancelPrefetch?(): void
   /** 模型已经加载好了，不用再按头一次开口那样等。 */
   markWarmed?(): void
 }
@@ -151,6 +153,7 @@ const wellRead = (voice: Voice): Voice => ({
   ...(voice.prefetchCount ? { prefetchCount: voice.prefetchCount } : {}),
   speak: (text, options) => voice.speak(asRead(text), options),
   ...(voice.prepare ? { prepare: (texts) => voice.prepare!(texts.map(asRead)) } : {}),
+  cancelPrefetch: () => voice.cancelPrefetch?.(),
   ...(voice.markWarmed ? { markWarmed: () => voice.markWarmed!() } : {}),
 })
 

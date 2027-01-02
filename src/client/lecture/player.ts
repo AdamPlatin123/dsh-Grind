@@ -16,12 +16,9 @@ import { inviteOf } from '../../model/lecture/guess.js'
 import { aloudOf, linesOf } from '../../model/lecture/said.js'
 import { drawingMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
-import { orderBeats } from './order.js'
-import type { Beat } from './order.js'
-import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, restoreAt, saidIn, spokenOf, stoppedAt } from './playing.js'
-import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerLine, PlayerView } from './playing.js'
-import { silentVoice } from './voice.js'
-import type { Voice } from './voice.js'
+import { orderBeats, type Beat } from './order.js'
+import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, restoreAt, saidIn, spokenOf, stoppedAt, type Breakpoint, type Pace, type Phase, type PlayerHooks, type PlayerLine, type PlayerView } from './playing.js'
+import { silentVoice, type Voice } from './voice.js'
 import { openFollowup } from '../../model/lecture/ask.js'
 export type { Pace, Phase, PlayerHooks, PlayerView } from './playing.js'
 export class LecturePlayer {
@@ -127,6 +124,7 @@ export class LecturePlayer {
   }
   setVoice(voice: Voice): void {
     if (this.#voice === voice) return
+    this.#voice.cancelPrefetch?.()
     this.#voice = voice; this.#primed = ''
     if (this.#phase === 'playing' && !this.#speechDone) this.#say(this.#sentence, this.#at())
     this.#prime(); this.#emit()
@@ -246,7 +244,7 @@ export class LecturePlayer {
     for (const fn of this.#frames) fn()
   }
 
-  dispose(): void { this.#hush(); this.#listeners.clear(); this.#frames.clear() }
+  dispose(): void { this.#hush(); this.#voice.cancelPrefetch?.(); this.#listeners.clear(); this.#frames.clear() }
 
   /** `keep`：后面已经上板的（插话的回答）留着，不收起来。 */
   #begin(index: number, keep = false): void {
@@ -320,6 +318,7 @@ export class LecturePlayer {
       onProgress: (at) => { this.#heard = Math.max(this.#heard, at) },
       onEnd: next,
       onFail: () => {
+        this.#voice.cancelPrefetch?.()
         this.#voice = silentVoice; this.#hooks.onVoiceFail?.(); this.#say(index, this.#at()); this.#emit()
       },
     })
