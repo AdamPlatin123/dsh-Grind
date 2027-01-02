@@ -313,7 +313,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 校验最终会存下来的句子。保底去掉了动作也可能令原先的划线失效。
-        const facts = [...wrongWork(steps, args.notes), ...meanDirection(steps, before.lecture.topic)]
+        const facts = [...wrongWork(steps, args.notes), ...meanDirection(steps, before.lecture.topic, answering ? frame.lecture.question : undefined)]
         if (facts.length) throw new Error('rejected, nothing was shown to the learner. Fix these calculations before sending again:\n' + issueLines(facts))
         const conflicts = answerConflicts(steps)
         if (conflicts.length) throw new Error('rejected, nothing was shown to the learner. ' + conflicts.join('\n'))

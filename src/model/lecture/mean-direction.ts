@@ -16,8 +16,27 @@ function spreadIssue(say: string, mu: number, x: number) {
   }
 }
 
-export function meanDirection(steps: readonly Step[], topic?: string): Issue[] {
+export function meanDirection(steps: readonly Step[], topic?: string, question = ''): Issue[] {
   if (!topic || !/单样本\s*[tz]\s*检验/i.test(topic) || !/双侧|双尾/.test(topic)) return []
+  return [...qualityVerdict(steps, topic + '\n' + question), ...directionOf(steps, topic)]
+}
+
+// 显著性水平只规定检验的界线。题设另给了验收约定时，不替它推断。
+function qualityVerdict(steps: readonly Step[], request: string): Issue[] {
+  if (/验收|合格|允差|公差|判废|质检标准|检验规则|质量标准|判定规则|合同|接收准则/.test(request)) return []
+  const issues: Issue[] = []
+  for (const [i,s] of steps.entries()) {
+    if (s.do?.type === 'ask' || s.do?.type === 'cross') continue
+    const lines = [s.say, s.do?.type === 'write' ? s.do.text : ''].join('\n').split(/[。；！\n]/)
+    if (lines.some(line => !/[?？“「]|错|不等于|不能|不可|并非|不代表|没法|意味着吗|若|假设|如果|例如|按照规定|合同|验收标准/.test(line) &&
+      /(?:显著|拒绝原假设|[按在]\s*[\d.]+\s*[%％]|p\s*[≤<>]).{0,35}判(?:定)?(?:为)?(?:本批|这批)?(?:产品)?不?合格/.test(line))) {
+      issues.push({step:i+1, message:'The problem gives a two-sided test, not a product acceptance rule. Keep the data and matching p-value. State whether the mean differs from the claim. Do not label a batch qualified or defective without a supplied criterion.'})
+    }
+  }
+  return issues
+}
+
+function directionOf(steps: readonly Step[], topic: string): Issue[] {
   const source = topic.normalize('NFKC').replace(/\s/g, '')
   const averages = [...source.matchAll(/(?:均值|平均(?:值)?)(?:为|是|等于|=)?([+-]?\d+(?:\.\d+)?)(千克|公斤|克|毫升|厘米|毫秒|分钟|秒|米|分|元|kg|mg|g|ml|cm|ms|s)?/gi)]
   if (averages.length !== 2 || averages[0]![2] !== averages[1]![2]) return []
