@@ -7,9 +7,7 @@ import { lastHeard } from '../../model/lecture/retell.js'
 import { WANT_MAX } from '../../model/lecture/types.js'
 import type { LectureView } from '../../model/lecture/types.js'
 import { firstSteps } from '../../model/course/gauge.js'
-import type { FirstStep } from '../../model/course/gauge.js'
 import { notesMarkdown, notesOf } from '../../model/course/notes.js'
-import type { LessonNotes } from '../../model/course/notes.js'
 import { PICKED_MAX, BasicsSchema, CourseKindSchema, DaySchema, EditSchema, ExamsSchema, LessonId, PickedSchema, PicksSchema, QuestionId, SourceSchema, TopicId, WaySchema } from '../../model/course/schema.js'
 import type { Source } from '../../model/course/schema.js'
 import { lessonKey, localDay, toCheck } from '../../model/course/types.js'
@@ -139,7 +137,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     store, search, running, books, reply: (sessionId) => reply(sessionId),
     chosen: (view, own) => reply(view.course.sessionId, own ? wake(view.course.sessionId, brought(view) + say(view, '请先读我勾的章节，再按这些页排课。', 'Read the selected chapters first, then plan from those pages.'), undefined, true) : carryOn(view)),
   })
-  const notesFor = (sessionId: string): { notes: LessonNotes[]; steps: FirstStep[]; markdown: string } => {
+  const notesFor = (sessionId: string) => {
     const view = store.need(sessionId)
     const notes = notesOf(view, (id): LectureView | undefined => {
       const tellings = lectures?.tellings(lessonKey(sessionId, id)) ?? []
@@ -148,7 +146,10 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       return best && { ...best, lecture: { ...best.lecture, retells: tellings.findLast(({ lecture }) => lastHeard(lecture))?.lecture.retells } }
     })
     const steps = firstSteps(view)
-    return { notes, steps, markdown: notesMarkdown(view.course.topic, notes, view.course.locale, localDay(), steps) }
+    const topic = title?.(sessionId) ?? view.course.topic
+    const { locale } = view.course
+    const markdown = notesMarkdown(topic, notes, locale, localDay(), steps)
+    return { topic, locale, body: { notes, steps, markdown } }
   }
   /** 第一句话没送到导师那里时先留着。对话里带过来的材料只在这句话里，重新叫的时候要原样再说一遍。 */
   const unsent = new Map<string, readonly [text: string, said: Said]>()
@@ -344,8 +345,9 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       return reply((await store.changeQuiz(at.sessionId, at.lessonId, at.no, (quiz) => skipOne(quiz, at.index))).course.sessionId)
     },
     '/notes/save': async (body) => {
-      const { course } = store.need(Session.parse(body).sessionId)
-      return { ok: true, path: await save(course.sessionId, course.topic, course.locale, notesFor(course.sessionId).markdown) }
+      const { sessionId } = Session.parse(body)
+      const { topic, locale, body: notes } = notesFor(sessionId)
+      return { ok: true, path: await save(sessionId, topic, locale, notes.markdown) }
     },
     /** 考试没有白板，答错的题到对话里问。 */
     '/ask': async (body) => {
@@ -369,7 +371,7 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
     const path = url.pathname.replace(COURSE_PREFIX, '')
     try {
       if (path === '/state' && req.method === 'GET') return send(res, 200, reply(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId))
-      if (path === '/notes' && req.method === 'GET') return send(res, 200, { ok: true, ...notesFor(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId) })
+      if (path === '/notes' && req.method === 'GET') return send(res, 200, { ok: true, ...notesFor(Session.parse({ sessionId: url.searchParams.get('sessionId') }).sessionId).body })
       const route = Object.hasOwn(routes, path) ? routes[path] : undefined
       if (!route) return fail(res, 404, 'not-found', 'no such route')
       if (req.method !== 'POST') return fail(res, 405, 'method-not-allowed', 'use POST')

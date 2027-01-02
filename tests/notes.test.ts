@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { COURSE_PREFIX } from '../src/host/course/http.js'
 import { nameChat } from '../src/host/course/name-chat.js'
 import { fileName, saveNotes } from '../src/host/course/save-notes.js'
+import { STUDY_PREFIX } from '../src/host/http-study.js'
 import type { LessonNotes } from '../src/model/course/notes.js'
 import { notesMarkdown, notesOf } from '../src/model/course/notes.js'
 import type { CourseView, LessonView, PauseView } from '../src/model/course/types.js'
@@ -132,6 +133,26 @@ describe('存进工作区', () => {
     writeText.mock.calls.length = 0
     ;(it.services.fs as { writeText: unknown }).writeText = async () => { throw Object.assign(new Error('denied'), { code: 'FS_SANDBOX_DENIED' }) }
     await expect(saveNotes(it.ctx, 'a', '导数', 'zh', 'x')).rejects.toMatchObject({ code: 'read-only' })
+  })
+
+  it('改名后复制和存盘用同一个名字，清空后恢复原名', async () => {
+    const host = await planned()
+    await heard(host, 'l1')
+    const { files, services } = workspace({ '/w/学习笔记/期末 复习.md': '原笔记' })
+    Object.assign(host.a.session, { header: { cwd: '/w' } })
+    host.ctx.provide('fs' as never, services.fs as never)
+    const rename = (title: string | null) => host.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'a', title })
+    const copy = async () => (await host.call(`${COURSE_PREFIX}/notes?sessionId=a`)).body.markdown
+    const save = async () => (await host.call(`${COURSE_PREFIX}/notes/save`, { sessionId: 'a' })).body.path
+    await rename('期末/复习')
+    const text = await copy()
+    expect(text).toMatch(/^# 期末\/复习\n/)
+    expect(await save()).toBe('学习笔记/期末 复习 2.md')
+    expect(files['/w/学习笔记/期末 复习.md']).toBe('原笔记')
+    expect(files['/w/学习笔记/期末 复习 2.md']).toBe(text)
+    await rename(null)
+    expect(await copy()).toMatch(/^# 极限和导数\n/)
+    expect(await save()).toBe('学习笔记/极限和导数.md')
   })
 
   it('接口走得通：听过一段就有小抄；这里没有文件服务，就说没有文件夹', async () => {
