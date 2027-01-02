@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { drawingIssue } from '../../src/host/lecture/nudge.js'
+import { drawingIssue, drawingNudge } from '../../src/host/lecture/nudge.js'
 import { LocalDrafts } from '../../src/host/lecture/rejected.js'
 import { issueLines } from '../../src/model/lecture/check.js'
 import type { LectureView, Step } from '../../src/model/lecture/types.js'
@@ -30,6 +30,23 @@ it('先核对每个观测值减谁，讲到抽样分布时才需要检验图，�
   expect(check({ ...data, rows:[['温度','减 8'],['7','?'],['9','?']] })?.material.name).toBe('sample-vs-claim')
   expect(check(data, '这次落在拒绝域里吗？')?.material.name).toBe('sample-vs-claim')
   expect(check(data, '双侧各取多少？')?.material.name).toBe('sample-vs-claim')
+})
+
+it('追问改读数后，第一次说过线不能只给两栏数字。旧条件、已有图和只要文字分别处理', () => {
+  const sample = { type:'chalk' as const, id:'dist', domain:'kit' as const, parts:[{ id:'m', kind:'use', of:'sample-vs-claim' }] }
+  const claim: Step = { say:'新的 t 为 1.7，没到临界值 2.2。' }
+  const update: Step = { say:'改样本标准差。',do:{type:'revise',target:'dist',set:[{id:'m',sd:9}]} }
+  const ask = (steps: Step[], question='标准差改成 9', old=false, topic='单样本 t 检验') =>
+    drawingNudge()('demo',{kind:'answer',title:'判断',steps,question,onBoard:old ? new Map([['dist',sample]]) : new Map()},'',[topic]).undrawn
+  expect(ask([claim, {say:'后来才画。',do:sample}])).toMatch(/^step 1 /)
+  expect(ask([claim], '这个结论是什么意思？', true)).toBeUndefined()
+  expect(ask([claim], '标准差改成 9', true)).toMatch(/^step 1 /)
+  expect(ask([update, claim], '标准差改成 9', true)).toBeUndefined()
+  expect(ask([{...claim, do:sample}])).toBeUndefined()
+  expect(ask([claim], '只要文字，不要画图')).toBeUndefined()
+  expect(ask([claim], '这回换成配对检验')).toBeUndefined()
+  expect(ask([claim], '只是改个参数', false, '控制器的临界值')).toBeUndefined()
+  expect(ask([{say:'6 个数的平均数是 15。'}])).toBeUndefined()
 })
 
 it('错误选项提到的东西不算老师又讲了一遍，题干真在讲时仍提醒', () => {

@@ -5,6 +5,7 @@
  */
 import type { Element } from './check.js'
 import { drawnWords } from './chalk/kit-said.js'
+import { wordsOnly } from './chalk/preference.js'
 import { materialLine, materialOf, materialsIn } from './chalk/kit-shelf.js'
 import type { Material } from './chalk/kit-types.js'
 import { SIGHTS } from './seen.js'
@@ -27,6 +28,26 @@ export function drawsHere(steps: readonly Step[], onBoard: ReadonlyMap<string, E
 
 // 区分 LaTeX 的求和符号与 SQL 函数名，保留真正的 SUM(...)。
 const cueText = (s: string) => s.replace(/\\sum(?![a-zA-Z])/g, '∑')
+
+/** 举手只改了一个数，也可能第一次需要看统计量落在界线的哪边。
+ * 旧图可以接着指，换条件则要更新。当步以后的图不抵用。 */
+export function unseenCutoff(steps: readonly Step[], onBoard: ReadonlyMap<string, Element>, topic = '', question = '') {
+  if (!/(?:单样本|one[- ]sample).{0,18}(?:[tz]\s*检验|[tz][- ]test|均值检验)/i.test(topic)
+      || wordsOnly(question) || wordsOnly(topic) || /双样本|两(?:独立)?样本|配对|paired|two[- ]sample/i.test(question)) return
+  const i = steps.findIndex(({say, do:a}) => a?.type !== 'ask' &&
+    /临界值|拒绝域|落在.{0,8}尾|越过.{0,4}线|过了线|critical value|rejection region|in the tail/i.test(say))
+  if (i < 0 || !steps.some(s => /\d/.test(s.say))) return
+  const revised = /抄错|记错|写错|换成|改成|改为|修改|变成|其实是|instead|change[ds]?|corrected/i.test(question + '\n' + steps[i]!.say)
+  const distribution = (e: Element | undefined) => e?.type === 'chalk' && e.parts.some(p => p.of === 'sample-vs-claim')
+  if (!revised && [...onBoard.values()].some(distribution)) return
+  if (steps.slice(0,i+1).flatMap(stepActions).some(a => {
+    if (a.type === 'revise' && distribution(onBoard.get(a.target))) return !revised || !!a.set?.length || !!a.vars?.length
+    if (a.type === 'plot' || a.type === 'plane' || a.type === 'area' || a.type === 'point') return true
+    return a.type === 'chalk' && (distribution(a) || a.domain === 'math' ||
+      a.parts.some(p => p.kind === 'space') && a.parts.some(p => /^(line|curve|area)$/.test(p.kind)))
+  })) return
+  return 'step ' + (i+1) + ' compares a test statistic with a cutoff. Show the new statistic and boundary on one labelled scale at this step. Or update the same sample-vs-claim (claim, mean, sd, n, side, law) and compare the observed tail p with alpha. The p tails are not the rejection region. Keep the data, recompute any affected values, and do not invent missing givens'
+}
 
 /** 这一步里听到的和写在板上的，式子也算：`x^2+2x` 就认得出是哪一样。 */
 function wordsOf(step: Step): string {

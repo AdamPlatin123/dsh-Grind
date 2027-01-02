@@ -8,10 +8,10 @@ import { labHint, omittedModel } from '../../model/lecture/physics/choose.js'
 import { unpictured } from '../../model/lecture/pictured.js'
 import { unseen } from '../../model/lecture/seen.js'
 import type { SegmentKind, Step } from '../../model/lecture/types.js'
-import { drawingsOn, drawsHere, retold, sideless, undrawnMaterial } from '../../model/lecture/undrawn.js'
+import { drawingsOn, drawsHere, retold, sideless, undrawnMaterial, unseenCutoff } from '../../model/lecture/undrawn.js'
 import { motionless } from './physics.js'
 
-interface Part { readonly kind: SegmentKind; readonly title: string; readonly steps: readonly Step[]; readonly last?: boolean | undefined; readonly onBoard: ReadonlyMap<string, Element> }
+interface Part { readonly kind: SegmentKind; readonly title: string; readonly steps: readonly Step[]; readonly last?: boolean | undefined; readonly onBoard: ReadonlyMap<string, Element>; readonly question?: string | undefined }
 /** `bare`：可以晚一段再补的。`undrawn`：没有图就只能凭空想的，哪怕他正等着也值得补这一次。 */
 export interface Nudge { readonly bare?: string | undefined; readonly undrawn?: string | undefined }
 
@@ -40,6 +40,8 @@ export function drawingNudge(): (lesson: string, part: Part, opening: string, co
     if (wrong && twice('a tree drawn as a graph')) return { undrawn: wrong }
     const copied = retold(part)
     if (copied && twice('a table that retells the picture')) return { undrawn: copied }
+    const cutoff = kind === 'answer' && unseenCutoff(steps, onBoard, context[0], part.question)
+    if (cutoff && twice('sample cutoff')) return { undrawn: cutoff }
     const lab = drawsHere(steps, onBoard, false) ? undefined : twice(omittedModel(title, steps, opening, context))
     const found = undrawnMaterial({ kind, title, steps, onBoard, topic: context[0] })
     // 素材能照着他的题填，所以先说素材；实验条件合适也可以用
