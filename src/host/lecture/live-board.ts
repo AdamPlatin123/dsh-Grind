@@ -45,7 +45,10 @@ export function boardHint(view: LectureView | undefined, scope: ShelfLesson): st
       const verb = item?.type === 'chalk' ? 'revise' : item?.type === 'physics' ? 'tune' : item?.type === 'schematic' ? 'rewire' : undefined
       if (!verb) continue
       if (hand?.edit) return `\nThe learner changed a copy of board "${id}". That copy is already on your first step, so do not draw it again.`
-      return `\n${circled ? 'The learner circled' : 'The last drawing in front of the learner is'} board "${id}". To change it: ${verb} with target "${id}", only what changes. To look at it again: show.`
+      const copy = hand && verb === 'revise'
+        ? ' Changes in an answer are local to that answer. If the question changes this example, revise this board at the first changed condition. Keep the other part ids and values, even when a connection changes. No need to redraw a separate copy.'
+        : ''
+      return `\n${circled ? 'The learner circled' : 'The last drawing in front of the learner is'} board "${id}". To change it: ${verb} with target "${id}", only what changes. To look at it again: show.${copy}`
     }
   }
   const likely = new Set<string>()
