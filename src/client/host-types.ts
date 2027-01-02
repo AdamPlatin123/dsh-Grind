@@ -146,7 +146,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
       scope: 'session'
       owner: { view?: string }
     }
-    /** 宿主对话页顶栏最左边的空位（rc.5 `ConversationHeader`），没有别的插件占着。 */
+    /** 宿主对话页顶栏最左边的空位（rc.5 `ConversationHeader`）。单例槽，可能与 dsh-unlag 等其他插件共用；Grind 用 priority 10 错开它们的默认 priority 0。 */
     'conversation.header.leading': {
       kind: 'single'
       scope: 'root'

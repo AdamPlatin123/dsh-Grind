@@ -99,10 +99,11 @@ export function registerWorkspaceSlots(ctx: Context, actions: WorkspaceActions):
     ),
   )
 
-  // 对话单独打开以后，从这里回到白板
+  // 对话单独打开以后，从这里回到白板。这是单例槽，dsh-unlag 等插件也可能在默认
+  // priority 0 注册；用 priority 10 错开，避免同优先级重复注册抛错连累整个插件。
   ctx.effect(() =>
     ctx.slots.inject('conversation.header.leading', () =>
-      ctx.slots.register({ name: 'conversation.header.leading' }, function BoundReturnButton(): ReactNode {
+      ctx.slots.register({ name: 'conversation.header.leading', priority: 10 }, function BoundReturnButton(): ReactNode {
         return <ReturnButton uiSession={uiSession} onReturn={openEmbeddedPanel} />
       }),
     ),
