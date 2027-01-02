@@ -48,7 +48,7 @@ import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
 import { liveFacts } from './live-board.js'
-import { drawingNudge } from './nudge.js'
+import { drawingIssue, drawingNudge } from './nudge.js'
 import { measurements } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
 import { discardable } from './standing.js'
@@ -279,8 +279,8 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const owes = missingAtEnd(input.steps)
         if (owes && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${owes}. Show each missing observation at the line that explains it, or in one more part before the last one. Keep the same example and conditions. If the lesson turned out not to need it, send the same part again unchanged` })
         // 讲的、问的是有形状的东西却没画：哪怕他正停下来等，也值得补这一次，没有图他就只能凭空想
-        if (undrawn && !nagged.has(sessionId)) talk.push({ step: 0, message: `${undrawn}. If every line is clear without that, send the same part again unchanged` })
-        if (bare && bare !== undrawn && calm && !nagged.has(sessionId)) talk.push({ step: 0, message: `${bare}. If every line is clear without that, send the same part again unchanged` })
+        if (undrawn && !nagged.has(sessionId)) talk.push(drawingIssue(undrawn, input.steps.length))
+        if (bare && bare !== undrawn && calm && !nagged.has(sessionId)) talk.push(drawingIssue(bare, input.steps.length))
         if (talk.length > 0) nagged.add(sessionId)
         let steps = input.steps
         let dropped: number[] = []

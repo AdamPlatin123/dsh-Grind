@@ -1,7 +1,7 @@
 /**
  * 这一段讲的东西素材库里画得出来，学习者眼前却一张图也没有：说清楚是哪一步、哪一样、怎么填。
  *
- * 课本的页、式子、表格和名词卡都不算图：看着一页书上的方程，看不见它在说什么形状。
+ * 页、式子、名词卡和抄数的表格不算图。真值表等本身就是表的对象可以逐格填写。
  */
 import type { Element } from './check.js'
 import { drawnWords } from './chalk/kit-said.js'
@@ -31,7 +31,9 @@ function wordsOf(step: Step): string {
     action.type === 'write' ? [action.text]
       : action.type === 'term' || action.type === 'derive' ? [JSON.stringify(action).replace(/\\\\/g, '\\')]
         : action.type === 'table' ? [action.label ?? '', ...action.rows.map((row) => row.join(' '))]
-          : action.type === 'ask' ? [action.question, ...(action.options ?? [])] : []))].join('\n')
+          // 选项里可以故意写错。干扰项提到的东西不能算老师又讲了一遍，
+          // 也不能据此叫他提前画出选项。题干和这一步说的话仍参与匹配。
+          : action.type === 'ask' ? [action.question] : []))].join('\n')
 }
 
 const SIDES = /[左右](?:孩子|子树|儿子|旋)|(?:左边|左侧)[^。；]{0,12}(?:小|大)|二叉|完全树|(?:left|right) (?:child|subtree|rotation)|binary (?:search )?tree/i
@@ -68,6 +70,20 @@ export function retold({ steps, onBoard }: { readonly steps: readonly Step[]; re
 
 export interface Undrawn { readonly step: number; readonly material: Material; readonly message: string }
 
+// These materials teach a table itself. A labelled table with actual entries
+// can cover cases outside the kit's limits (e.g. a zero row). A list of
+// voltages still cannot show how a circuit is wired.
+const TABULAR = new Set(['routh-table', 'truth-table', 'operation-table', 'string-table', 'confusion-grid'])
+function tableShown(material: Material, steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): boolean {
+  if (!TABULAR.has(material.name)) return false
+  return steps.flatMap(stepActions).some((action) => {
+    const table = action.type === 'fill' || action.type === 'light' || action.type === 'show' ? onBoard.get(action.target) : action
+    if (table?.type !== 'table' || table.rows.length < 2 || !material.cue.test([table.label, ...table.rows[0]!].join(' '))) return false
+    const data = table.rows.slice((table.style ?? 'table') === 'table' ? 1 : 0)
+    return data.filter(row => row.filter(cell => cell.trim()).length >= 2).length >= 2
+  })
+}
+
 /** 标题就在说它，或者有两步在说它，才是这一段的正事；顺口提一句的不算。 */
 export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   readonly kind: SegmentKind; readonly title: string; readonly steps: readonly Step[]; readonly onBoard: ReadonlyMap<string, Element>
@@ -83,6 +99,7 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
+  if (tableShown(material, steps.slice(0, step || 1), onBoard)) return undefined
   // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
   const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
   if (old) {

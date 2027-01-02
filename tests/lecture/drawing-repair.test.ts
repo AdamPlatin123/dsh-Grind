@@ -1,0 +1,48 @@
+import { expect, it } from 'vitest'
+import { drawingIssue } from '../../src/host/lecture/nudge.js'
+import { LocalDrafts } from '../../src/host/lecture/rejected.js'
+import { issueLines } from '../../src/model/lecture/check.js'
+import type { LectureView, Step } from '../../src/model/lecture/types.js'
+import { undrawnMaterial } from '../../src/model/lecture/undrawn.js'
+
+it('错误选项提到的东西不算老师又讲了一遍，题干真在讲时仍提醒', () => {
+  const found = (question: string) => {
+    const steps: Step[] = [
+      { say: '先说一句极点位置，再看第一列。' },
+      { say: '把两行相乘的结果相减。' },
+      { say: '轮到你了。', do: { type: 'ask', question, options: ['只看极点位置', '检查首列的符号'] } },
+    ]
+    return undrawnMaterial({ kind: 'lesson', title: '核对计算', onBoard: new Map(), steps })
+  }
+  expect(found('下一步检查什么？')).toBeUndefined()
+  expect(found('极点位置改变后，响应会怎样？')?.step).toBe(1)
+})
+
+it('结构本身是表时允许当步列出真数据，错表、空表、晚到的表和只列数的电路仍要补画', () => {
+  const found = (title: string, label: string, rows: string[][], at = 0) => {
+    const steps: Step[] = [0, 1, 2].map(i => ({ say: title }))
+    steps[at]!.do = { type: 'table', id: 't', label, rows }
+    return undrawnMaterial({ kind: 'lesson', title, onBoard: new Map(), steps })
+  }
+  const rows = [['幂次', '首列', '次列'], ['s²', '2', '4'], ['s¹', '0', '0']]
+  expect(found('排劳斯表', '劳斯表', rows)).toBeUndefined()
+  expect(found('真值表', '真值表', [['p', '¬p'], ['T', 'F'], ['F', 'T']])).toBeUndefined()
+  expect(found('排劳斯表', '测量值', rows)?.step).toBe(1)
+  expect(found('排劳斯表', '劳斯表', [['幂次', '首列'], ['s²', ''], ['s¹', '']])?.step).toBe(1)
+  expect(found('排劳斯表', '劳斯表', rows, 1)?.step).toBe(1)
+  expect(found('戴维南等效电路', '戴维南等效电路', [['支路', '电压'], ['B', '2'], ['C', '3']])?.step).toBe(1)
+})
+
+it('画面和讲法同时要修，退回编号包含两步，正常的中间一步原样保留', () => {
+  const drafts = new LocalDrafts(), tutor = {}
+  const view = () => ({ lecture: { sessionId: 'lesson' }, segments: [] } as unknown as LectureView)
+  const raw = { kind: 'lesson', title: '分流', steps: [{ say: '起点' }, { say: '保留' }, { say: '终点' }] }
+  const issues = [drawingIssue('step 1 speaks of how a circuit is connected', 3), { step: 3, message: 'explain the unit' }]
+  const error = new Error('rejected, nothing was shown to the learner.\n' + issueLines(issues))
+  expect(String(drafts.remember(tutor, raw, view, error, 0))).toContain('repair:"d1:1,3"')
+  const steps = [{ say: '分叉前' }, { say: '汇合后' }]
+  const fixed = drafts.read(tutor, { ...raw, repair: 'd1:1,3', steps }, view)
+  expect(fixed.args).toMatchObject({ steps: [steps[0], raw.steps[1], steps[1]] })
+  expect(drawingIssue('the topic mentions step 2', 3).step).toBe(0)
+  expect(drawingIssue('step 5 is out of range', 3).step).toBe(0)
+})
