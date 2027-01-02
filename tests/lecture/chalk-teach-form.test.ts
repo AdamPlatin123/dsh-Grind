@@ -25,6 +25,12 @@ describe('whiteboard_teach as projected by DSH', () => {
     const {repair}=previous.properties
     delete previous.properties.repair
     for(const action of previous.properties.steps.items.properties.do.oneOf){
+      // 选错再练那一栏收的时候放宽，给导师看的写全
+      if(action.properties.type.const==='ask'){
+        expect(Object.keys(action.properties.fixes.items.properties)).toEqual(['for','follow'])
+        expect(Object.keys(action.properties.fixes.items.properties.follow.properties)).toEqual(['question','options','answer','replies'])
+        action.properties.fixes.items.properties={}
+      }
       if(!['chalk','revise'].includes(action.properties.type.const))continue
       expect(action.properties.at.oneOf[1]).toEqual({type:'string'})
       action.properties.at=action.properties.at.oneOf[0]

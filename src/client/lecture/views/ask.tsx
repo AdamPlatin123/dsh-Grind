@@ -112,7 +112,7 @@ function FollowUp({ follow, attempt, busy, zh, onPick, onSkip }: { readonly foll
         <p className="dt2-wb-verdict" role="status" data-right={correct}>
           {reply === null
             ? <b>{zh ? '没作答，先看解释。' : 'Skipped. Here is the explanation.'}</b>
-            : correct ? <b>{zh ? '这次分开了。' : 'That separates them.'}</b> : <b>{zh ? '又错在这里了，导师会记着，后面再帮你。' : 'Missed again. Your tutor will keep this in mind.'}</b>}
+            : correct ? <b>{zh ? '这次做对了。' : 'You got it this time.'}</b> : <b>{zh ? '又错在这里了，导师会记着，后面再帮你。' : 'Missed again. Your tutor will keep this in mind.'}</b>}
         </p>
         {why && <p className="dt2-wb-muted"><Line text={shownOf(why)} /></p>}
       </>}

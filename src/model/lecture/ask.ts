@@ -103,8 +103,10 @@ export function salvageFixes(ask: Pick<AskAction, 'options' | 'replies' | 'answe
     const item = fixRecord(one)
     if (!item) continue
     const from = fixText(item.for, 120)
-    const say = fixText(item.say, 400)
-    if (!from || !say || from === key || !ask.options.includes(from) || seen.has(from)) continue
+    if (!from || from === key || !ask.options.includes(from) || seen.has(from)) continue
+    // 没另外写，就用这个选项本来的那句
+    const say = fixText(item.say, 400) ?? fixText(ask.replies?.[ask.options.indexOf(from)], 400)
+    if (!say) continue
     if (explicitVerdict(say) === true) continue
     const follow = cleanFollow(item.follow)
     if (!follow || !sound({ for: from, say, follow })) continue

@@ -58,6 +58,13 @@ describe('定点补讲与追问题', () => {
     expect(salvageFixes(action, bad.fixes)?.map((fix) => fix.for)).toEqual(['配子体', '都不是'])
   })
 
+  it('没另外写那句解释，就用这个选项本来的回应', () => {
+    const bare = structuredClone(action) as { fixes?: { for: string; say?: string }[] } & AskAction
+    for (const fix of bare.fixes!) delete (fix as { say?: string }).say
+    const at = action.options!.indexOf('配子体')
+    expect(salvageFixes(action, bare.fixes)?.find((fix) => fix.for === '配子体')?.say).toBe(action.replies![at])
+  })
+
   it('有定向补讲时只生成这一份即时反馈，不再拼原错项回应', () => {
     const instant = instantAnswer(segment(), '配子体', 2, 'zh')!
     expect(instant.steps.map(({ say }) => say).join('')).toContain('绿色叶状体能独立生活')
