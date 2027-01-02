@@ -1,0 +1,36 @@
+/** 双侧检验取绝对值算尾面积，样本高于还是低于原假设仍由有符号的差决定。
+ * 仅拦题面、分子和明确判词能逐一对上的冲突，不推断显著性或单侧备择。 */
+import type { Issue } from './check.js'
+import type { Step } from './types.js'
+
+export function meanDirection(steps: readonly Step[], topic?: string): Issue[] {
+  if (!topic || !/单样本\s*[tz]\s*检验/i.test(topic) || !/双侧|双尾/.test(topic)) return []
+  const source = topic.normalize('NFKC').replace(/\s/g, '')
+  const averages = [...source.matchAll(/(?:均值|平均(?:值)?)(?:为|是|等于|=)?([+-]?\d+(?:\.\d+)?)(千克|公斤|克|毫升|厘米|毫秒|分钟|秒|米|分|元|kg|mg|g|ml|cm|ms|s)?/gi)]
+  if (averages.length !== 2 || averages[0]![2] !== averages[1]![2]) return []
+  const given = averages.filter(a => /(?:声称|宣称|标称|标注|原假设|说|承诺|标准要求|规定)(?:每[^\d，。；]{1,6})?$/.test(source.slice(0,a.index)))
+  if (given.length !== 1) return []
+  const mu = Number(given[0]![1]), x = Number(averages.find(a => a !== given[0])![1])
+  if (!Number.isFinite(x-mu) || x === mu) return []
+  // 不拿另一道题、另一个分组或反向相减的统计量核对这句话。
+  const numerators = steps.flatMap(({do:a}) => a?.type !== 'derive' ? [] : a.lines.flatMap(({tex}) =>
+    [...tex.replace(/[−–]/g,'-').replace(/\s/g,'').matchAll(/(?:^|[=,])[tz]=\\[dt]?frac\{([+-]?\d+(?:\.\d+)?)-([+-]?\d+(?:\.\d+)?)\}/gi)]))
+  if (!numerators.length || numerators.some(n => Number(n[1]) !== x || Number(n[2]) !== mu)) return []
+  const mass = /^(?:千克|公斤|克|kg|mg|g)$/i.test(averages[0]![2] ?? '')
+  const opposite = x > mu ? (mass ? /偏[轻低小]/ : /偏[低小]/) : (mass ? /偏[重高大]/ : /偏[高大]/)
+  const issues: Issue[] = []
+  for (const [i, step] of steps.entries()) {
+    const say = step.say
+    if (step.do?.type === 'cross' || /样本均值.{0,8}(?:改|换)|另一(?:组|批)|换一(?:组|批)|反过来/.test(say)) break
+    if (step.do?.type === 'ask') continue
+    for (const s of say.split(/[。；！\n]/)) {
+      if (/[?？「“]|错误|误判|错例|不(?:能|会|再|应|是)|并非|没有|不一定|未必|假如均值|假设均值|偏[轻低小重高大].{0,3}偏[轻低小重高大]/.test(s)) continue
+      const word = /(?:判(?:断)?(?:为|成)|翻成|结论是|说明(?:总体)?(?:平均值|均值)?)(偏[高低大小轻重])/.exec(s)?.[1]
+      if (word && opposite.test(word)) {
+        issues.push({ step: i+1, message: 'Check the direction of "'+word+'". The sample minus the stated mean is '+x+' − '+mu+' '+(x>mu?'>':'<')+' 0. Two-sided tail areas do not reverse that sign. Keep the decision about significance separate.' })
+        break
+      }
+    }
+  }
+  return issues
+}

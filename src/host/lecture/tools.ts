@@ -18,6 +18,7 @@ import katex from 'katex'
 import { struck } from '../../model/text.js'
 import { lessonKey, splitKey } from '../../model/course/types.js'
 import { soundFix, wrongWork } from '../../model/lecture/worked.js'
+import { meanDirection } from '../../model/lecture/mean-direction.js'
 import { answerConflicts } from '../../model/lecture/ask.js'
 import { actionsOf, checkSteps, elementsOf, issueLines } from '../../model/lecture/check.js'
 import { codeLine } from '../../model/lecture/code-line.js'
@@ -312,7 +313,7 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
         const complete = steps === input.steps
         if (inCourse && course.named) steps = await course.named(sessionId, steps)
         // 校验最终会存下来的句子。保底去掉了动作也可能令原先的划线失效。
-        const facts = wrongWork(steps, args.notes)
+        const facts = [...wrongWork(steps, args.notes), ...meanDirection(steps, before.lecture.topic)]
         if (facts.length) throw new Error('rejected, nothing was shown to the learner. Fix these calculations before sending again:\n' + issueLines(facts))
         const conflicts = answerConflicts(steps)
         if (conflicts.length) throw new Error('rejected, nothing was shown to the learner. ' + conflicts.join('\n'))
