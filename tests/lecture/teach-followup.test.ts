@@ -8,7 +8,8 @@ import * as json from '@deepseek-ai/dsh-storage-json'
 import { beforeAll, expect, it } from 'vitest'
 
 import { foldBoard } from '../../src/client/lecture/fold.js'
-import { boardHint } from '../../src/host/lecture/live-board.js'
+import { boardHint, liveFacts } from '../../src/host/lecture/live-board.js'
+import { resolveEdits } from '../../src/host/lecture/board-references.js'
 import { openLectureStore, type LectureStore } from '../../src/host/lecture/store.js'
 import { createTeachTool } from '../../src/host/lecture/tools.js'
 import { revise } from '../../src/model/lecture/chalk/state.js'
@@ -76,6 +77,40 @@ async function setup(steps: Step[] = [line(loop(16))]) {
   }
   return { store, key, play, ask, answer, view: () => store.need(key) }
 }
+
+it('答疑第一步聚焦同一电阻也保留学生改过的阻值，讲完回到原课', async () => {
+  const { ask, answer, play } = await setup()
+  expect(stateSummary(handFrame(await ask()))).toContain('Changed copy of #loop')
+  const own = await answer('q1', { type: 'revise', target: 'loop', focus: ['R'] })
+  const shown = await play(own.id)
+  checkCopy(shown, 32)
+  expect(board(shown)).toMatchObject({ focus: ['R'] })
+  expect(board(await play('s1'))).toEqual(loop(16))
+})
+
+it('同一步中接着改条件只回报最终读数，后面再动仍然逐步回报', () => {
+  const next = trialEdit(loop(32), loop(48))!
+  const steps = [{ ...line(next), beside: edit }]
+  const actual = liveFacts(steps, new Map([['loop', loop(16)]]))
+  expect(actual).toHaveLength(1)
+  expect(actual).toEqual(liveFacts([line(loop(48))], new Map()))
+  expect(liveFacts([...steps, line(edit)], new Map([['loop', loop(16)]]))).toHaveLength(2)
+})
+
+it('接着学生的副本增删边，重复同一改动只做一次，矛盾和原本的重复不抹掉', () => {
+  const edge = { kind: 'edge', id: 'ab', from: 'A', to: 'B' }
+  const graph: Chalk = { type: 'chalk', domain: 'graph', id: 'g', parts: [
+    { kind: 'vertex', id: 'A' }, { kind: 'vertex', id: 'B' }, { ...edge, id: 'ba', from: 'B', to: 'A' },
+  ] }
+  const beside = { type: 'revise' as const, target: 'g', drop: ['ba'], add: [edge] }
+  const apply = (a: Action) => resolveEdits([{ ...line(a), beside }], new Map([['g', graph]]), new Set()).steps[0]!.do
+  expect(apply({ ...beside, focus: ['ab'] })).toEqual({ type: 'revise', target: 'g', focus: ['ab'] })
+  expect(apply({ type: 'revise', target: 'ab', focus: ['ab'] })).toMatchObject({ target: 'g', focus: ['ab'] })
+  const conflict = { ...edge, from: 'B', to: 'A' }
+  expect(apply({ ...beside, add: [conflict] })).toMatchObject({ add: [conflict] })
+  expect(apply({ ...beside, add: [edge, edge] })).toMatchObject({ add: [edge, edge] })
+  expect(graph.parts.at(-1)?.id).toBe('ba')
+})
 
 it('只接上前一次答疑，不把新举手改的电阻装到前一张图上', async () => {
   const { store, key, answer, ask, play, view } = await setup()

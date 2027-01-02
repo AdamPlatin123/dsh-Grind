@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { alignSolidSlice, solidSliceConflict } from '../../src/model/lecture/chalk/solid-said.js'
+import { resolveEdits } from '../../src/host/lecture/board-references.js'
+import { resolveSolidSlice } from '../../src/model/lecture/chalk/solid-said.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
 import { noteElement, type Element } from '../../src/model/lecture/elements.js'
 import { section } from '../../src/model/lecture/chalk/solid-section.js'
@@ -14,11 +15,22 @@ const drawing = (...parts: Part[]): Chalk => ({ type: 'chalk', domain: 'solid', 
 const scene = drawing(turn, cut)
 const focus: Revise = { type: 'revise', target: 'body', focus: ['S'] }
 const say = '在 x = 0.5 处切一刀。'
+const alignSolidSlice = <T extends Chalk | Revise>(a: T, text: string, old?: Chalk, q?: string) => resolveSolidSlice(a, text, old, q).action
+const solidSliceConflict = (...args: Parameters<typeof resolveSolidSlice>) => resolveSolidSlice(...args).conflict
 
 describe('讲述和切面常数使用同一坐标', () => {
+  it('首步只有新图也核对位置，原题和讲述冲突时只退回那一步', () => {
+    const start = [{ say, do: scene }]
+    const got = resolveEdits(start, new Map(), new Set(), new Map(), '旋转体的截面')
+    expect(got.steps[0]?.do).toMatchObject({ parts: [turn, { ...cut, pos: 0.5 }] })
+    expect(got.details).toHaveLength(1)
+    expect(() => resolveEdits([{ say: '取这个旋转体。' }, ...start], new Map(), new Set(), new Map(), '求 x=0.75 处的截面'))
+      .toThrow(/- step 2: .*0\.75.*0\.5/)
+    expect(start[0]?.do).toBe(scene)
+  })
+
   it('同轴旋转体，检查动作、所见截面、读数和下一步引用', () => {
-    const aligned = alignSolidSlice(scene, say)
-    const steps = [{ say, do: aligned }, { say: '看这个圆盘。', do: alignSolidSlice(focus, '看这个圆盘。', aligned) }]
+    const { steps } = resolveEdits([{ say, do: scene }, { say: '看这个圆盘。', do: focus }], new Map(), new Set())
     expect(checkSteps({ kind: 'answer', steps, onBoard: new Map(), checkTex: () => null })).toEqual([])
     const known = new Map<string, Element>()
     for (const step of steps) noteElement(known, step.do)

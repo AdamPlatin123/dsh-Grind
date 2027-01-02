@@ -1,10 +1,10 @@
-/** Repair the external spelling of an edit only when the ownership is
- * unambiguous. No numbers, units, topology, animation times or guesses are
- * inferred here. The normal per-step validation still owns those. */
+/** Resolve edits against the board at that step. Never invent a position:
+ * a static cut can use an explicit coordinate, subject to the learner's own givens. */
 import {bindCue,type Cues} from './semantic-position.js'
+import { resolveSolidSlice } from '../../model/lecture/chalk/solid-said.js'
 import { noteElement, type Element } from '../../model/lecture/elements.js'
 import type { Step } from '../../model/lecture/types.js'
-import type { Chalk, Revise } from '../../model/lecture/chalk/types.js'
+import type { Chalk, Part, Revise } from '../../model/lecture/chalk/types.js'
 
 function referenced(a:Revise){
   return [...a.set?.map(p=>p.id)??[],...a.drop??[],...a.focus??[]]
@@ -34,19 +34,38 @@ function normal(scene:Chalk,a:Revise):Revise {
   return {...a,target:scene.id,...(changes?{set:changes}:{})}
 }
 
-export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,reserved:ReadonlySet<string>,cues:Cues=new Map()) {
+// The learner's edit is already on the answer's copy. A tutor may repeat it
+// while adding a new edge or pointing at it. Never drop a different definition
+// of the same id or hide a duplicate inside the tutor's own transaction.
+const samePart=(a:Part,b:Part)=>Object.keys(a).length===Object.keys(b).length&&
+  Object.keys(a).every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]))
+function afterTrial(a:Revise,trial:Revise):Revise {
+  if(a.target!==trial.target)return a
+  const add=a.add?.filter((p, i, all)=>a.drop?.includes(p.id)||
+    all.some((q, j)=>i!==j&&q.id===p.id)||!trial.add?.some(q=>samePart(p,q)))
+  const drop=a.drop?.filter((id, _, all)=>!trial.drop?.includes(id)||trial.add?.some(p=>p.id===id)||
+    all.indexOf(id)!==all.lastIndexOf(id))
+  if(add?.length===a.add?.length&&drop?.length===a.drop?.length)return a
+  return {...a,add:add?.length?add:undefined,drop:drop?.length?drop:undefined}
+}
+
+export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,reserved:ReadonlySet<string>,cues:Cues=new Map(), learner?:string) {
   const details:string[]=[]
-  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'))return {steps,details}
+  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'||(s.do?.type==='chalk'&&s.do.domain==='solid')))return {steps,details}
   const known=new Map(onBoard)
   const ids=new Set([...reserved,...steps.flatMap(s=>s.do&&'id'in s.do?[s.do.id]:[])])
   const missing=new Set(cues.keys())
   const out=steps.map((step,index)=>{
+    // stepActions, checkSteps and the player all apply the side drawing first.
+    const trial=step.beside?.type==='revise'?step.beside:undefined
+    if(trial)noteElement(known,trial)
     let a=step.do
     if(!a)return step
     if(a.type==='revise'){
       const base=targetOf(known,ids,a)
       if(base)a=normal(base,a)
       if(a!==step.do)details.push('Step '+(index+1)+' uses target "'+a.target+'". Inside set, identify the part by id and supply changed fields only.')
+      if(trial)a=afterTrial(a,trial)
     }
     const cue=cues.get(index)
     if(cue&&(a.type==='chalk'||a.type==='revise')){
@@ -56,6 +75,16 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
         a={...a,at}
         missing.delete(index)
         if(cue.value===undefined)details.push('Step '+(index+1)+': '+cue.name+' is frame '+at+'.')
+      }
+    }
+    if(a.type==='chalk'||a.type==='revise'){
+      const old=a.type==='revise'?known.get(a.target):undefined
+      const previous=old?.type==='chalk'?old:undefined
+      if((a.type==='chalk'?a.domain:previous?.domain)==='solid'){
+        const { action: aligned, conflict }=resolveSolidSlice(a,step.say,previous,learner)
+        if(conflict)throw new Error('rejected, nothing was shown to the learner. Fix the items below:\n- step '+(index+1)+': '+conflict)
+        if(aligned!==a)details.push('Step '+(index+1)+': used the stated cut coordinate. Continue from the updated section and its readings.')
+        a=aligned
       }
     }
     if(a.type==='cross'&&!a.snippet)known.delete(a.target)

@@ -51,7 +51,7 @@ import { liveFacts } from './live-board.js'
 import { drawingIssue, drawingNudge } from './nudge.js'
 import { measurements } from './physics.js'
 import { TOOL_DESCRIPTION } from './protocol.js'
-import { discardable } from './standing.js'
+import { boardsForAnswer, discardable } from './standing.js'
 import type { LectureStore } from './store.js'
 import { unwrap } from './tool-spec.js'
 export const TOOL_NAME = 'whiteboard_teach'
@@ -244,20 +244,17 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
           : standing.filter(s => !s.dropped && s.kind === 'lesson')
         // Unplayed IDs remain reserved. Their contents cannot supply a target, caption or reading.
         const reserved = new Set(elementsOf(standing).keys())
-        const onBoard = answering ? elementsOf(prior,true) : elementsOf(standing)
+        const onBoard = answering ? boardsForAnswer(prior) : elementsOf(standing)
         const drawn = actionsOf(answering ? prior : standing)
-        if(answering)for(const part of prior)for(const a of actionsOf([part])){
-          if(a.type==='cross'&&!a.snippet)onBoard.delete(a.target)
-          if('guess' in a&&a.guess&&'id' in a&&!Object.hasOwn(part.guesses??{},a.id))onBoard.delete(a.id)
-        }
         const pageOf = inCourse ? await course.pages?.(sessionId, args.steps, onBoard) : undefined
         const questionOf = inCourse ? await course.questions?.(sessionId, args.steps, onBoard) : undefined
         const clipOf = inCourse ? await course.clips?.(sessionId, args.steps, onBoard) : undefined
-        const resolved = resolveEdits(args.steps, onBoard, reserved, cues)
-        // 他举手前自己改过的那份图，接在回答的第一步上，导师对着它讲
+        // 先放学习者举手时的副本，再在这份图上解析导师的指点和改动。原板书保持不变。
         const edit = answering ? handsOf(frame.lecture).at(-1)?.edit : undefined
-        const [lead, ...others] = resolved.steps
-        const shown = edit && lead && !lead.beside && !(lead.do && 'target' in lead.do && lead.do.target === edit.target && lead.do.type === 'revise') ? [{ ...lead, beside: edit }, ...others] : resolved.steps
+        const [lead, ...others] = args.steps
+        const draftSteps = edit && lead && !lead.beside ? [{ ...lead, beside: edit }, ...others] : args.steps
+        const resolved = resolveEdits(draftSteps, onBoard, reserved, cues, answering ? frame.lecture.question : before.lecture.topic)
+        const shown = resolved.steps
         const points = inCourse ? course.points?.(board) ?? [] : []
         const subject = inCourse ? course.subject?.(board) ?? [] : []
         const input = { kind: args.kind, steps: shown, onBoard, pageOf, questionOf, clipOf, drawn, reserved, locale: before.lecture.locale, checkTex, checkPick: (pick: string) => (missing ? missing.get(pick) ?? null : 'pictures are not available here; draw instead'), seenPick: (pick: string) => hasLooked(sessionId, pick, 0) }

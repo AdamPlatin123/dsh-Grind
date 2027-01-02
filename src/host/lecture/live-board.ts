@@ -77,13 +77,20 @@ export function shelfHint(scope: ShelfLesson, asked: readonly string[], room: nu
 /** 每一步画完以后，图上算出来的是什么。回给导师，下一段照着说，不用自己再算一遍。 */
 export function liveFacts(steps: readonly Step[], onBoard: ReadonlyMap<string, Element>): string[] {
   const known = new Map(onBoard)
-  return steps.flatMap((step, i) => stepActions(step).flatMap((action) => {
-    noteElement(known, action)
-    if (action.type !== 'chalk' && action.type !== 'revise') return []
-    const scene = known.get(action.type === 'chalk' ? action.id : action.target)
-    if (scene?.type !== 'chalk') return []
-    const left = standing(scene, false, steps.map((one) => spokenIn(one)).join(' ; '))
-    // 没说到的数，图上先写成「?」：导师要知道，说出来它才露
-    return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture, or are left off it, until a line does: ${left.join(', ')}` : ''}`]
-  }))
+  const spoken = steps.map((one) => spokenIn(one)).join(' ; ')
+  return steps.flatMap((step, i) => {
+    // 学生的改动和老师接着改的动作同一步出现，只回报这一步最后看得见的数。
+    const changed = new Set<string>()
+    for (const action of stepActions(step)) {
+      noteElement(known, action)
+      if (action.type === 'chalk') changed.add(action.id)
+      if (action.type === 'revise') changed.add(action.target)
+    }
+    return [...changed].flatMap(id => {
+      const scene = known.get(id)
+      if (scene?.type !== 'chalk') return []
+      const left = standing(scene, false, spoken)
+      return [`step ${i + 1}: ${facts(scene, false)}${left.length ? `. Nobody says these in this part, so they stand as "?" on the picture, or are left off it, until a line does: ${left.join(', ')}` : ''}`]
+    })
+  })
 }

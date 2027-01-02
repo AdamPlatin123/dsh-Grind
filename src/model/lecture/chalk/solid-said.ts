@@ -113,15 +113,13 @@ function review(action: Drawing, say: string, previous?: Chalk, learner?: string
   if (p.pos !== spoken.value) return { id, pos: spoken.value }
 }
 
-export function solidSliceConflict(action: Drawing, say: string, previous?: Chalk, learner?: string): string | undefined {
-  return learner ? review(action, say, previous, learner)?.conflict : undefined
-}
-
-export function alignSolidSlice<T extends Drawing>(action: T, say: string, previous?: Chalk, learner?: string): T {
+/** Inspect a solid just once. A conflicting given always wins over a spoken correction. */
+export function resolveSolidSlice<T extends Drawing>(action: T, say: string, previous?: Chalk, learner?: string): { action: T; conflict?: string } {
   const fix = review(action, say, previous, learner)
-  if (fix?.pos === undefined) return action
+  if (fix?.conflict) return { action, conflict: fix.conflict }
+  if (fix?.pos === undefined) return { action }
   const change = <P extends Change>(p: P) => p.id === fix.id ? { ...p, pos: fix.pos } : p
-  if (action.type === 'chalk') return { ...action, parts: action.parts.map(change) }
-  if (action.add?.some(p => p.id === fix.id)) return { ...action, add: action.add.map(change) }
-  return { ...action, set: action.set!.map(change) }
+  if (action.type === 'chalk') return { action: { ...action, parts: action.parts.map(change) } }
+  if (action.add?.some(p => p.id === fix.id)) return { action: { ...action, add: action.add.map(change) } }
+  return { action: { ...action, set: action.set!.map(change) } }
 }
