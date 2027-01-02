@@ -67,6 +67,9 @@ describe.each(['zh', 'en'] as const)('试听课（%s）', (locale) => {
       at.player.asked()
       const { view } = await settle(at.api.question(text))
       valid(view!.segments)
+      const reply = view!.segments.at(-1)!
+      expect(reply.question).toBeTruthy()
+      expect(JSON.stringify(reply.steps[0]!.do)).not.toContain(reply.question!)
       at.load(view)
       at.play()
       expect(at.phase()).toBe('answered')

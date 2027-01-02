@@ -15,6 +15,7 @@ import { readBoard } from '../circle/read.js'
 import { readLoose } from '../circle/words.js'
 import { inBox, middle, regionOf, type Dot } from '../circle/shape.js'
 import { activeRow, followPair } from './pair.js'
+import { AnswerHead } from './answer-head.js'
 import { AskCard } from './ask.js'
 import { AskCover, useAskCover } from './ask-cover.js'
 import { BarsCard } from './bars.js'
@@ -354,7 +355,6 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
             // 先讲到的放左边，后面几排都照第一排
             const left = rows[0]?.pictures[0] === group.items[0]
             const earlier = two && main && !talk ? earlierOf(groups, index) : []
-            const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const row = ({ notes, pictures }: Row, i: number): ReactNode => {
               const words = <div key="notes" className="dt2-wb-col">{i === 0 && earlier.length > 0 && <Earlier list={earlier} onLook={(at) => turnTo(({ dataset }) => dataset.at === at, true)} />}{items(notes, room)}</div>
               const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={alone(pictures, drawRoom) ? '' : undefined}>{items(pictures, drawRoom)}</div>
@@ -362,12 +362,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
             }
             return (
             <section key={group.key} className={`dt2-wb-group dt2-wb-group-${group.kind}`} data-fix={group.correction ? '' : undefined} data-scene={main ? '' : undefined} data-dt2-wb-group={group.segmentId}>
-              {group.kind === 'answer' && group.heading && (
-                <div className="dt2-wb-answer-head">
-                  <span className="dt2-wb-tag"><TutorFace size={24} />{group.correction ? copy.fixTag : copy.answerTag}</span>
-                  {ring && <button type="button" className="dt2-wb-caught" data-dt2-wb-act="look-back" title={copy.circleBack} onClick={() => lookBack(ring)}><Icon name="circle" size={15} /><span>{copy.circleGot} <Line text={ring.circled.words} /></span></button>}
-                </div>
-              )}
+              {group.kind === 'answer' && group.heading && <AnswerHead group={group} rings={rings} onLookBack={lookBack} />}
               {group.heading && !covered && (
                 <div className="dt2-wb-group-head">
                   {group.kind === 'lesson' && <span className="dt2-wb-group-no" aria-hidden="true">{lessons.indexOf(group.segmentId) + 1}</span>}
