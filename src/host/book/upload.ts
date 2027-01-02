@@ -3,8 +3,16 @@ import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, open, rm, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { BookTrouble } from './read.js'
-import { isText, officeOf } from '../../model/book/formats.js'
+import { bareName, isEpub, isText, officeOf } from '../../model/book/formats.js'
 import type { OfficeKind } from '../../model/book/formats.js'
+
+/** 后缀还要用来选解析器，只截短文件名。 */
+export function cleanedName(name: string): string {
+  const text = name.replace(/[\p{Cc}]/gu, '').trim()
+  if (text.length <= 200) return text
+  const suffix = text.slice(bareName(text).length)
+  return text.slice(0, 200 - suffix.length) + suffix
+}
 
 export type AddTrouble = BookTrouble | 'type' | 'too-big' | 'office-size' | 'bad-photo' | 'no-office' | 'not-converted' | 'no-room' | 'incomplete' | 'empty'
 export class BookError extends Error { constructor(readonly code: AddTrouble) { super(code) } }
@@ -24,6 +32,7 @@ export type FileType = 'pdf' | 'text' | OfficeKind
 export function typeOf(bytes: Uint8Array, name: string): FileType | null {
   const office = officeOf(name)
   const head = Buffer.from(bytes.subarray(0, 4)).toString('hex')
+  if (isEpub(name)) return head === '504b0304' ? 'text' : null
   if (head === '504b0304' || head === 'd0cf11e0') return office && head === (office === 'doc' || office === 'ppt' ? 'd0cf11e0' : '504b0304') ? office : null
   const start = Buffer.from(bytes.subarray(0, 1024))
   // 讲 PDF 格式的笔记里也会写着「%PDF-」，写在最前面的才是 PDF

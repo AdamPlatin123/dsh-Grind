@@ -42,14 +42,14 @@ Board actions for the material
 - mark {target, snippet, style} also works on a page: \`target\` is the id of the page on the board, \`snippet\` is copied exactly from its text. The page slides there by itself, and the newest mark stands out until the next one.
 - To mark a part of a figure on the page (an arrow, one curve, one organ), add \`area: {x, y, w, h}\`: its left, top, width and height in percent of the whole sheet, as you saw it with \`look: true\`. Take it a little larger than the thing. Then \`snippet\` is the short name of the thing, and an optional \`note\` of a few words is written next to it. Without having seen the sheet, mark words only, such as the caption.`
 
-/** 资料里有 Markdown、txt 时，补上它和课本不一样的几条。 */
+/** 资料里有 EPUB、Markdown、txt 时，补上它和课本不一样的几条。 */
 export const TEXT_PROTOCOL = `# TEXT FILES
 
-Some of the learner's material is a Markdown or plain text file; [Course State] says which. What is said about their material holds for it, except:
+Some of the learner's material is an EPUB, Markdown or plain text file; [Course State] says which. What is said about their material holds for it, except:
 
 - It has no pages. A part is a stretch of the file, and every tool counts parts where it says sheets. The learner sees "第 3 段" or "part 3".
 - There is no picture of it. \`page\` and \`clip\` do not work on it and \`look: true\` shows nothing. When a line, a formula or a piece of code in it matters, write exactly that on the board and explain it there. Keep it short; do not copy whole passages.
-- \`book_read\` gives the source as it was written: # marks a heading, formulas are LaTeX, code keeps its indentation. Do not read these marks aloud.
+- \`book_read\` gives plain text for EPUB. For Markdown it keeps the source: # marks a heading, formulas are LaTeX, code keeps its indentation. Do not read these marks aloud.
 - "[图片：…]" is where the file had a picture. The picture did not come with it. Say so if it matters, and draw your own; never describe what it showed.`
 
 /** 学习者要照着网上的一门课学时，给导师多加的一段规则。 */

@@ -10,7 +10,7 @@ import type { ArticlePart, FoundArticle } from './article.js'
 import type { FoundExam } from './exam.js'
 import { bareName } from './formats.js'
 
-/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：Markdown、txt。后两种只有字，画不出一页的样子。 */
+/** `photos`：几张照片拼成的一份。`web`：网上的一门课。`text`：EPUB、Markdown、txt。后两种只有字，画不出一页的样子。 */
 export type BookKind = 'pdf' | 'word' | 'slides' | 'photos' | 'web' | 'text'
 export const onlyWords = (kind: BookKind): boolean => kind === 'web' || kind === 'text'
 /** 网页从哪来。`by`：免费直接读的，还是花了钱请 DeepSeek 读的。 */
@@ -131,6 +131,7 @@ export function shortName(name: string, most = 24, letters = most * 2): string {
   return `${whole.replace(/[\s\-–—:：,，、]+$/u, '')}…`
 }
 
+export const MAX_CHAPTERS = 10_000
 /** 按页码选，除了第一段最多再加几段。 */
 export const MAX_SPANS = 40
 /** 挨着的、重叠的并成一段，按先后排好。 */

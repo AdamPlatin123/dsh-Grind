@@ -5,6 +5,9 @@ import type { Book, BookPage, Chapter } from '../../model/book/types.js'
 import type { Row } from '../web/page.js'
 import type { Site } from '../web/site.js'
 
+/** 正文没有目录，只认「第三章」「Chapter 3」这样自己占一行的。 */
+export const CHAPTER = /^\s*(?:第\s*[\d一二三四五六七八九十百零〇两]+\s*([章回讲课篇节]|单元|部分)|(?:chapter|lecture|unit|part)\s+(?:\d+|[ivxlcdm]+)\b)(?:[\s：:、.].{0,50})?$/i
+
 /** 一段大约这么多字，导师一次翻 6 段刚好。 */
 const FULL = 2200
 /** 到了小标题，前面攒够这么多就另起一段。 */

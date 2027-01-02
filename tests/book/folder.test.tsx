@@ -24,6 +24,7 @@ it('几层里的都找到，第 2 章在第 10 章前面；临时文件和系统
 it('一章一个 Markdown 的都收；和 PDF 放在一起的 txt 是说明，不收；全是 txt 的才收', () => {
   const names = (paths: string[]) => { const { docs, skipped } = sortFolder(paths.map(at)); return [docs.map(({ name }) => name), skipped] }
   expect(names(['Vue/02-组件.md', 'Vue/01-核心.md', 'Vue/图/a.png', 'Vue/node_modules/x/README.md'])).toEqual([['01-核心.md', '02-组件.md'], 0])
+  expect(names(['书/一.epub', '书/说明.txt'])).toEqual([['一.epub'], 1])
   expect(names(['书/1.pdf', '书/说明.txt'])).toEqual([['1.pdf'], 1])
   expect(names(['讲义/第1课.txt', '讲义/第2课.txt', '讲义/a.ppsx'])).toEqual([['a.ppsx'], 2])
   expect(names(['讲义/第2课.txt', '讲义/第1课.txt'])).toEqual([['第1课.txt', '第2课.txt'], 0])

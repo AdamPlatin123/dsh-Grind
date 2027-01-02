@@ -7,14 +7,15 @@ export const OFFICE = {
 } as const
 /** 交给 DSH 转换时说的那几种。 */
 export type OfficeKind = (typeof OFFICE)[keyof typeof OFFICE]
-const TEXT = ['md', 'markdown', 'txt'] as const
+const TEXT = ['md', 'markdown', 'txt', 'epub'] as const
 const PICTURES = ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp'] as const
 
 const endingOf = (name: string): string => /\.([a-z]+)$/i.exec(name)?.[1]?.toLowerCase() ?? ''
 const among = (list: readonly string[], name: string): boolean => list.includes(endingOf(name))
 export const officeOf = (name: string): OfficeKind | undefined => (OFFICE as Readonly<Record<string, OfficeKind | undefined>>)[endingOf(name)]
 export const isText = (name: string): boolean => among(TEXT, name)
-export const isMarkdown = (name: string): boolean => isText(name) && endingOf(name) !== 'txt'
+export const isEpub = (name: string): boolean => endingOf(name) === 'epub'
+export const isMarkdown = (name: string): boolean => among(['md', 'markdown'], name)
 export const isPicture = (name: string): boolean => among(PICTURES, name)
 /** 要变成一页一页的：PDF、Word、PPT。 */
 export const isPaged = (name: string): boolean => endingOf(name) === 'pdf' || officeOf(name) !== undefined

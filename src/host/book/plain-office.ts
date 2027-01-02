@@ -6,6 +6,8 @@
  */
 import { crc32, inflateRawSync } from 'node:zlib'
 
+import { listOf } from './zip.js'
+
 const TYPES = '[Content_Types].xml'
 const PLAIN: readonly (readonly [RegExp, string])[] = [
   [/application\/vnd\.(?:openxmlformats-officedocument\.presentationml\.slideshow|ms-powerpoint\.(?:presentation|slideshow)\.macroEnabled)\.main\+xml/g, 'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'],
@@ -13,18 +15,6 @@ const PLAIN: readonly (readonly [RegExp, string])[] = [
 ]
 /** 这一份 XML 再大也没有这么大。有人故意塞个极大的，就不改了。 */
 const MOST = 4 * 1024 ** 2
-
-interface Entry { readonly at: number; readonly name: string; readonly local: number }
-/** 压缩包末尾那张目录：每个文件叫什么，放在哪。 */
-function listOf(zip: Buffer, from: number, size: number): Entry[] {
-  const all: Entry[] = []
-  for (let at = from; at + 46 <= from + size && zip.readUInt32LE(at) === 0x02014b50;) {
-    const name = zip.readUInt16LE(at + 28)
-    all.push({ at, name: zip.toString('utf8', at + 46, at + 46 + name), local: zip.readUInt32LE(at + 42) })
-    at += 46 + name + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32)
-  }
-  return all
-}
 
 /** 看不懂的、本来就是普通的，原样还回去，让转换工具自己说行不行。 */
 export function plainOffice(bytes: Uint8Array): Uint8Array {

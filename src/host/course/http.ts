@@ -83,12 +83,12 @@ function send(res: ServerResponse, status: number, body: unknown): void {
 }
 const fail = (res: ServerResponse, status: number, code: string, message: string): void => send(res, status, { ok: false, error: { code, message } })
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+async function readBody(req: IncomingMessage, limit: number): Promise<unknown> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req as AsyncIterable<Buffer>) {
     size += chunk.length
-    if (size > MAX_BODY) throw new CourseError('invalid-input', 'request body is too large')
+    if (size > limit) throw new CourseError('invalid-input', 'request body is too large')
     chunks.push(chunk)
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}') as unknown } catch { throw new CourseError('invalid-input', 'request body is not JSON') }
@@ -373,7 +373,8 @@ export function createCourseHandler({ store, lectures, wake, running, onAnswer, 
       const route = Object.hasOwn(routes, path) ? routes[path] : undefined
       if (!route) return fail(res, 404, 'not-found', 'no such route')
       if (req.method !== 'POST') return fail(res, 405, 'method-not-allowed', 'use POST')
-      send(res, 200, await route(await readBody(req)))
+      // 24 本长目录全选时，草稿里的勾选序号合计可超过 1 MiB。
+      send(res, 200, await route(await readBody(req, path === '/textbooks/draft' ? 2 * MAX_BODY : MAX_BODY)))
     } catch (error) {
       if (error instanceof z.ZodError) return fail(res, 400, 'invalid-input', error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '))
       if (error instanceof CourseError) return fail(res, { 'not-found': 404, conflict: 409, 'invalid-input': 400 }[error.code], error.code, error.message)

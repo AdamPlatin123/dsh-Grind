@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react'
 
 import type { Source } from '../../model/course/schema.js'
 import type { CourseKind } from '../../model/course/types.js'
-import { SHARED_FORMAT, SHARED_VERSION } from '../../model/course/shared.js'
+import { MOST_COURSE, SHARED_FORMAT, SHARED_VERSION } from '../../model/course/shared.js'
 import type { ActivityDay, Arrange, StudyMode, StudyTopic } from '../../model/study.js'
 import { addPath, broughtNow, clearTray, trayState, traysNow } from '../book/tray.js'
 import { bookText } from '../book/text.js'
@@ -372,8 +372,6 @@ export function lookCourse(text: string): object | TakeTrouble {
     return typeof file.v === 'number' && file.v > SHARED_VERSION ? 'newer' : Array.isArray(file.lessons) && file.lessons.length > 0 ? file : 'broken'
   } catch { return text.includes(SHARED_FORMAT) ? 'broken' : 'not-course' }
 }
-/** 一份课程文件最多这么大，宿主那边也是这个数。 */
-const MOST_COURSE = 1000 * 1000
 /** 放进别人发来的课：变成自己的一门，停在课程页上，点头才开始。 */
 export async function takeCourse(file: File): Promise<void> {
   if (!host || state.starting) return

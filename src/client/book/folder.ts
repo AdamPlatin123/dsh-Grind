@@ -3,9 +3,9 @@
  *
  * - 有的教材一章一个文件，散在几层文件夹里，所以里面的文件夹也看。按名字里的数排，第 2 章在第 10 章前面。
  * - 全是照片的文件夹，照片拼成一份，用文件夹的名字。旁边放着 PDF、Word 的，照片多半是封面和插图，先不收；也可能是老师划的范围，所以说一声有几张，点一下就收。
- * - 旁边放着 PDF、Word 的 txt 多半是说明，也不收；全是 txt 的才收。Markdown 都收。
+ * - 旁边放着 PDF、Word 的 txt 多半是说明，也不收；全是 txt 的才收。Markdown 和 EPUB 都收。
  */
-import { isMarkdown, isPaged, isPicture, isText } from '../../model/book/formats.js'
+import { isEpub, isMarkdown, isPaged, isPicture, isText } from '../../model/book/formats.js'
 
 export interface Found { readonly file: File; /** 在文件夹里的位置，像 `教材/第一章/1.pdf`。 */ readonly path: string }
 export interface Sorted { readonly docs: readonly { readonly file: File; readonly name: string }[]; readonly photos: readonly { readonly name: string; readonly files: readonly File[] }[]; /** 和文档放在一起的图片，先不收，他点了才收。 */ readonly beside: readonly File[]; /** 认不得的、没收的有几个。 */ readonly skipped: number }
@@ -13,7 +13,7 @@ export interface Sorted { readonly docs: readonly { readonly file: File; readonl
 /** 选错了、把整块硬盘拖进来，也不会一直找下去。 */
 const MOST = 3000
 const DEEP = 8
-const isDoc = (path: string): boolean => isPaged(path) || isMarkdown(path)
+const isDoc = (path: string): boolean => isPaged(path) || isMarkdown(path) || isEpub(path)
 /** 系统自己放的、Word 打开时留下的临时文件，还有写代码的项目里装的别人的东西，不算学习者的。 */
 const isJunk = (path: string): boolean => path.split('/').some((part) => /^(\.|~\$|__MACOSX$|node_modules$|Thumbs\.db$|desktop\.ini$)/i.test(part))
 const partsOf = (path: string): string[] => path.split('/')
