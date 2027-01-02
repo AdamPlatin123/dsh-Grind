@@ -52,10 +52,38 @@ function largest(mine: readonly Mark[]): number {
   return Math.min(Infinity, ...mine.map((mark) => (mark.k === 'thing' || (mark.k === 'box' && (!mark.w || !mark.h || (mark.w === 1 && mark.h <= 1))) ? 86 : mark.k === 'box' ? Math.max(86, 170 / Math.max(mark.w!, mark.h!)) : Infinity)))
 }
 
+type Dim = Extract<Mark, { k: 'dim' }>
+/** 导师自己画的尺寸线，哪一边是外面：背着离它最近的那些东西。素材库里的不管。 */
+function outward(dim: Dim, marks: readonly Mark[], px: (p: Pt) => Pt): Pt | undefined {
+  if (dim.id.includes('/')) return undefined
+  const [a, b] = [px(dim.a), px(dim.b)], far = Math.hypot(b.x - a.x, b.y - a.y) || 1, n = { x: (b.y - a.y) / far, y: (a.x - b.x) / far }
+  const lean = marks.flatMap((mark) => (mark.k === 'box' || mark.k === 'dot' || mark.k === 'thing' || mark.k === 'oval' ? [mark.a] : mark.k === 'link' ? [mark.a, mark.b] : mark.k === 'path' && !mark.free ? mark.pts : [])).reduce((sum, p) => {
+    const at = px(p), off = (at.x - a.x) * n.x + (at.y - a.y) * n.y
+    return sum + off / Math.max(1e-9, (at.x - (a.x + b.x) / 2) ** 2 + (at.y - (a.y + b.y) / 2) ** 2)
+  }, 0) * far
+  return Math.abs(lean) < 1e-3 ? undefined : { x: -Math.sign(lean) * n.x, y: -Math.sign(lean) * n.y }
+}
+
+/** 横着的尺寸线穿过了格子编号，要往上、往下让多少像素。编号离格子的距离是定死的，图一窄就会碰上。 */
+function dodge(dim: Dim, marks: readonly Mark[], px: (p: Pt) => Pt): number {
+  const [a, b] = [px(dim.a), px(dim.b)], out = Math.abs(a.y - b.y) < 0.5 ? outward(dim, marks, px) : undefined
+  if (!out) return 0
+  const way = Math.sign(out.y), rows = marks.flatMap((mark) => {
+    if (mark.k !== 'label' || mark.id.includes('/') || (mark.side !== 'below' && mark.side !== 'above')) return []
+    const at = px(mark.a), mid = at.y + (mark.side === 'below' ? 1 : -1) * (SIZE * 0.62 + 8), half = widthOf(wording(mark.text), SIZE) / 2
+    return at.x + half > Math.min(a.x, b.x) && at.x - half < Math.max(a.x, b.x) && Math.abs(mid - a.y) < SIZE * 0.62 + 4 ? [mid + way * (SIZE * 0.62 + 7) - a.y] : []
+  })
+  return rows.reduce((most, one) => (Math.abs(one) > Math.abs(most) ? one : most), 0)
+}
+
 /** 一样东西横在哪，从那儿往左、往右各伸出去多少像素。 */
-function spread(mark: Mark, narrow: boolean): [number, readonly [number, number]] {
+function spread(mark: Mark, narrow: boolean, marks: readonly Mark[]): [number, readonly [number, number]] {
   const full = 'text' in mark ? Math.max(...wording(mark.text).split('\n').map((one) => widthOf(one, SIZE))) : 0, wide = narrow && full > 320 ? full / 2 : full
   if (mark.k === 'label') return [mark.a.x, mark.side === 'left' ? [wide + 12, 0] : mark.side === 'right' ? [0, wide + 12] : mark.side ? [wide / 2, wide / 2] : [wide * 0.7 + 8, wide * 0.7 + 8]]
+  if (mark.k === 'dim') {
+    const out = outward(mark, marks, (p) => p), side = Math.abs(out?.x ?? 0) > 0.5 ? wide + 16 : 0
+    return [(mark.a.x + mark.b.x) / 2, out && out.x < 0 ? [side, 0] : [0, side]]
+  }
   if (mark.k === 'box') return [mark.a.x, mark.w === undefined ? [wide / 2 + 14, wide / 2 + 14] : [0, 0]]
   if (mark.k !== 'force') return [mark.k === 'path' ? mark.pts[0]!.x : mark.a.x, [0, 0]]
   const cos = Math.cos(mark.angle * Math.PI / 180), far = (narrow ? 84 : 104) * Math.abs(cos)
@@ -73,7 +101,7 @@ function panelsOf(frames: readonly Frame[], marks: readonly Mark[], full: number
     const mine = marks.filter((mark) => mark.frame === frame.id)
     const forces = mine.some(({ k }) => k === 'force') ? 34 : 0
     // 靠边的字会伸出去多少，两边就各留多少
-    const sides = [0, 1].map((i) => Math.min(each * 0.3, Math.max(14, ...mine.map((mark) => { const [at, reach] = spread(mark, narrow); return 8 + reach[i]! - (i ? x1 - at : at - x0) / (x1 - x0) * each * 0.8 }))))
+    const sides = [0, 1].map((i) => Math.min(each * 0.3, Math.max(14, ...mine.map((mark) => { const [at, reach] = spread(mark, narrow, mine); return 8 + reach[i]! - (i ? x1 - at : at - x0) / (x1 - x0) * each * 0.8 }))))
     // 竖线外侧写着状态、发了什么：留够地方，上下也得错得开
     const said = mine.flatMap((mark) => (mark.k === 'label' ? [mark] : []))
     const beyond = (way: Side): number => Math.min(each * 0.3, Math.max(44, ...said.filter((one) => one.side === way).map((one) => widthOf(wording(one.text), narrow ? 12 : SIZE) + (narrow ? 14 : 24)),
@@ -86,8 +114,9 @@ function panelsOf(frames: readonly Frame[], marks: readonly Mark[], full: number
     if (frame.equal) ih = s * (y1 - y0)
     const sx = frame.equal ? s : iw / (x1 - x0), sy = frame.equal ? s : ih / (y1 - y0)
     const left = pad.l + (beside ? i * (each + gap) : 0) + margin.l + (iw - sx * (x1 - x0)) / 2
-    const over = pad.t + (beside ? 0 : top) + margin.t
-    const h = ih + margin.t + margin.b
+    const shifts = [0, ...mine.flatMap((mark) => (mark.k === 'dim' ? [dodge(mark, mine, (p) => ({ x: p.x * sx, y: -p.y * sy }))] : []))], [up, down] = [-Math.min(...shifts), Math.max(...shifts)]
+    const over = pad.t + (beside ? 0 : top) + margin.t + up
+    const h = ih + margin.t + margin.b + up + down
     if (beside) tall = Math.max(tall, h)
     else { top += h + (i < frames.length - 1 ? 8 : 0); tall = top }
     const px = ({ x, y }: Pt): Pt => ({ x: left + (x - x0) * sx, y: lanes ? over + (y - y0) * sy : over + (y1 - y) * sy })
@@ -231,11 +260,12 @@ function lay(board: Board, w: number, narrow: boolean, pad: Pad): Paper {
       stroke([a, tip])
       wants.push({ ...one, text: wording(mark.text), at: tip, size: SIZE, strong: true, gap: 13, away: { x: cos, y: sin } })
     } else if (mark.k === 'dim') {
-      const [a, b] = [px(mark.a), px(mark.b)], way = Math.atan2(b.y - a.y, b.x - a.x), side = { x: -Math.sin(way) * 5, y: Math.cos(way) * 5 }
+      const near = marks.filter((one) => one.frame === frame.id), low = dodge(mark, near, px), [a, b] = [mark.a, mark.b].map((p) => { const { x, y } = px(p); return { x, y: y + low } }) as [Pt, Pt]
+      const way = Math.atan2(b.y - a.y, b.x - a.x), side = { x: -Math.sin(way) * 5, y: Math.cos(way) * 5 }
       const ends = [a, b].map((p) => pathOf([{ x: p.x - side.x, y: p.y - side.y }, { x: p.x + side.x, y: p.y + side.y }])).join('')
       items.push({ ...one, k: 'line', d: pathOf([a, b]) + ends, dash: false, w: 1.5, fill: false, clip: cut(panel, [a, b]), heads: [] })
       stroke([a, b])
-      if (mark.text) wants.push({ ...one, text: wording(mark.text), at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, size: SIZE, strong: true, gap: 13 })
+      if (mark.text) wants.push({ ...one, text: wording(mark.text), at: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, size: SIZE, strong: true, gap: 13, away: outward(mark, near, px) })
     } else if (mark.k === 'thing') {
       const at = px(mark.a), size = Math.min(200, Math.max(38, mark.size * Math.abs(px({ x: 1, y: 0 }).x - px({ x: 0, y: 0 }).x)))
       items.push({ ...one, k: 'thing', ...at, size, what: mark.what })
