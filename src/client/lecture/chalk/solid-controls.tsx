@@ -24,7 +24,16 @@ function options(p:Part,w:World):[string,number][]{
     return [key,Number(p[key]??0)]
   })
 }
-function Input({value,unit,name,apply}:{value:number;unit:string;name:string;apply:(n:number)=>void}){
+/** Keep the physical limits reachable. In between, snap only slider events
+ * to a decimal grid fine enough for the current span, independent of offset. */
+function dragged(n:number,low:number,high:number){
+  if(n<=low||n>=high)return n
+  const digits=Math.min(15,3-Math.floor(Math.log10(high-low)))
+  const step=10**-digits
+  const rounded=digits>=0?Number(n.toFixed(digits)):Math.round(n/step)*step
+  return Math.max(low,Math.min(high,rounded))||0
+}
+function Input({value,unit,name,apply,exact}:{value:number;unit:string;name:string;apply:(n:number)=>void;exact?:boolean}){
   const [draft,write]=useState<string>()
   const submit=()=>{
     const n=Number(draft)
@@ -37,7 +46,7 @@ function Input({value,unit,name,apply}:{value:number;unit:string;name:string;app
     if(e.key==='Escape')write(undefined)
   }
   return <span className="sc-number">
-    <input aria-label={name} type="number" step="any" inputMode="decimal" value={draft??String(+value.toPrecision(10))}
+    <input aria-label={name} type="number" step="any" inputMode="decimal" value={draft??String(exact?value:+value.toPrecision(10))}
       onKeyDown={key} onChange={e=>write(e.target.value)} onBlur={submit}/>
     {unit}
   </span>
@@ -76,8 +85,8 @@ export function Controls({scene,w,zh,chosen,edit}:Props){
     {p&&<div className="sc-lane">
       <span>{sliderName}</span>
       <input aria-label={sliderName} aria-valuetext={equation(p)} type="range" min={low} max={high} step="any" value={p.pos}
-        onChange={e=>setPos(+Number(e.currentTarget.value).toPrecision(7))}/>
-      <Input name={t('切面常数','Plane offset')} value={p.pos} unit={w.unit} apply={setPos}/>
+        onChange={e=>setPos(dragged(e.currentTarget.valueAsNumber,low,high))}/>
+      <Input name={t('切面常数','Plane offset')} value={p.pos} unit={w.unit} apply={setPos} exact={p.pos===p.part.pos||p.pos===p.part.from}/>
     </div>}
     <div className="sc-actions">
       <button type="button" onClick={close}>{p?t('看完整实体','Remove cut'):t('切开','Cut open')}</button>
