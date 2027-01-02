@@ -59,6 +59,11 @@ describe('先说清楚，再搜', () => {
     expect(ask).not.toHaveBeenCalled()
   })
   it('英文界面搜英文', () => { expect(queriesOf('AP Chemistry', 'en').map(({ query }) => query)).toEqual(['AP Chemistry exam syllabus topics', 'AP Chemistry past exam paper pdf']) })
+  it('写明了是哪种考试，就不再添「期末考试」', () => {
+    expect(queriesOf('浙江大学 数据结构 期末', 'zh')[1]!.query).toBe('浙江大学 数据结构 期末 往年试卷 pdf')
+    expect(queriesOf('408 考研', 'zh')[1]!.query).toBe('408 考研 往年试卷 pdf')
+    expect(queriesOf('某大学 热学', 'zh')[1]!.query).toBe('某大学 热学 期末考试 往年试卷 pdf')
+  })
   it('没写是什么考试的，不搜', async () => { expect((await call('POST', '/materials', { words: ' ', locale: 'zh' })).status).toBe(400); expect(search).not.toHaveBeenCalled() })
 })
 
@@ -74,6 +79,15 @@ describe('搜两次，再挑', () => {
       ['exam', PAPER.title, '学校教务处放的期末卷', true],
     ])
     expect(body).toMatchObject({ missed: [], picked: true })
+  })
+  it('几份卷子标题一样，用文件名分清是哪年的', async () => {
+    const site = '各个学校计算机/软件专业考研真题 免费分享 https://github'
+    const paper = (year: number): Hit => hit(`https://git.example.com/raw/${encodeURIComponent(`浙江大学-878-${year}-真题`)}.pdf`, site)
+    found.exam = async () => [paper(2010), paper(2011), hit('https://jw.school.edu.cn/final2019.pdf', 'Final exam'), PAPER]
+    answer = async () => 'no json'
+    const titles = async (): Promise<string[]> => (await call('POST', '/materials', words)).body.hits.filter(({ as }) => as === 'exam').map(({ title }) => title)
+    expect(await titles()).toEqual(['Final exam (final2019)', '2023 年《热学》期末试卷', '浙江大学-878-2010-真题'])
+    expect(ask.mock.calls.at(-1)![1]).toMatch(/浙江大学-878-2010-真题\n[\s\S]*浙江大学-878-2011-真题\n/)
   })
   it('十分钟内再点，不搜第二次，也不再问模型', async () => {
     await Promise.all([call('POST', '/materials', words), call('POST', '/materials', words)])

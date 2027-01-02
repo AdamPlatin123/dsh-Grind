@@ -15,15 +15,15 @@ it('群码没过期就放出来，到了那天换成去 GitHub 看', async () =>
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
   const root = createRoot(document.body.appendChild(document.createElement('div')))
   const click = (name: string) => act(async () => document.querySelector<HTMLElement>(`[data-dt2-action="${name}"]`)!.click())
-  await act(async () => root.render(<About now={new Date(2027, 0, 6, 23, 59)} />))
+  await act(async () => root.render(<About now={new Date(2027, 0, 8, 23, 59)} />))
   expect(document.querySelector('dialog')).toBeNull()
   await click('about')
   expect(document.querySelector('dialog img')).not.toBeNull()
   await click('close-about')
   expect(document.querySelector('dialog')).toBeNull()
 
-  expect(GROUP_CODE_ENDS).toBe('2027-01-07')
-  await act(async () => root.render(<About now={new Date(2027, 0, 7)} />))
+  expect(GROUP_CODE_ENDS).toBe('2027-01-09')
+  await act(async () => root.render(<About now={new Date(2027, 0, 9)} />))
   await click('about')
   expect(document.querySelector('dialog img')).toBeNull()
   expect(document.querySelector('.dt2-about-group a')?.getAttribute('href')).toContain('wechat-group.png')
