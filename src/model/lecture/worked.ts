@@ -3,6 +3,7 @@ import { wrongIn, wrongLines, wrongReply, wrongResult, wrongSums } from '../sums
 import { mathIn, wrongCalculus, wrongRoots, wrongUnits } from '../sums/calculus.js'
 import { optionOf } from '../options.js'
 import type { QuizArgs } from '../course/schema.js'
+import { tableTrend } from './table-trend.js'
 import type { Issue } from './check.js'
 import { stepActions, type Action, type AskFix, type LessonSheet, type Step } from './types.js'
 
@@ -56,7 +57,13 @@ export function wrongWork(steps: readonly Step[], notes?: LessonSheet): Issue[] 
     const found = checked(say)
     const maths = formulas(say)
     if (!EXAMPLE.test(say)) {
-      for (const text of stepActions(steps[i]!).flatMap(written)) {
+      const actions = stepActions(steps[i]!)
+      const single = actions.length === 1 ? actions[0] : undefined
+      if (single?.type === 'table' && ![single.label ?? '', ...single.rows.flat()].some(cell => EXAMPLE.test(cell))) {
+        const issue = tableTrend(single, say)
+        if (issue) found.push(issue)
+      }
+      for (const text of actions.flatMap(written)) {
         found.push(...checked(text))
         maths.push(...formulas(text))
       }
