@@ -125,10 +125,10 @@ function tableShown(material: Material, steps: readonly Step[], at: number, onBo
     if (table?.type !== 'table' || table.rows.length < 2) return false
     // The label often gives the problem itself. The tutor can name the table
     // aloud while building it. The data must already be on screen at that step.
-    const named = material.cue.test([table.label, ...table.rows[0]!].join(' '))
+    const named = cued(material.cue, [table.label, ...table.rows[0]!].join(' '))
     const filling = actions.some(a => a.type === 'fill' && a.target === table.id)
     const data = table.rows.slice((table.style ?? 'table') === 'table' ? 1 : 0)
-    if (!named && !(filling && (material.cue.test(steps[at - 1]!.say) ||
+    if (!named && !(filling && (cued(material.cue, steps[at - 1]!.say) ||
         (material.name==='routh-table' && !table.label && routhRows(data))))) return false
     return data.filter(row => row.filter(cell => /[\p{L}\p{N}]/u.test(cell)).length >= 2).length >= 2
   })
