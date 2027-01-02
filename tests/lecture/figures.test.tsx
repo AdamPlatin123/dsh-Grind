@@ -170,6 +170,23 @@ describe('画出来', () => {
     player.load([segment(list)], { segmentId: 's1', step: list.length - 1 })
     act(() => { root.render(<Board player={player} view={player.getView()} onReply={async () => {}} />) })
   }
+  it('旧课非文字零件误写 by，回放仍按自身坐标渲染且说明照常贴附', () => {
+    show(steps({ type: 'scene', id: 'legacy', parts: [
+      { id: 'a', is: 'box', x: 20, y: 20, text: '起点' },
+      { id: 'b', is: 'block', x: 50, y: 35, by: 'a' },
+      { id: 'w', is: 'ware', ware: 'beaker', x: 80, y: 40, by: 'a' },
+      { id: 'd', is: 'dot', text: 'P', x: 65, y: 20, by: 'a' },
+      { id: 'note', is: 'text', by: 'b', text: '中心' },
+    ] }))
+    const box = document.querySelector('[data-part="a"]')
+    const block = document.querySelector<SVGCircleElement>('[data-part="b"] .dt2-wb-scene-body')
+    const ware = document.querySelector('[data-part="w"]')
+    const dot = document.querySelector('[data-part="d"]')
+    expect(box && block && ware && dot).toBeTruthy()
+    const [cx, cy] = [block!.getAttribute('cx'), block!.getAttribute('cy')]
+    expect(cx !== null && cy !== null && Number(cx) > 0 && Number(cy) > 0).toBe(true)
+    expect(document.querySelector('[data-part="note"]')?.textContent).toBe('中心')
+  })
   it('提问、选项和标题里都看不到 $', () => {
     show(steps(plane, { type: 'ask', question: '已知 $u=(2,1)$，$-2u$ 是多少？', options: ['$(-4,-2)$', '`(4, 2)`'] }))
     expect(document.body.textContent).not.toContain('$')

@@ -99,6 +99,8 @@ const fan = (first: number, count: number): number[] => Array.from({ length: cou
 const close = (a: Vec, b: Vec): boolean => Math.hypot(a.x - b.x, a.y - b.y) < NEAR
 
 export type Places = ReadonlyMap<string, Placed>
+/** 只有说明和新词按 `by` 贴着别的东西放；旧课里其他零件误写 `by` 时仍按自身位置算，不丢连接点。 */
+const isTag = (part: ScenePart): boolean => part.by !== undefined && (part.is === 'text' || part.is === 'word')
 /** 一个点在哪，字母写在它的哪一边（`hands` 里那个方向）。落在一条棱上的，字母写在棱的外侧。 */
 function dotAt({ from, to, at = 0.5, turn, x = FRAME.w / 2, y = FRAME.h / 2 }: ScenePart, parts: readonly ScenePart[], known: Places): Placed {
   const [a, b] = [from, to].map((id) => (id === undefined ? undefined : known.get(id)))
@@ -114,7 +116,7 @@ function dotAt({ from, to, at = 0.5, turn, x = FRAME.w / 2, y = FRAME.h / 2 }: S
 export function placesOf(parts: readonly ScenePart[]): Places {
   const out = new Map<string, Placed>()
   for (const part of parts) {
-    if (part.is === 'line' || part.is === 'pipe' || part.by !== undefined) continue
+    if (part.is === 'line' || part.is === 'pipe' || isTag(part)) continue
     if (part.is === 'ware') { out.set(part.id, { ...wareAt(part, out), hands: [] }); continue }
     const pinned = part.is === 'dot' && part.port !== undefined ? portAt(parts.find(({ id }) => id === part.of), out.get(part.of ?? ''), part.port) : part.is === 'dot' && part.on !== undefined ? out.get(part.on) : undefined
     if (part.is === 'dot') { out.set(part.id, pinned ? { x: pinned.x, y: pinned.y, hands: [part.turn ?? -45] } : dotAt(part, parts, out)); continue }
@@ -182,7 +184,7 @@ export function grown(parts: readonly ScenePart[], { add = [], change = [], spre
   const gone = new Set(changed.filter(({ look }) => look === 'gone').map(({ id }) => id))
   // 拿掉一块以后，拉着它的那些留在原地
   const places = gone.size > 0 ? placesOf(changed) : undefined
-  const kept = changed.filter(({ id, from, to, by }) => !gone.has(id) && ![from, to, by].some((ref) => ref !== undefined && gone.has(ref)))
+  const kept = changed.filter((part) => !gone.has(part.id) && ![part.from, part.to, isTag(part) ? part.by : undefined].some((ref) => ref !== undefined && gone.has(ref)))
     .map((part) => { const at = part.on !== undefined && gone.has(part.on) ? places?.get(part.id) : undefined; return at ? { ...part, on: undefined, hand: undefined, x: at.x, y: at.y, turn: at.hands[0] } : part })
   const all = spread([...kept, ...add.flatMap(opened)], rounds)
   return all.some(({ is }) => is === 'block') ? all.map((part) => (wraps(part) ? wrapped(part, all) : part)) : all
@@ -282,7 +284,7 @@ export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(pa
   const taken: Rect[] = parts.flatMap((part) => (part.look === 'gone' ? [] : part.is === 'ware' ? wareBodies(part, places.get(part.id)!) : part.is === 'pipe' ? pipeBodies(part, parts, places) : []))
   const lines = linesOf(parts, places, px)
   for (const part of parts) {
-    const host = part.by === undefined ? undefined : parts.find(({ id }) => id === part.by)
+    const host = isTag(part) ? parts.find(({ id }) => id === part.by) : undefined
     const at = host && places.get(host.id)
     if (!host || !at) { const own = places.get(part.id); const spot = own && part.is === 'text' ? offLines(part, own, lines, [...taken, ...standing(parts.slice(parts.indexOf(part) + 1), places, px)], px) : own; if (spot && spot !== own) out.set(part.id, spot); if (spot && part.is !== 'shape' && part.is !== 'solid' && part.is !== 'ware' && part.port === undefined) taken.push(rectOf(part, spot, px)); continue }
     const [box, own] = [rectOf(host, at, px), rectOf(part, { x: 0, y: 0 }, px)]

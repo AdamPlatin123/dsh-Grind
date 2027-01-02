@@ -5,6 +5,7 @@ import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
 import { salvage } from '../../src/model/lecture/salvage.js'
 import { LOST_SAY, pointsAt } from '../../src/model/lecture/pointing.js'
 import { compileExpr } from '../../src/model/lecture/expr.js'
+import { grown } from '../../src/model/lecture/scene.js'
 import { findSnippet, parseInk, unitsOf } from '../../src/model/lecture/ink.js'
 import { curveAt, findRoute, layoutDiagram, layoutPlot, textWidth, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
 import { stepAside, tokenSpan, tokenWidth } from '../../src/model/lecture/moving.js'
@@ -60,6 +61,23 @@ describe('检查', () => {
       expect(checkSteps({ kind: part.kind, steps: part.steps, onBoard, checkTex })).toEqual([])
       onBoard = new Map([...onBoard, ...elementsOf([{ steps: part.steps }])])
     }
+  })
+  it('非文字零件误用 by 时给出提示，后续步骤校验不崩溃', () => {
+    const run = (part: Record<string, unknown>, extra: Step[] = []) => check([
+      { say: '先摆两样东西。', do: { type: 'scene', id: 'chain', parts: [{ id: 'a', is: 'block', x: 50, y: 35 }, part as never] } },
+      ...extra,
+    ])
+    expect(run({ id: 'b', is: 'block', x: 50, y: 19, by: 'a' }, [{ say: '再接一圈。', do: { type: 'grow', target: 'chain', spread: 1 } }])[0]).toMatch(/part "b".*by/)
+    expect(run({ id: 'w', is: 'ware', ware: 'beaker', x: 25, y: 35, by: 'a' })[0]).toMatch(/part "w".*by/)
+    expect(run({ id: 'd', is: 'dot', text: 'P', x: 25, y: 20, by: 'a' })[0]).toMatch(/part "d".*by/)
+    expect(run({ id: 'bx', is: 'box', text: '甲', x: 25, y: 20, by: 'a' })[0]).toMatch(/part "bx".*by/)
+    expect(run({ id: 'b', is: 'block', on: 'a', hand: 1 }, [{ say: '再接一圈。', do: { type: 'grow', target: 'chain', spread: 1 } }])).toEqual([])
+    const afterRemove = grown([
+      { id: 'a', is: 'box', x: 20, y: 20, text: '起点' },
+      { id: 'b', is: 'block', x: 50, y: 35, by: 'a' },
+      { id: 'tag', is: 'text', by: 'a', text: '说明' },
+    ], { change: [{ id: 'a', look: 'gone' }] })
+    expect(afterRemove.map(({ id }) => id)).toEqual(['b'])
   })
   it('圈的字不存在时，把原文给模型看', () => {
     expect(check([{ say: '写', do: { type: 'write', id: 'a', text: '发地址' } }, { say: '圈', do: { type: 'mark', target: 'a', snippet: '发数据', style: 'circle' } }]))

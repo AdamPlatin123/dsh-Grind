@@ -35,6 +35,7 @@ export function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction,
     const need = fakedWare(part) ? `there is a ready drawing of this: use is "ware" with ware one of ${WARES.join(', ')}` : NEEDS[part.is](part)
     if (ids.has(part.id)) issues.push(`part id "${part.id}" is already used`)
     else if (wraps(part) && !now.some(({ is }) => is === 'block')) issues.push(`part "${part.id}": there are no blocks to wrap; give x, y and r`)
+    else if (part.by !== undefined && part.is !== 'text' && part.is !== 'word') issues.push(`part "${part.id}": only "text" and "word" can use "by"${part.is === 'block' || part.is === 'ware' ? '; attach it with "on" or give x and y' : ''}`)
     else if (need !== null) issues.push(`part "${part.id}": ${need}`)
     else if (refs.some((ref) => !known.has(ref))) issues.push(`part "${part.id}" refers to "${refs.find((ref) => !known.has(ref))}", which is not in the scene yet`)
     else if ((part.is === 'ware' || part.is === 'dot') && part.on !== undefined && now.find(({ id }) => id === part.on)?.port === undefined) issues.push(`part "${part.id}" sits on a port, not on a whole ware; ports there: ${portNames(now, part.on)}`)
