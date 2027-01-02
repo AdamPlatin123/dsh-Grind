@@ -99,8 +99,8 @@
     "yaml": "2.9.1"
   },
   "scripts": {
-    "build": "rm -rf lib && tsc -p tsconfig.build.json && tsdown && node tools/lessons/labs/share-index.mjs",
-    "typecheck": "tsc --noEmit",
+    "build": "rm -rf lib && node --max-old-space-size=4096 node_modules/typescript/bin/tsc -p tsconfig.build.json && tsdown && node tools/lessons/labs/share-index.mjs",
+    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc --noEmit",
     "pretest": "pnpm build",
     "test": "vitest run"
   },

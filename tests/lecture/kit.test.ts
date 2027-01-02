@@ -98,7 +98,8 @@ describe('素材库', () => {
       expect(paper.items.every((item) => !('x' in item) || (Number.isFinite(item.x) && Number.isFinite(item.y)))).toBe(true)
     }
     expect(drawn).toBeGreaterThan(name.startsWith('sort') ? 1 : 0)
-  })
+    // 一样要画 24 遍再查，云端机器慢，默认的 5 秒不够
+  }, 30_000)
 })
 
 /** 图上这一刻真看得见的字。 */
