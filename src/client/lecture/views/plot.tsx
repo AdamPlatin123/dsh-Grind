@@ -14,7 +14,7 @@ import type { LecturePlayer } from '../player.js'
 import { useLocale, useText } from '../text.js'
 import { blankDraft, DrawLayer, MineLayer, TurnBar, TurnNote, useTrying } from './guess.js'
 import type { Turn } from './guess.js'
-import { dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
+import { dotNames, dotRooms, isFree, placeLabels, PlotDot, short, tracksOf } from './plot-dot.js'
 import type { Held } from './plot-dot.js'
 import { levelHint, onLevel, Tank, tracingTime, withTank } from './plot-level.js'
 import { areaName, endName, fnName, mainName, ownName, titleName, titlesOne } from './plot-names.js'
@@ -131,6 +131,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
     return { title: own, names: [...taken, ...(own ? [own.area] : [])], main: mine && text ? { ...mine, text } : undefined, ends: curveNames }
   }, [plot, others, marks, action, asked])
   const spots = placeLabels(plot, tracks, held, names)
+  const busy = useMemo(() => [...names, ...(asked ? [] : dotNames(plot, [...points.map((move) => move.action), ...planned.filter((one) => one.type === 'point')], names))], [plot, names, planned, points, points.length, asked])
   // 只用已经出现的点，避免拖动时提前泄露后续步骤。
   const stops = [action.xMin, action.xMax, ...moves.filter(({ action: p }) => p.y === undefined).map(({ action: p }) => p.x)]
   if (action.xMin < 0 && action.xMax > 0) stops.push(0)
@@ -167,7 +168,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
         ))}
         {action.yLabel && <text className="dt2-wb-axis-name" {...named('yname', copy.spots.quote(plainMath(action.yLabel)), 'weak')} x={6} y={16}><Label text={plainMath(action.yLabel)} /></text>}
         {action.xLabel && <text className="dt2-wb-axis-name" {...named('xname', copy.spots.quote(plainMath(action.xLabel)), 'weak')} x={frame.right} y={plot.height - 8} textAnchor="end"><Label text={plainMath(action.xLabel)} /></text>}
-        {!turn.waiting && areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} names={names} />)}
+        {!turn.waiting && areas.map((area) => <Area key={area.beat} area={area} player={player} plot={plot} names={busy} />)}
         {!turn.waiting && curves.map(({ action: curve, beat }) => { const at = others.indexOf(curve); return <Curve key={beat} fn={curve.fn} plot={plot} points={plot.extra[at]?.points ?? []} tone={(at % 3) + 1} label={labelOf(curve)} name={ends[at]} beat={beat} player={player} /> })}
         {!turn.waiting && turn.guess && <MineLayer plot={plot} action={action} guess={turn.guess} part={drawn} label={copy.mineDrawn} />}
         <path className="dt2-wb-curve" data-curve={!turn.waiting && curves.length > 0 && action.label ? plainMath(action.label) : ''} d={pathOf(plot.points, drawn)} />

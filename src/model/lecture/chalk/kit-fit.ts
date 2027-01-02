@@ -1,20 +1,12 @@
 /** 画板多大：没写范围的照画上去的东西定，装不下的放大。 */
-import type { Frame, Mark, Pt, Range } from './kit-build.js'
+import type { Frame, Mark, Range } from './kit-build.js'
 import { shown } from './kit-expr.js'
+import { spots } from './kit-stay.js'
 
-function spots(mark: Mark): Pt[] {
-  if (mark.k === 'path') return [...mark.pts]
-  if (mark.k === 'link' || mark.k === 'dim') return [mark.a, mark.b]
-  if (mark.k === 'oval') return [{ x: mark.a.x - mark.rx, y: mark.a.y - mark.ry }, { x: mark.a.x + mark.rx, y: mark.a.y + mark.ry }]
-  if (mark.k === 'box') { const [w, h] = [(mark.w ?? 0) / 2, (mark.h ?? 0) / 2]; return [{ x: mark.a.x - w, y: mark.a.y - h }, { x: mark.a.x + w, y: mark.a.y + h }] }
-  if (mark.k === 'force') { const r = 2.6, way = mark.angle * Math.PI / 180; return [mark.a, { x: mark.a.x + r * Math.cos(way), y: mark.a.y + r * Math.sin(way) }] }
-  if (mark.k === 'thing') return [{ x: mark.a.x - mark.size / 2, y: mark.a.y - mark.size / 2 }, { x: mark.a.x + mark.size / 2, y: mark.a.y + mark.size / 2 }]
-  return [mark.a]
-}
 /** 没写范围的那一边，照画上去的东西定。拖到头会大出很多的，就只照现在的。 */
 export function fitted(frame: Frame, now: readonly Mark[], wide: readonly Mark[]): void {
   const range = (marks: readonly Mark[], axis: 'x' | 'y'): Range | undefined => {
-    const all = marks.filter((mark) => mark.frame === frame.id).flatMap(spots).filter((p) => !frame.x || axis === 'x' || (p.x >= frame.x[0] - 1e-9 && p.x <= frame.x[1] + 1e-9)).map((p) => p[axis]).filter(Number.isFinite)
+    const all = marks.filter((mark) => mark.frame === frame.id).flatMap((mark) => spots(mark, frame.equal)).filter((p) => !frame.x || axis === 'x' || (p.x >= frame.x[0] - 1e-9 && p.x <= frame.x[1] + 1e-9)).map((p) => p[axis]).filter(Number.isFinite)
     return all.length ? [Math.min(...all), Math.max(...all)] : undefined
   }
   for (const axis of ['x', 'y'] as const) {
@@ -44,20 +36,23 @@ export function shared(mine: readonly Frame[], other: readonly Frame[]): Map<str
 
 /** 画板装不下就放大一点：导师加的零件、学习者把条件调大了，都会画到外面去。远得离谱的多半是写错了，说清楚。 */
 export function widened(frame: Frame, marks: readonly Mark[]): string | undefined {
-  if (frame.kind === 'lanes') return undefined
-  const extra = marks.filter((mark) => mark.frame === frame.id && !mark.id.includes('/') && mark.k !== 'path' && mark.k !== 'force')
+  const sheet = frame.kind !== 'axes' && !frame.id.includes('/')
+  const extra = marks.filter((mark) => mark.frame === frame.id && !mark.id.includes('/') && (mark.k !== 'path' || sheet) && mark.k !== 'force')
+  // 时间从上往下走的，只会晚，不会更宽
+  if (frame.kind === 'lanes') { const [low, high] = frame.y!, last = Math.max(high, ...extra.flatMap((mark) => spots(mark)).map(({ y }) => y)); if (last > high && last < high * 3) frame.y = [low, last + (last - low) * 0.05]; return undefined }
   for (const axis of ['x', 'y'] as const) {
     const [low, high] = frame[axis]!, span = high - low
-    for (const mark of extra) for (const spot of spots(mark)) {
-      const v = spot[axis]
-      if (v >= low - span * 0.02 && v <= high + span * 0.02) continue
+    for (const mark of extra) for (const spot of spots(mark, frame.equal)) {
+      const v = spot[axis], slack = span * (sheet ? 0.05 : 0.02)
+      if (v >= low - slack && v <= high + slack) continue
       const own = !frame.id.includes('/')
-      if (own && frame.kind !== 'axes') continue
+      // 自己铺的纸：差得不远就铺大一点，太远的画不全，交图时会说（kit-stay 的 astray）
+      if (sheet && Math.max(low - v, v - high) > span * 1.5) continue
       if (own && Math.max(low - v, v - high) > span * 2) return (`${mark.owner} lies outside the panel: ${axis} = ${shown(v)}, but the panel shows ${shown(low)} to ${shown(high)}`)
       const [a, b] = frame[axis]!
       frame[axis] = [Math.min(a, v - span * 0.08), Math.max(b, v + span * 0.08)]
     }
-    if (frame[axis]![1] - frame[axis]![0] > span * 4) return (`the parts you added lie far outside the material: it shows ${axis} from ${shown(low)} to ${shown(high)}`)
+    if (!sheet && frame[axis]![1] - frame[axis]![0] > span * 4) return (`the parts you added lie far outside the material: it shows ${axis} from ${shown(low)} to ${shown(high)}`)
   }
   return undefined
 }

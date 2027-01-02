@@ -24,6 +24,8 @@ import { clamp01, ease, useProgress } from './progress.js'
 
 const TONES = 6
 const matrixTex = ([a, b, c, d]: Mat): string => `\\begin{pmatrix}${num(a)}&${num(b)}\\\\${num(c)}&${num(d)}\\end{pmatrix}`
+/** 矩阵卡片大概占多大：两列各按最长的那个数算。 */
+const badge = ([a, b, c, d]: Mat, label: string): ReturnType<typeof areaOf> => ({ left: 0, top: 0, bottom: 62, right: 68 + (label ? areaOf(0, 0, 'start', label).right + 8 : 0) + (Math.max(num(a).length, num(c).length) + Math.max(num(b).length, num(d).length)) * 7.5 })
 
 /** 箭头：杆和尖一起画，太短时尖也跟着缩小。 */
 function shaft(a: Vec, b: Vec): { line: string; head: string } {
@@ -58,13 +60,13 @@ function nameAt(arrows: readonly Arrow[], arrow: Arrow, layout: PlaneLayout, tex
 interface Caption { readonly label: string; readonly text: string; readonly hidden: boolean; readonly place?: Vec }
 
 /** 拖宽后各列会挤到一起。按原顺序找离点近的空位，避免盖住别的读数和点。 */
-function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
+function captions(arrows: readonly Arrow[], layout: PlaneLayout, kept: readonly ReturnType<typeof areaOf>[]): Caption[] {
   const { toX, toY, width, height } = layout
   const points = arrows.map(arrow => {
     const tip = tipOf(arrows, arrow)
     return { x: toX(tip.x), y: toY(tip.y) }
   })
-  const taken = points.map(dotArea), names: ReturnType<typeof areaOf>[] = []
+  const taken = points.map(dotArea), names = [...kept]
   return arrows.map((arrow, i) => {
     const label = plainMath(arrow.label ?? arrow.name)
     // 两个点停在同一处，名字合成一份。
@@ -82,13 +84,14 @@ function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
     if (!point) {
       // 也别压在另一支的尖上
       const own = nameAt(arrows, arrow, layout, text), box = areaOf(own.x, own.y, own.anchor, text)
-      if (!hits(box, [...names, ...points.filter((one) => Math.hypot(one.x - x, one.y - y) > 1).map(dotArea)])) { names.push(box); return { label, text, hidden } }
+      if (!hits(box, [...names, ...taken.slice(points.length), ...points.filter((one) => Math.hypot(one.x - x, one.y - y) > 1).map(dotArea)])) { names.push(box); return { label, text, hidden } }
     }
     const half = areaOf(0, 0, 'start', text).right / 2
-    const options = [[half + 11, -6], [0, 25], [0, -16], [-half - 11, -6], [half + 11, 24], [-half - 11, 24], [0, 39], [0, -35]] as const
+    const options = [[half + 11, -6], [0, 25], [0, -16], [-half - 11, -6], [half + 11, 24], [-half - 11, 24], [0, 39], [0, -35],
+      [half + 11, 42], [-half - 11, 42], [half + 11, -25], [-half - 11, -25], [0, 58], [0, -54]] as const
     const choices = options.map(([dx, dy]) => {
       const place = { x: Math.max(6 + half, Math.min(width - 6 - half, x + dx)), y: Math.max(16, Math.min(height - 8, y + dy)) }
-      const box = areaOf(place.x, place.y, 'middle', text), busy = point ? taken : [...names, ...taken.slice(0, points.length)]
+      const box = areaOf(place.x, place.y, 'middle', text), busy = [...names, ...taken]
       const axis = box.top < toY(0) + 19 && box.bottom > toY(0)
       return { place, box, cost: 10 * hits(box, busy) + Number(axis) }
     })
@@ -157,7 +160,6 @@ export function PlaneCard({ item, player, width, still }: { readonly item: Extra
   const arrows = mine ? resolve(state.arrows.map((arrow) => ({ ...arrow, ...mine.at[arrow.name], ...(arrow === mixed && mine.by ? retuned(state.arrows, arrow, mine.by) : {}) }))) : state.arrows
 
   const layout = mine ? layoutPlane(action, all, width, arrows) : original
-  const labels = captions(arrows, layout)
   // 只吸附这次移动的增量。视窗拉大时仍沿用原步长，另一轴和起初的小数坐标都不变。
   const size = original.every / 2
   const move = (arrow: Arrow, dx: number, dy: number): void => {
@@ -187,8 +189,17 @@ export function PlaneCard({ item, player, width, still }: { readonly item: Extra
   const [e1, e2] = [apply(state.grid, { x: 1, y: 0 }), apply(state.grid, { x: 0, y: 1 })]
   const corner = (p: Vec): string => `${layout.toX(p.x)} ${layout.toY(p.y)}`
   const area = det(state.grid)
-  const ticks = (from: number, to: number): number[] => { const out: number[] = []; for (let at = Math.ceil(from / layout.every) * layout.every; at <= to; at += layout.every) if (at !== 0) out.push(at); return out }
+  const unit = { x: layout.toX((e1.x + e2.x) / 2), y: layout.toY((e1.y + e2.y) / 2) + 5, text: copy.area(num(area)) }
   const transform = moves.findLast(({ action: one }) => one.type === 'transform')
+  const matrix = transform?.action.type === 'transform' ? transform.action : undefined
+  // 左上角那张矩阵卡片占的地方，和「面积」那两个字：箭头的名字不写到它们底下去
+  const kept = [...(action.square ? [areaOf(unit.x, unit.y, 'middle', unit.text)] : []), ...(matrix ? [badge(matrix.matrix as unknown as Mat, plainMath(matrix.label ?? ''))] : [])]
+  const labels = captions(arrows, layout, kept)
+  // 哪个刻度数字让名字压住了就不写，格线还在，数得出来
+  const names = labels.flatMap(({ text, hidden, place }, i) => { const at = place ? { ...place, anchor: 'middle' as const } : nameAt(arrows, arrows[i]!, layout, text); return hidden || drawn * slots - 1 - i < 1 ? [] : [areaOf(at.x, at.y, at.anchor, text)] }).concat(drawn === 1 ? kept : kept.slice(action.square ? 1 : 0))
+  const clear = (x: number, y: number, left: number, right: number): boolean => x - left > 1 && x + right < layout.width - 1 && y > 10 && y < layout.height - 3 && !hits({ left: x - left, right: x + right, top: y - 9, bottom: y + 1 }, names)
+  const beside = (at: number): number => Math.max(num(at).length * 6.8 + 5, layout.toX(0) - 6)
+  const ticks = (from: number, to: number): number[] => { const out: number[] = []; for (let at = Math.ceil(from / layout.every) * layout.every; at <= to; at += layout.every) if (at !== 0) out.push(at); return out }
   const tail = (arrow: Arrow): string => corner({ x: tailOf(arrows, arrow).x + arrow.x, y: tailOf(arrows, arrow).y + arrow.y })
   /** 两支箭头加出来的，用虚线补成平行四边形。 */
   const guides = mixed && !arrows.some(({ from }) => from !== undefined) && mixed.combo?.length === 2 ? mixed.combo.map(({ of }, i) => {
@@ -208,22 +219,22 @@ export function PlaneCard({ item, player, width, still }: { readonly item: Extra
             <rect className="dt2-wb-plane-paper" width={layout.width} height={layout.height} />
             {gridLines(layout, IDENTITY).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-axis' : 'dt2-wb-grid'} d={`M${corner(a)}L${corner(b)}`} />)}
             {changed && gridLines(layout, state.grid).map(({ a, b, axis }, i) => <path key={i} className={axis ? 'dt2-wb-warp dt2-wb-warp-axis' : 'dt2-wb-warp'} d={`M${corner(a)}L${corner(b)}`} />)}
-            {ticks(layout.left + 0.3, layout.right - 0.3).map((at) => <text key={`x${at}`} className="dt2-wb-tick" {...spot(`t${at}`, copy.spots.tick(true, num(at)), 'weak')} x={layout.toX(at)} y={Math.min(layout.height - 5, layout.toY(0) + 15)} textAnchor="middle">{num(at)}</text>)}
-            {ticks(layout.bottom + 0.3, layout.top - 0.3).map((at) => <text key={`y${at}`} className="dt2-wb-tick" {...spot(`y${at}`, copy.spots.tick(false, num(at)), 'weak')} x={Math.max(14, layout.toX(0) - 6)} y={layout.toY(at) + 4} textAnchor="end">{num(at)}</text>)}
+            {ticks(layout.left + 0.3, layout.right - 0.3).filter((at) => { const half = num(at).length * 3.4; return clear(layout.toX(at), Math.min(layout.height - 5, layout.toY(0) + 15), half, half) }).map((at) => <text key={`x${at}`} className="dt2-wb-tick" {...spot(`t${at}`, copy.spots.tick(true, num(at)), 'weak')} x={layout.toX(at)} y={Math.min(layout.height - 5, layout.toY(0) + 15)} textAnchor="middle">{num(at)}</text>)}
+            {ticks(layout.bottom + 0.3, layout.top - 0.3).filter((at) => clear(beside(at), layout.toY(at) + 4, num(at).length * 6.8, 0)).map((at) => <text key={`y${at}`} className="dt2-wb-tick" {...spot(`y${at}`, copy.spots.tick(false, num(at)), 'weak')} x={beside(at)} y={layout.toY(at) + 4} textAnchor="end">{num(at)}</text>)}
             {action.square && <path className="dt2-wb-unit" {...spot('unit', copy.spots.unit(num(area)), 'weak')} data-flip={area < 0 ? '' : undefined} d={`M${corner({ x: 0, y: 0 })}L${corner(e1)}L${corner({ x: e1.x + e2.x, y: e1.y + e2.y })}L${corner(e2)}Z`} />}
             {guides.length === 2 && target && settled && guides.map((side, i) => <path key={i} className="dt2-wb-guide" d={`M${corner({ x: 0, y: 0 })}L${corner(side)}L${tail(target)}`} />)}
           </g>
-          {action.square && drawn === 1 && <text className="dt2-wb-unit-label" {...spot('unit', copy.spots.unit(num(area)))} x={layout.toX((e1.x + e2.x) / 2)} y={layout.toY((e1.y + e2.y) / 2) + 5}>{copy.area(num(area))}</text>}
+          {action.square && drawn === 1 && <text className="dt2-wb-unit-label" {...spot('unit', copy.spots.unit(num(area)))} x={unit.x} y={unit.y}>{unit.text}</text>}
           {/* 短的画在长的上面：两支叠在一起，短的那支也看得见 */}
           {arrows.map((arrow, i) => ({ arrow, i })).sort((p, q) => Math.hypot(q.arrow.x, q.arrow.y) - Math.hypot(p.arrow.x, p.arrow.y)).map(({ arrow, i }) => {
             const show = clamp01(drawn * slots - 1 - i)
             return show > 0 && <ArrowView key={arrow.name} arrow={arrow} arrows={arrows} layout={layout} caption={labels[i]!} tone={i % TONES} show={show} onKey={nudge(arrow)} onGrab={settled && !arrow.combo ? grab(arrow) : undefined} />
           })}
         </svg>
-        {transform?.action.type === 'transform' && (
-          <div className="dt2-wb-badge" {...spot('matrix', copy.spots.quote(`$${matrixTex(transform.action.matrix as unknown as Mat)}$`))}>
-            {transform.action.label && <span><Line text={transform.action.label} /></span>}
-            <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(matrixTex(transform.action.matrix as unknown as Mat)) }} />
+        {matrix && (
+          <div className="dt2-wb-badge" {...spot('matrix', copy.spots.quote(`$${matrixTex(matrix.matrix as unknown as Mat)}$`))}>
+            {matrix.label && <span><Line text={matrix.label} /></span>}
+            <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(matrixTex(matrix.matrix as unknown as Mat)) }} />
           </div>
         )}
       </div>

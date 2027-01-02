@@ -27,7 +27,9 @@ export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: 
   const { frame } = plot
   const at = (by: Pt, x: number, offset: number, anchor: 'start' | 'end'): Name => {
     const y = Math.min(frame.bottom - 8, Math.max(frame.top + 14, by.y + offset))
-    return { x, y, anchor, area: areaOf(x, y, anchor, text) }
+    // 线很陡、早早就冲出图了，字会伸到纸外面：往里挪
+    const { left, right } = areaOf(x, y, anchor, text), shift = left < frame.left ? frame.left - left : right > frame.right ? Math.max(frame.right - right, frame.left - left) : 0
+    return { x: x + shift, y, anchor, area: areaOf(x + shift, y, anchor, text) }
   }
   // 名字和自己的线中间隔着别的线，看起来就成了那条线的名字
   const others = [plot.points, ...plot.extra.map((one) => one.points)].filter((line) => line !== points)
@@ -37,7 +39,7 @@ export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: 
   }
   const zero = plot.toY(0)
   const onAxis = ({ area }: Name): number => (area.top < zero && area.bottom > zero ? 6 : 0)
-  const costOf = (name: Name, by: Pt): number => crossed(plot, name.area) + hits(name.area, taken) * 40 + apart(name, by) + onAxis(name)
+  const costOf = (name: Name, by: Pt): number => crossed(plot, name.area) + hits(name.area, taken) * 200 + apart(name, by) + onAxis(name)
   const right = Math.min(end.x, frame.right) - 6
   let best = at(end, right, -10, 'end'), cost = costOf(best, end)
   const weigh = (name: Name, by: Pt, far = 0): void => { const next = costOf(name, by) + far; if (next < cost) { best = name; cost = next } }
@@ -49,7 +51,8 @@ export function endName(plot: PlotLayout, points: readonly (Pt | null)[], text: 
     const by = points[i]
     if (!by || by.y < frame.top || by.y > frame.bottom) continue
     const far = 1 + (end.x - by.x) / 60
-    for (const offset of [-10, 19]) {
+    // 几个长名字挤在一起时，近处都占了，就离线远一点
+    for (const offset of cost >= 200 ? [-10, 19, -30, 39, -50, 59, 79, -70] : [-10, 19]) {
       if (by.x + 8 + wide < frame.right) weigh(at(by, by.x + 8, offset, 'start'), by, far)
       if (by.x - 8 - wide > frame.left) weigh(at(by, by.x - 8, offset, 'end'), by, far)
     }
@@ -90,9 +93,11 @@ export function areaName(plot: PlotLayout, home: Pt, text: string, taken: readon
   const zero = plot.toY(0)
   const cost = ({ x, y }: Pt): number => {
     const box = areaOf(x, y, 'middle', text)
-    return crossed(plot, box) * 60 + hits(box, taken) * 400 + (box.top < zero && box.bottom > zero ? 60 : 0) + Math.hypot((x - home.x) * 0.7, y - home.y)
+    return crossed(plot, box) * 60 + hits(box, taken) * 4000 + (box.top < zero && box.bottom > zero ? 60 : 0) + Math.hypot((x - home.x) * 0.7, y - home.y)
   }
   let best = { x: Math.max(left + half, Math.min(right - half, home.x)), y: Math.max(top + 14, Math.min(bottom - 6, home.y)) }
-  for (let y = top + 14; y <= bottom - 6; y += 7) for (let x = left + half; x <= right - half + 0.1; x += 12) if (cost({ x, y }) < cost(best)) best = { x, y }
+  // 名字比图还宽，就只在正中间上下找
+  const [low, high] = half * 2 < right - left ? [left + half, right - half] : [(left + right) / 2, (left + right) / 2]
+  for (let y = top + 14; y <= bottom - 6; y += 7) for (let x = low; x <= high + 0.1; x += 12) if (cost({ x, y }) < cost(best)) best = { x, y }
   return best
 }

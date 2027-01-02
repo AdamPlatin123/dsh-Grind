@@ -38,6 +38,7 @@ export const NOTE = 12
 export const NOTE_H = 15
 const NOTE_W = NOTE * 6.5
 const NOTE_GAP = 12
+const ROOMY = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]
 
 export const textWidth = (text: string, size: number): number =>
   piecesOf(text).reduce((all, piece) => all + Array.from(piece.text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? size : /[\u0300-\u036f]/.test(ch) ? 0 : size * 0.6), 0) * (piece.shift === 0 ? 1 : SMALL), 0)
@@ -97,21 +98,24 @@ export const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.righ
 function placeNote(curve: EdgeCurve, note: Note, width: number, boxes: readonly NodeBox[], placed: readonly Area[], others: readonly EdgeCurve[]): Area {
   const [hw, hh] = [note.w / 2, (NOTE + 4 + (note.lines.length - 1) * NOTE_H) / 2]
   const around = (x: number, y: number): Area => ({ left: x - hw, right: x + hw, top: y - hh, bottom: y + hh })
-  const spots = [1, -1, 0].flatMap((side) => [0.5, 0.42, 0.58, 0.34, 0.66].map((t) => {
+  const along = (sides: readonly number[], ts: readonly number[], far: number): Area[] => sides.flatMap((side) => ts.map((t) => {
     const [on, before, after] = [curveAt(curve, t), curveAt(curve, t - 0.05), curveAt(curve, t + 0.05)]
     const length = Math.hypot(after.x - before.x, after.y - before.y) || 1
     let [nx, ny] = [(after.y - before.y) / length, -(after.x - before.x) / length]
     if (Math.abs(ny) > 0.05 ? ny > 0 : nx < 0) [nx, ny] = [-nx, -ny]
     // 顺着垂直的方向挪开，刚好让出这条线
-    const off = side * (hw * Math.abs(nx) + hh * Math.abs(ny) + 4)
+    const off = side * (hw * Math.abs(nx) + hh * Math.abs(ny) + far)
     return around(on.x + nx * off, on.y + ny * off)
   }))
+  const spots = along([1, -1, 0], [0.5, 0.42, 0.58, 0.34, 0.66], 4)
   const own = [curve.b, curveAt(curve, 0.9), curve.a]
   const clear = (area: Area): boolean => area.left >= 0 && area.right <= width && !own.some((p) => inside(p, area))
     && !boxes.some((box) => overlap(area, { left: box.x, right: box.x + box.w, top: box.y, bottom: box.y + box.h }))
   const apart = (area: Area): boolean => clear(area) && !placed.some((one) => overlap(area, one))
   const lonely = (area: Area): boolean => apart(area) && !others.some((other) => Array.from({ length: 21 }, (_, i) => curveAt(other, i / 20)).some((p) => inside(p, area)))
-  return spots.find(lonely) ?? spots.find(apart) ?? spots.find(clear) ?? spots[0]!
+  return spots.find(lonely) ?? spots.find(apart) ?? spots.find(clear)
+    // 近处都被方框占了：离线远一点，或者平着挪到方框上面、下面的空当里
+    ?? [4, 16, 30].flatMap((far) => [...along([1, -1], ROOMY, far), ...[1, -1].flatMap((side) => ROOMY.map((t) => { const on = curveAt(curve, t); return around(on.x + side * (hw + far), on.y) }))]).find(apart) ?? spots[0]!
 }
 
 const center = (box: NodeBox): Pt => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 })

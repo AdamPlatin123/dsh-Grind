@@ -7,6 +7,7 @@ import { ELEMENTS, middleOf, MOLECULES, placed, RADII, spread } from '../../../m
 import type { Atom, Molecule } from '../../../model/lecture/molecule.js'
 import type { MoleculeAction, MoleculeShow } from '../../../model/lecture/types.js'
 import { plainMath } from '../../../model/lecture/ink.js'
+import { textWidth } from '../../../model/lecture/layout.js'
 import { Label } from '../../ui/label.js'
 import { spot } from '../circle/spots.js'
 import type { Item } from '../fold.js'
@@ -130,6 +131,9 @@ export function MoleculeCard({ item, player, width, turn, plain }: { readonly it
   const showing = (what: MoleculeShow): boolean => !turn.waiting && drawn > 0.85 && show.includes(what)
   const toggle = (what: MoleculeShow): void => change({ show: show.includes(what) ? show.filter((other) => other !== what) : [...show, what] })
   const signs = facts.negative === 'center' ? ['δ−', 'δ+'] : ['δ+', 'δ−']
+  const crown = aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k), reached = 18 + textWidth(title, 16) + 18
+  // 名字长到中间来了，顶上的符号往右让
+  const signX = crown.y < 46 && reached > crown.x && reached < W - 16 ? reached : crown.x
 
   return (
     <div className="dt2-wb-figure dt2-wb-live" data-live={settled ? '' : undefined}>
@@ -153,7 +157,7 @@ export function MoleculeCard({ item, player, width, turn, plain }: { readonly it
           {showing('angle') && <g className="dt2-wb-angle" {...spot('angle', spots.angle(degrees(gap)))}><path d={`M${begin.x} ${begin.y}A${arc} ${arc} 0 0 1 ${end.x} ${end.y}`} /><text x={aim(facing, arc + 22 * k).x} y={aim(facing, arc + 22 * k).y + 5}>{degrees(gap)}</text></g>}
           {atoms.map((at, i) => <Ball key={i} at={at} atom={facts.outer} k={k} faint={turn.waiting && !trying} side={sides[i]!} />)}
           {showing('charge') && <g className="dt2-wb-sign">
-            <text data-sign={signs[0]} {...spot('q0', spots.sign(ELEMENTS[facts.center][locale], signs[0]!))} x={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).x} y={aim(away, inner + (show.includes('pairs') && facts.spare.length > 0 ? 46 : 14) * k).y + 5}>{signs[0]}</text>
+            <text data-sign={signs[0]} {...spot('q0', spots.sign(ELEMENTS[facts.center][locale], signs[0]!))} x={signX} y={crown.y + 5}>{signs[0]}</text>
             {angles.map((angle, i) => { const at = aim(angle, arm + outer + 15 * k); return <text key={i} data-sign={signs[1]} {...spot(`q${i + 1}`, spots.sign(name, signs[1]!))} x={at.x} y={at.y + 5}>{signs[1]}</text> })}
           </g>}
           {(turn.live && trying || settled) && ([0, 1] as const).map((i) => (

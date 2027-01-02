@@ -25,6 +25,8 @@ export function Flight({ p, t, zh, compact, focus, aim, reference, elapsed, grap
   const floor = Math.min(limit, (limit + ceiling * scale + (mark ? 88 : 137)) / 2)
   const ticks = Math.round(axis.max / 10 ** Math.floor(Math.log10(axis.max)))
   const count = ticks === 3 || ticks === 6 ? 6 : [2, 4, 8].includes(ticks) ? 4 : 5
+  // 尺子短，数字挤在一起，就隔一个、隔两个写
+  const wide = (i: number) => decimal(axis.max * i / count).length * 9, apart = [1, 2, 3, 4, 5, 6].find(n => count % n === 0 && axis.max * scale / count * n >= (wide(count) + 22 + wide(count - n)) / 2 + 3) ?? count
   const left = (w - axis.max * scale) / 2 + 4, right = left + axis.max * scale
   const X = (u: number) => left + u * scale, Y = (u: number) => floor - u * scale
   const px = X(x), py = Y(y), base = Y(height), time = Math.min(t, flight)
@@ -43,7 +45,7 @@ export function Flight({ p, t, zh, compact, focus, aim, reference, elapsed, grap
       <path d={`M0 0H${axis.max * scale}`} stroke={muted} strokeWidth={1.6} />
       {many(count * 5 + 1, i => <g key={i} transform={`translate(${i * axis.max * scale / (5 * count)} 0)`}>
         <path d={i % 5 ? 'M0 0V-5' : 'M0 0V-10'} stroke={ink} strokeWidth={i % 5 ? 1.2 : 1.8} />
-        {i % 5 === 0 && <text textAnchor="middle" y={22}>{decimal(axis.max * i / (5 * count))}{i === count * 5 ? ' m' : ''}</text>}
+        {i % 5 === 0 && (i / 5 + count) % apart === 0 && <text textAnchor="middle" y={22}>{decimal(axis.max * i / (5 * count))}{i === count * 5 ? ' m' : ''}</text>}
       </g>)}
     </g>
     {base < floor - 5 && <g {...spot('mv-launch', `h = ${height} m`)}>

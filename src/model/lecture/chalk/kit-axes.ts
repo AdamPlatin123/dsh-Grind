@@ -61,9 +61,14 @@ export function axes({ frame, px, x, y, w, h }: Panel, texts: readonly Written[]
   if (frame.bare === 'x') return [{ ...line, tone: 'muted', d: 'M' + x.toFixed(1) + ' ' + zero.y.toFixed(1) + 'H' + (x + w).toFixed(1), w: 1.1, heads: [] }]
   out.push({ ...line, d: 'M' + x.toFixed(1) + ' ' + zero.y.toFixed(1) + 'H' + (x + w + 6).toFixed(1), heads: [head({ x: x + w + 12, y: zero.y }, 0, 8)] },
     { ...line, d: 'M' + zero.x.toFixed(1) + ' ' + (y + h).toFixed(1) + 'V' + (y - 4).toFixed(1), heads: [head({ x: zero.x, y: y - 10 }, -Math.PI / 2, 8)] })
-  const name = (text: string, at: Pt): void => { if (text) out.push({ ...base, tone: 'ink', k: 'text', ...at, text, size: 13, strong: false, halo: true }) }
-  const [xl, yl] = [wording(frame.xLabel), wording(frame.yLabel)]
-  name(xl, { x: x + w - widthOf(xl, 13) / 2 + 10, y: Math.min(y + h, zero.y) + 31 })
-  name(yl, { x: Math.max(widthOf(yl, 13) / 2 + 2, Math.min(x + w - widthOf(yl, 13) / 2, zero.x + 10 + widthOf(yl, 13) / 2)), y: y - 8 })
   return out
+}
+
+/** 两根轴的名字。位置是定死的，所以最先写，别的字绕开它。 */
+export function titles({ frame, px, x, y, w, h }: Panel): { sheet: Sheet; box: Box }[] {
+  if (frame.kind !== 'axes' || frame.bare === 'x') return []
+  const [x0, x1] = frame.x!, [y0, y1] = frame.y!, zero = px({ x: Math.min(x1, Math.max(x0, 0)), y: Math.min(y1, Math.max(y0, 0)) })
+  const [xl, yl] = [wording(frame.xLabel), wording(frame.yLabel)], half = (text: string): number => widthOf(text, 13) / 2
+  const name = (text: string, at: Pt) => (text ? [{ sheet: { id: frame.id + '!', owner: frame.id, tone: 'ink' as const, k: 'text' as const, ...at, text, size: 13, strong: false, halo: true }, box: { x: at.x - half(text), y: at.y - 10, w: 2 * half(text), h: 13 } }] : [])
+  return [...name(xl, { x: x + w - half(xl) + 10, y: Math.min(y + h, zero.y) + 31 }), ...name(yl, { x: Math.max(half(yl) + 2, Math.min(x + w - half(yl), zero.x + 10 + half(yl))), y: y - 8 })]
 }

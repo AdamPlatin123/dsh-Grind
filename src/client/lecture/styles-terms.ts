@@ -28,6 +28,8 @@ export const TERM_STYLES = `
 /* 圈边上手写的一句 */
 .dt2-wb-aside { box-sizing: border-box; max-width: 100%; margin: -2px 0 2px; color: var(--dt2-coral-ink); font-family: ${HAND}; font-size: 0.95em; line-height: 1.5; }
 /* 荧光笔垫在字底下，不能盖住字 */
+/* 独占一行的长式子写不下，就从等号、加号处折行，不伸到屏幕外面去 */
+:is(.dt2-wb-derive, .dt2-wb-line-math) .dt2-math { min-width: 0; max-width: 100%; } :is(.dt2-wb-derive, .dt2-wb-line-math) .katex { white-space: normal; } .dt2-wb-derive .katex { text-align: left; }
 .dt2-wb-marked { position: relative; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) { isolation: isolate; } :is(.dt2-wb-marked, .dt2-wb-term, .dt2-wb-brace, .dt2-wb-versus) > .dt2-wb-marks { z-index: -1; } :is(.dt2-wb-derive > li, .dt2-wb-term > figcaption) > .dt2-wb-aside { flex: 1 0 100%; }
 .dt2-wb-aside > span { display: inline-flex; align-items: baseline; gap: 6px; } .dt2-wb-aside svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
