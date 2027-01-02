@@ -151,6 +151,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   return {
     silent: false,
     prefetchCount: ahead,
+    cancelPrefetch: () => { cancelPrefetchTimer(); prefetchQueue.length = 0 },
     markWarmed: () => { warmed = true; schedulePrefetch() },
     prepare: (texts) => {
       if (off()) return
