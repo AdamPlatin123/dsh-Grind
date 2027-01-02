@@ -129,7 +129,11 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
-  if (tableShown(material, steps, step || 1, onBoard)) return undefined
+  // 没有点名时只按课题核对这一段。已经指着表讲时，后面的表不能替前一步作证。
+  if (tableShown(material, steps, step || steps.length, onBoard)) return undefined
+  if (step && tableShown(material, steps, steps.length, onBoard)) {
+    return { step, material, message: `step ${step} refers to a table that only appears later. Keep that table and its data. Introduce the problem here without pointing to the table, or make the table visible here before referring to it` }
+  }
   if (material.name==='routh-table' && specialRouth([topic,title,...told].join(' ')))
     return {step:step||1,material,message:NATIVE_ROUTH}
   // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画

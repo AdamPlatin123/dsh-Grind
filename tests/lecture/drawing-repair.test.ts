@@ -41,7 +41,10 @@ it('结构本身是表时允许当步列出真数据，错表、空表、晚到�
   expect(found('真值表', '真值表', [['p', '¬p'], ['T', 'F'], ['F', 'T']])).toBeUndefined()
   expect(found('排劳斯表', '测量值', rows)?.step).toBe(1)
   expect(found('排劳斯表', '劳斯表', [['幂次', '首列'], ['s²', ''], ['s¹', '']])?.step).toBe(1)
-  expect(found('排劳斯表', '劳斯表', rows, 1)?.step).toBe(1)
+  const late = found('排劳斯表', '劳斯表', rows, 1)!
+  expect(late.step).toBe(1)
+  expect(late.message).toContain('only appears later')
+  expect(drawingIssue(late.message, 3).step).toBe(1)
   expect(found('戴维南等效电路', '戴维南等效电路', [['支路', '电压'], ['B', '2'], ['C', '3']])?.step).toBe(1)
 })
 
