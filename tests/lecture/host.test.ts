@@ -408,6 +408,18 @@ describe('宿主端', () => {
     expect(woken.at(-1)).toContain('要来回一趟')
     expect(await teach(two)).toMatchObject({ ok: true })
   })
+  it('问得太长：导师收到全文，白板上记的那份末尾有省略号', async () => {
+    const { call, teach, woken } = await host()
+    await call('/start', start)
+    const part = String((await teach(LESSON[0])).part)
+    await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: part, step: 1 } })
+    const long = `为什么先发地址？${'我一直没想明白。'.repeat(50)}最后这句也要送到。`
+    await call('/question', { sessionId: 'sess-1', text: long })
+    expect(woken.at(-1)).toContain('最后这句也要送到。')
+    const { segments } = (await call('/anchor', { sessionId: 'sess-1', segmentId: String((await teach(ANSWER)).part), anchor: `${part}:1` })).body.view
+    expect(segments.at(-1)!.question).toHaveLength(300)
+    expect(segments.at(-1)!.question).toMatch(/^为什么先发地址？.*…$/)
+  })
   it('选了选项：备好的话马上接上，不叫导师；跳过也有一句', async () => {
     for (const [text, said] of [['CPU 算得太慢', 0], [null, 3]] as const) {
       const { call, teach, woken } = await host()

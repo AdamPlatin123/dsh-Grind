@@ -19,6 +19,9 @@ import type { Waits, Wake, WakeResult } from './prompt.js'
 import { LectureError } from './store.js'
 import type { LectureStore } from './store.js'
 
+/** 白板上「你的提问」显示的就是这一份。太长记不全的，末尾留个省略号，不让人以为只问了半句。 */
+const asAsked = (text: string): string => { const line = text.replace(/\s+/g, ' ').trim(); return line.length > QUESTION_MAX ? `${line.slice(0, QUESTION_MAX - 1)}…` : line }
+
 export const API_PREFIX = '/diagnostic-tutor/lecture'
 const MAX_BODY = 64 * 1024
 
@@ -177,7 +180,7 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
       // 圈的那样东西已经不在板上了，就当没圈，问题照样送到
       const onBoard = (at: string): boolean => stepAt(store.need(sessionId), at) !== undefined
       const spot = circled && onBoard(circled.at) ? { ...circled, ...(circled.more ? { more: circled.more.filter(({ at }) => onBoard(at)) } : {}) } : undefined
-      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : text.replace(/\s+/g, ' ').slice(0, QUESTION_MAX), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
+      const view = await store.setAsked(sessionId, spot, known && !edit ? undefined : asAsked(text), point, point === undefined ? undefined : mendsOf?.(sessionId, point), edit)
       follow.track(view)
       const at = view.lecture.cursor
       const title = view.segments.find(({ id }) => id === at?.segmentId)?.title ?? ''
