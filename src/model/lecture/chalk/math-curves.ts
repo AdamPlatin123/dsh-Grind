@@ -1,3 +1,4 @@
+import { slopeAt } from '../plot-slope.js'
 import { field, formula, numberStr as num, polySum } from './math-expression.js'
 import type { Fn, Formula, Poly } from './math-expression.js'
 import { divide, fitRegions, gapOf, regionMark, windowFor } from './math-regions.js'
@@ -81,11 +82,8 @@ export function ordinate(c:Curve,x:number){
 }
 function derivative(f:Curve,x:number):number{
   if(f.poly)return checked(f.poly[1]+2*x*f.poly[2],'slope')
-  const h=1e-5*Math.max(1,Math.abs(x)),f0=f.fn(x)
-  const central=(r:number)=>(f.fn(x+r)-f.fn(x-r))/(2*r)
-  const d=central(h/2),left=(f0-f.fn(x-h/2))*2/h,right=(f.fn(x+h/2)-f0)*2/h
-  if(!Number.isFinite(d)||Math.abs(central(h)-d)>1e-4*(1+Math.abs(d))||
-    Math.abs((left-right)-(2*f0-f.fn(x-h)-f.fn(x+h))/(2*h))>1e-4*(1+Math.abs(d)))
+  const d=slopeAt(f.fn,x)
+  if(d===undefined)
     throw Error('A two-sided tangent is not resolved here. Check for a corner, endpoint or pole')
   return checked(d,'slope')
 }
