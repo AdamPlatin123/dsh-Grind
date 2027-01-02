@@ -302,10 +302,6 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-ways .dt2-wb-doubt:hover { background: color-mix(in srgb, var(--dt2-coral) 22%, transparent); color: var(--dt2-coral-ink); }
 .dt2-wb-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; margin-top: 4px; }
 .dt2-wb-bar:has([data-dt2-wb-act="show-work"]) .dt2-wb-hand-label, .dt2-wb-bar:has([data-dt2-wb-act="hold"]) .dt2-wb-note-open > .dt2-wb-hand-label { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="hold"], [data-dt2-wb-act="show-work"]) { gap: 8px; } .dt2-wb-bar:has([data-dt2-wb-act="more"] + [data-dt2-wb-act="resume"], [data-dt2-wb-act="show-work"] + [data-dt2-wb-act="hold"]) > .dt2-wb-main { grid-column: 1 / -1; grid-row: 1; } .dt2-wb-bar:has([data-dt2-wb-act="more"] + [data-dt2-wb-act="resume"], [data-dt2-wb-act="show-work"] + [data-dt2-wb-act="hold"]) > .dt2-wb-side { grid-column: -2; } .dt2-wb-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
-/* 一段讲完，「接着讲下一段」左边多一个「上一步」：地方不够，旁边的按钮只留图标 */
-.dt2-wb-bar:has([data-dt2-wb-act="back"] + [data-dt2-wb-act="next-part"] ~ [data-dt2-wb-act="hold"]) .dt2-wb-hand-label { display: none; }
-@container dt2-wb (max-width: 700px) { .dt2-wb-bar:has([data-dt2-wb-act="back"] + .dt2-btn-lg) .dt2-wb-hand-label { display: none; } }
-@container dt2-wb (max-width: 660px) { .dt2-wb-main:has(> [data-dt2-wb-act="back"] + .dt2-btn-lg) { gap: 4px; } .dt2-wb-main > [data-dt2-wb-act="back"] + .dt2-btn-lg { padding-inline: 10px; } .dt2-wb-main > [data-dt2-wb-act="back"] + .dt2-btn-lg > svg { display: none; } }
 /* 快要自己接着讲了：按钮从左到右填满 */
 .dt2-wb-main [data-onward] { position: relative; isolation: isolate; overflow: hidden; }
 .dt2-wb-main [data-onward]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(255, 255, 255, 0.24); transform-origin: left; animation: dt2-wb-onward var(--breath) linear both; }
