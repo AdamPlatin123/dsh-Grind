@@ -166,8 +166,10 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   const named = materialsIn([title, told.join('\n')]).filter((one) => times(one) >= 2 && told.some((text) => one.cue.test(text))).sort((a, b) => times(b) - times(a))[0]
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
-  if (meant?.name === 'sample-vs-claim' && workingOnSpread(steps)) return undefined
   const step = told.findIndex((text) => material.cue.test(text)) + 1
+  // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
+  const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
+  if (meant?.name === 'sample-vs-claim' && workingOnSpread(steps)) return undefined
   // 没有点名时只按课题核对这一段。已经指着表讲时，后面的表不能替前一步作证。
   if (tableShown(material, steps, step || steps.length, onBoard)) return undefined
   if (step && tableShown(material, steps, steps.length, onBoard)) {
@@ -175,8 +177,6 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   }
   if (material.name==='routh-table' && specialRouth([topic,title,...told].join(' ')))
     return {step:step||1,material,message:NATIVE_ROUTH}
-  // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
-  const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
   if (old) {
     if ((end?.type === 'ask' && !end.options) || !steps.flatMap(stepActions).some(({ type }) => type === 'table' || type === 'fill' || type === 'versus')) return undefined
     return { step, material, message: `step ${step} speaks of something with a shape (${material.title[1]}); its picture ${old.id} stays behind on the board, and here the learner has only a table or words. The same case: bring ${old.id} back at this step (show, or revise it to the state you describe). Other values: draw the new case, then speak to it:\n${materialLine(material)}` }
