@@ -118,7 +118,8 @@ function workingOnSpread(steps: readonly Step[]): boolean {
   if (steps.at(-1)?.do?.type !== 'ask') return false
   const speech = steps.map(s => s.say).join('\n')
   if (!/标准差|偏差|离差|平方和|平方后|standard deviation|squared deviations?/i.test(speech)) return false
-  if (/分布|标准误|临界|显著|拒绝|[双单]侧|尾部?|阴影|面积|[tpz]\s*值|置信|检验统计量|尾概率|分位|distribution|standard error|critical|p[- ]?value|tail|reject|significan/i.test(steps.map(wordsOf).join('\n'))) return false
+  // 题设中抄着“双侧 5%”可以先算样本；开口分析单、双侧或摆出临界值就不能再等。
+  if (/[双单]侧/.test(speech) || /分布|标准误|临界|显著|拒绝|尾|阴影|面积|[tpz]\s*值|置信|检验统计量|分位|distribution|standard error|critical|p[- ]?value|tail|reject|significan/i.test(steps.map(wordsOf).join('\n'))) return false
   return steps.flatMap(stepActions).some(a =>
     (a.type === 'derive' && a.lines.some(({tex}) => /(?:\\sum|∑|\))[^=]*\^\{?2/.test(tex))) ||
     (a.type === 'table' && /偏差|离差|减\s*[-−\d]|deviation/i.test(a.rows[0]?.join(' ') ?? '') &&

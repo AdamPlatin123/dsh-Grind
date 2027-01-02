@@ -20,7 +20,7 @@ it('数学求和不催数据库分组图，SQL 里真正的 SUM 仍能匹配', (
 it('先核对每个观测值减谁，讲到抽样分布时才需要检验图，空表不顶替', () => {
   const check = (at: Step['do'], end = '为什么不是减去标称值？') => undrawnMaterial({
     kind: 'lesson', title: '先找中心', topic: '单样本 t 检验应该减哪个数？', onBoard: new Map(),
-    steps: [{ say: '样本标准差先要算偏差。' }, { say: '核对每个差。', do: at! },
+    steps: [{ say: '样本标准差先要算偏差。', do: { type: 'write', id: 'given', text: '题设　双侧 5%' } }, { say: '核对每个差。', do: at! },
       { say: end, do: { type: 'ask', question: end } }],
   })
   const data = { type:'table' as const, id:'readings', rows:[['温度','减 8'],['7','−1'],['9','1']] }
@@ -28,6 +28,7 @@ it('先核对每个观测值减谁，讲到抽样分布时才需要检验图，�
   expect(check({ type:'derive', id:'sum', lines:[{ tex:'\\sum(x_i-8)^2=2' }] })).toBeUndefined()
   expect(check({ ...data, rows:[['温度','减 8'],['7','?'],['9','?']] })?.material.name).toBe('sample-vs-claim')
   expect(check(data, '这次落在拒绝域里吗？')?.material.name).toBe('sample-vs-claim')
+  expect(check(data, '双侧各取多少？')?.material.name).toBe('sample-vs-claim')
 })
 
 it('错误选项提到的东西不算老师又讲了一遍，题干真在讲时仍提醒', () => {
