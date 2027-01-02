@@ -7,6 +7,9 @@ body:
       value: |
         安全漏洞、数据泄露请按 [SECURITY.md](https://github.com/SenmuuuuW/dsh-Grind/blob/main/SECURITY.md) 私下报告。这里请用自编材料，隐去账号、密钥、完整路径和学习记录。
         Report vulnerabilities or data leaks privately. Use fictional material and remove account details, credentials, personal paths and learning records.
+
+        想自己修也先填这张表。只修这一个毛病、源码改动在 100 行以内，可以同时提 PR。
+        Fixing it yourself? Fill in this form first. If the fix covers only this bug and at most 100 lines of source, you can open the PR at the same time.
   - type: input
     id: environment
     attributes:

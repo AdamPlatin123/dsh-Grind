@@ -4,11 +4,21 @@
 
 A useful contribution can be as simple as pointing out the sentence where a lesson lost you. [Open an issue](https://github.com/SenmuuuuW/dsh-Grind/issues/new/choose) with a made-up example. Keep personal learning records private. For security or privacy concerns, follow the [security policy](SECURITY.md).
 
-## Choose the scope
+## Open an issue before writing code
 
-- **Small changes can go straight to a PR.** Examples include a typo, a misaligned button or a regression test.
-- **Open an issue first for larger changes.** Discuss changes to the lesson flow, storage format, tutor tools or dependencies. Explain who gets stuck, where and why.
+Ideas and bugs both start as an [issue](https://github.com/SenmuuuuW/dsh-Grind/issues/new/choose). Once we agree it should be done, we add the `可以做` (ready) label. Apart from the small fixes listed below, please wait for that label before you start coding, so that nobody writes something we cannot take or does a job someone else is already doing.
+
+| What you want to do | How to submit it |
+| --- | --- |
+| Add a feature, or change the interface, lesson flow, storage format, tutor tools or dependencies | Open an issue. Open the PR once the issue has the `可以做` label. |
+| Fix a bug | Open an issue with steps to reproduce it. If the PR fixes only that bug and changes at most 100 lines of source (tests not counted), you can open it at the same time. For anything larger, wait for the `可以做` label. |
+| Fix a typo or a broken link | Open a PR directly. |
+
+- **Say "I'll take this" in the issue before you start.** We will assign it to you. If someone else is already assigned, ask them first.
+- **A feature PR that was never discussed will be closed**, and we will ask you to open an issue. That is not a judgement of your code. The same PR can be reopened once we agree on the issue.
 - **Keep each PR to one change.** Branch from the default branch. Submit unrelated formatting or refactoring separately.
+
+These rules apply from January 2, 2027. PRs opened earlier are not affected.
 
 ## Install and open the whiteboard
 
@@ -67,4 +77,4 @@ Maintainers run `node tools/voices/review.mjs <ModelScope repository> <file.zip>
 
 ## Before opening a PR
 
-Describe the problem, the change, how to reproduce it, the commands you ran, results and gaps. **UI changes require screenshots**, ideally before and after. Whether or not you used AI, read every change yourself and personally run the affected code and tests. For documentation, preview and check it yourself. Confirm that you have the right to contribute all submitted material.
+Link the issue, except for typos and broken links. Describe the problem, the change, how to reproduce it, the commands you ran, results and gaps. **UI changes require screenshots**, ideally before and after. Whether or not you used AI, read every change yourself and personally run the affected code and tests. For documentation, preview and check it yourself. Confirm that you have the right to contribute all submitted material.

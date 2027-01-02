@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        大改请先在这里讨论。请用自编例子，别贴私人记录、原始课本或未脱敏截图。安全问题请看 [SECURITY.md](https://github.com/SenmuuuuW/dsh-Grind/blob/main/SECURITY.md)。
-        Discuss large changes here first. Use fictional examples and keep personal records private. Report security concerns privately.
+        想法都先写在这里。我们加上「可以做」标签以后，再动手写代码。请用自编例子，别贴私人记录、原始课本或未脱敏截图。安全问题请看 [SECURITY.md](https://github.com/SenmuuuuW/dsh-Grind/blob/main/SECURITY.md)。
+        Start every idea here, and wait for the 可以做 (ready) label before writing code. Use fictional examples and keep personal records private. Report security concerns privately.
   - type: textarea
     id: situation
     attributes:
@@ -32,4 +32,4 @@ body:
     id: scope
     attributes:
       label: 可能的实现和影响 / Possible approach and impact
-      description: 如果打算提 PR，可说明影响哪些界面、数据、平台或费用。If you plan a PR, note any impact on UI, data, platforms or costs.
+      description: 想自己做的话在这里说一声，写写打算怎么做，会影响哪些界面、数据、平台或费用。If you want to build it yourself, say so and note any impact on UI, data, platforms or costs.
