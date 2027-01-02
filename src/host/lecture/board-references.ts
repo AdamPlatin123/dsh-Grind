@@ -3,7 +3,7 @@
 import {bindCue,type Cues} from './semantic-position.js'
 import { resolveSolidSlice } from '../../model/lecture/chalk/solid-said.js'
 import { noteElement, type Element } from '../../model/lecture/elements.js'
-import type { Step } from '../../model/lecture/types.js'
+import type { Rewire, Step } from '../../model/lecture/types.js'
 import type { Chalk, Part, Revise } from '../../model/lecture/chalk/types.js'
 
 function referenced(a:Revise){
@@ -34,6 +34,20 @@ function normal(scene:Chalk,a:Revise):Revise {
   return {...a,target:scene.id,...(changes?{set:changes}:{})}
 }
 
+// The two circuit renderers call the same single-component pointer by different
+// names. Never reinterpret a topology/value change, a path, or a group of parts.
+function circuitPointer(known: ReadonlyMap<string, Element>, a: Revise | Rewire): Revise | Rewire {
+  const board = known.get(a.target)
+  const id = a.type === 'revise' ? a.focus?.length === 1 && a.focus[0] : a.trace
+  if (!id || id === 'path' || id === 'nodes' || id.startsWith('kcl-')) return a
+  if (Object.keys(a).some(k => !['type', 'target', a.type === 'revise' ? 'focus' : 'trace'].includes(k))) return a
+  if (a.type === 'revise' && board?.type === 'schematic' && board.circuit.parts.some(p => p.id === id))
+    return { type: 'rewire', target: board.id, trace: id }
+  if (a.type === 'rewire' && board?.type === 'chalk' && board.domain === 'circuit' && board.parts.some(p => p.id === id))
+    return { type: 'revise', target: board.id, focus: [id] }
+  return a
+}
+
 // The learner's edit is already on the answer's copy. A tutor may repeat it
 // while adding a new edge or pointing at it. Never drop a different definition
 // of the same id or hide a duplicate inside the tutor's own transaction.
@@ -51,7 +65,7 @@ function afterTrial(a:Revise,trial:Revise):Revise {
 
 export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,reserved:ReadonlySet<string>,cues:Cues=new Map(), learner?:string) {
   const details:string[]=[]
-  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'||(s.do?.type==='chalk'&&s.do.domain==='solid')))return {steps,details}
+  if(!cues.size&&!steps.some(s=>s.do?.type==='revise'||s.do?.type==='rewire'||(s.do?.type==='chalk'&&s.do.domain==='solid')))return {steps,details}
   const known=new Map(onBoard)
   const ids=new Set([...reserved,...steps.flatMap(s=>s.do&&'id'in s.do?[s.do.id]:[])])
   const missing=new Set(cues.keys())
@@ -61,10 +75,16 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
     if(trial)noteElement(known,trial)
     let a=step.do
     if(!a)return step
+    if(a.type==='revise'||a.type==='rewire'){
+      const pointer=circuitPointer(known,a)
+      if(pointer!==a)details.push('Step '+(index+1)+' highlights a single component on "'+a.target+'" with '+(pointer.type==='rewire'?'rewire.trace':'revise.focus')+'.')
+      a=pointer
+    }
     if(a.type==='revise'){
       const base=targetOf(known,ids,a)
-      if(base)a=normal(base,a)
-      if(a!==step.do)details.push('Step '+(index+1)+' uses target "'+a.target+'". Inside set, identify the part by id and supply changed fields only.')
+      const named=base?normal(base,a):a
+      if(a!==named)details.push('Step '+(index+1)+' uses target "'+named.target+'". Inside set, identify the part by id and supply changed fields only.')
+      a=named
       if(trial)a=afterTrial(a,trial)
     }
     const cue=cues.get(index)
@@ -88,7 +108,7 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
       }
     }
     if(a.type==='cross'&&!a.snippet)known.delete(a.target)
-    else if(a.type==='chalk'||a.type==='revise')noteElement(known,a)
+    else if(a.type==='chalk'||a.type==='revise'||a.type==='schematic'||a.type==='rewire')noteElement(known,a)
     return a===step.do?step:{...step,do:a}
   })
   if(missing.size)throw new Error('rejected, nothing was shown to the learner. Fix the items below:\n'+[...missing].map(i=>

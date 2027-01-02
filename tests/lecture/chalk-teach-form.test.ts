@@ -80,7 +80,7 @@ describe('whiteboard_teach as projected by DSH', () => {
 
 import { mendAction } from '../../src/host/lecture/mend.js'
 import { resolveEdits } from '../../src/host/lecture/board-references.js'
-import type { Chalk, Step } from '../../src/model/lecture/types.js'
+import type { Action, Chalk, Schematic, Step } from '../../src/model/lecture/types.js'
 
 it('edits exact visible parts, never an invented target, a reserved ID, or the first of two matches',()=>{
   const g:Chalk={type:'chalk',domain:'graph',id:'town',parts:[
@@ -98,4 +98,24 @@ it('edits exact visible parts, never an invented target, a reserved ID, or the f
     {type:'revise',target:'town',set:[{id:'road',weight:3.75}]})
   expect(mendAction({type:'chalk',id:'g',domain:'graph',parts:[{type:'vertex',id:'000'}]}))
     .toMatchObject({parts:[{kind:'vertex',id:'000'}]})
+})
+
+it('resolves a pointer to a visible circuit part across spellings without translating edits or guessing', () => {
+  const drawing: Schematic = { type: 'schematic', id: 'd', circuit: { parts: [
+    { kind: 'source', id: 'E', a: 'A1', b: 'A3', value: 8 },
+    { kind: 'resistor', id: 'R', a: 'B1', b: 'B3', value: 20 },
+  ], wires: ['A1-B1', 'A3-B3'] } }
+  const scene: Chalk = { type: 'chalk', domain: 'circuit', id: 'd', parts: drawing.circuit.parts.map(p => ({ ...p, a: 'P', b: '0' })) }
+  const focus = { type: 'revise' as const, target: 'd', focus: ['R'] }
+  const trace = { type: 'rewire' as const, target: 'd', trace: 'R' }
+  const run = (...actions: Action[]) => resolveEdits(actions.map(a => ({ say: '看这只电阻。', do: a })), new Map(), new Set())
+  expect(run(drawing, focus).steps[1]?.do).toEqual(trace)
+  expect(run(scene, trace).steps[1]?.do).toEqual(focus)
+  expect(run(drawing, focus).details).toHaveLength(1)
+  expect(run(drawing, { type: 'cross', target: 'd' }, focus).details).toEqual([])
+  expect(run(focus, drawing).details).toEqual([])
+  for (const a of [{ ...focus, set: [{ id:'R', value:30 }] }, { ...focus, focus:['E','R'] }, { ...focus, focus:['unknown'] }])
+    expect(run(drawing, a).steps[1]?.do).toBe(a)
+  expect(run(scene, { ...trace, change: { id:'R', value:30 } }).details).toEqual([])
+  expect(run({ ...scene, domain: 'graph' }, trace).details).toEqual([])
 })
