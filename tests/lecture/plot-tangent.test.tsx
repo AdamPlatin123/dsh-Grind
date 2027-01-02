@@ -102,6 +102,13 @@ describe('PlotCard · 曲线、切线、圈问和读数', () => {
     act(() => document.querySelector<HTMLButtonElement>('.dt2-wb-play button')!.click())
     check(dot, 0)
   })
+  it('默认读老师最后点出的点，恢复原样也不借用另一个光滑点的斜率', () => {
+    const { dot, key } = show('abs(x)+x', 390, -1, 0)
+    check(dot)
+    key('ArrowRight'); check(dot, 2)
+    act(() => document.querySelector<HTMLButtonElement>('.dt2-wb-play button')!.click())
+    check(dot)
+  })
   it('键盘从尖点向两边走再回到尖点', () => {
     const { dot, key } = show('abs(x)', 390, 0)
     key('ArrowLeft'); check(dot, -1)

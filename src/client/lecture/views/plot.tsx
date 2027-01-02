@@ -144,7 +144,8 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
   const beat = `${item.at}/${action.id}/${item.beat}/${lastMove?.beat}/${curves.at(-1)?.beat}`
   const live = (moves.length > 0 || Boolean(level)) && drawn === 1 && settled
   const hand = live && scrub?.beat === beat ? scrub : undefined
-  const track = level && tracks.find(t => !isFree(t) && (hand?.name !== undefined ? t.name === hand.name : t.last === lastMove))
+  const active = tracks.find(t => !isFree(t) && (hand?.name !== undefined ? t.name === hand.name : t.last === lastMove))
+  const track = level && active
   const target = track?.last.action.x ?? action.xMax
   const from = track?.moves.at(-2)?.action.x ?? target
   const x = (level && tracingTime(plot, action, drawn, overlay, curves.length))
@@ -153,8 +154,7 @@ export function PlotCard({ item, player, width, turn }: { readonly item: Extract
     if ((level || which?.last.action.tangent) && (!which || !isFree(which))) setScrub({ beat, x: at.x, ...(which && { name: which.name }) })
     if (which) setMine(now => ({ ...now, [which.name]: { ...at, key: which.moves.length } }))
   }
-  const tangents = tracks.filter(one => one.last.action.tangent && !isFree(one))
-  const sloped = tangents.find(one => one.name === hand?.name) ?? tangents[0]
+  const sloped = active?.last.action.tangent ? active : tracks.find(one => one.last.action.tangent && !isFree(one))
   const slope = sloped && slopeAt(plot.fn, held[sloped.name]?.x ?? sloped.last.action.x)
 
   return (
