@@ -13,7 +13,7 @@ import { resolveEdits } from '../../src/host/lecture/board-references.js'
 import { openLectureStore, type LectureStore } from '../../src/host/lecture/store.js'
 import { createTeachTool } from '../../src/host/lecture/tools.js'
 import { revise } from '../../src/model/lecture/chalk/state.js'
-import { trialEdit } from '../../src/model/lecture/chalk/trial.js'
+import { trialBase, trialEdit } from '../../src/model/lecture/chalk/trial.js'
 import type { Chalk } from '../../src/model/lecture/chalk/types.js'
 import { elementsOf } from '../../src/model/lecture/elements.js'
 import { playedParts, progressOf, stateSummary } from '../../src/model/lecture/guide.js'
@@ -31,6 +31,7 @@ const title = '同一回路'
 const line = (action: Action): Step => ({ say: '请看电阻两端。', do: action })
 const board = (view: LectureView) => elementsOf(playedParts(view, progressOf(view).current), true).get('loop')
 const hint = (view: LectureView) => boardHint(handFrame(view), { title })
+const source = (view: LectureView) => trialBase(view.segments, view.lecture.cursor!, 'loop')
 
 function checkCopy(view: LectureView, r: number) {
   const beats = orderBeats(view.segments, new Map(), new Set())
@@ -45,6 +46,7 @@ function checkCopy(view: LectureView, r: number) {
   }, item.action)
   expect(drawn.parts).toEqual(loop(r).parts)
   expect(board(view)).toEqual(drawn)
+  expect(source(view)).toEqual(drawn)
 }
 
 let store: LectureStore
@@ -148,6 +150,7 @@ it('单独点评自写作答，不能拿同一时刻其他举手的改图、圈�
 it('整张划掉的图不能带着新条件举手，退回未划掉时仍可提问', async () => {
   const { ask, play, view } = await setup([line(loop(16)), line({ type: 'cross', target: 'loop' })])
   expect(hint(view())).not.toContain('"loop"')
+  expect(source(view())).toBeUndefined()
   await expect(ask()).rejects.toThrow(/no longer matches/)
   expect(pending(view()).ids).toEqual([])
   await play('s1')
@@ -159,12 +162,15 @@ it.each([{ guess: [0.25] }, { guess: null }])('聚焦不能绕过预测，提交
     line({ ...loop(16), guess: '电流是多少？' }), line({ type: 'revise', target: 'loop', focus: ['R'] }),
   ])
   expect(hint(view())).not.toContain('"loop"')
+  expect(source(view())).toBeUndefined()
   await expect(ask()).rejects.toThrow(/no longer matches/)
   await play('s1')
   expect(hint(view())).not.toContain('"loop"')
+  expect(source(view())).toBeUndefined()
   await expect(ask()).rejects.toThrow(/no longer matches/)
   await store.setGuess(key, 's1', 'loop', guess)
   expect(hint(view())).toMatch(/"loop".*revise/)
+  expect(source(view())).toMatchObject({ parts: loop(16).parts })
   await play('s1', 1)
   expect(hint(await ask())).toContain('changed a copy of board "loop"')
   const reply = await answer('q1', { type: 'show', target: 'loop' })
@@ -180,5 +186,29 @@ it('圈问可找到同拍配图，跨图圈选时不把未圈的第三张当原�
   const spot = { at: 's1:0:v', words: '电阻', spots: ['ck1'] }
   expect(hint(await store.setAsked(key, spot, '这里呢？'))).toMatch(/circled board "loop".*revise/)
   const asked = await store.setAsked(key, { ...spot, more: [{ at: 's1:1', spots: ['ck1'] }] }, '两者差多少？')
-  expect(hint(asked)).not.toContain('"third"')
+  expect(hint(asked)).not.toMatch(/board "(?:loop|other|third)"/)
+})
+
+it('从上一段 8.375 V 的旧卡改电阻，不能带入后文的 24 V 与新增支路', async () => {
+  const { key, play, view, answer } = await setup()
+  const { segment } = await store.addSegment(key, { kind: 'lesson', title, last: false, replan: undefined, steps: [
+    line({ type: 'revise', target: 'loop', at: 0, set: [{ id: 'E', value: 24 }],
+      add: [{ id: 'later', kind: 'resistor', value: 48, a: 'a', b: '0' }] }),
+  ] })
+  await play(segment.id)
+  const active = source(view())
+  if (!active) throw Error('缺少当前回路')
+  expect(active).toEqual(board(view()))
+  expect(trialBase(view().segments, { segmentId: 'missing', step: 0 }, 'loop')).toBeUndefined()
+  expect(trialBase(view().segments, { segmentId: 's1', step: 0 }, 'loop')).toEqual(loop(16))
+  expect(active.parts.map(p => p.value)).toEqual([24, 16, 48])
+  expect(trialEdit(loop(16), loop(16), active)).toBeUndefined()
+  expect(trialEdit(loop(16), loop(32), { ...active, id: 'unrelated' })).toBeUndefined()
+  const changed = trialEdit(loop(16), loop(32), active)
+  expect(changed).toBeDefined()
+  await store.setAsked(key, undefined, '原来这张，我改了电阻。', undefined, undefined, changed)
+  const reply = await answer('q1', { type: 'show', target: 'loop' })
+  checkCopy(await play(reply.id), 32)
+  expect(board(await play(segment.id))).toEqual(active)
+  expect(board(await play('s1'))).toEqual(loop(16))
 })

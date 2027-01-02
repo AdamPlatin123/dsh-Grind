@@ -19,11 +19,16 @@ const lesson: LectureView = {
     steps: [{ say: '这里有三个点。', do: graph }] }],
 }
 
-it('在课堂改图后举手，原图编号和增量连线一起送出', async () => {
-  const view = lesson
+it.each([{ card: '当前图', later: false }, { card: '上一段旧图', later: true }])('从$card举手，保留原来的边和新连线', async ({ later }) => {
+  const move = { type: 'revise' as const, target: graph.id, set: [{ id: 'bc', from: 'A' }] }
+  const view: LectureView = later ? {
+    lecture: { ...lesson.lecture, cursor: { segmentId: 's2', step: 0 } },
+    segments: [...lesson.segments, { ...lesson.segments[0]!, id: 's2', seq: 2,
+      steps: [{ say: '把第一条边的起点改成 A。', do: move }] }],
+  } : lesson
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
-  const scrollTo = Element.prototype.scrollTo
+  const scrollTo = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTo')
   Element.prototype.scrollTo = () => {}
   setLocale('zh')
   setBoardPrefs({ trying: 'listen' })
@@ -32,7 +37,7 @@ it('在课堂改图后举手，原图编号和增量连线一起送出', async (
   onTestFinished(() => {
     act(() => root.unmount())
     box.remove()
-    if (scrollTo) Element.prototype.scrollTo = scrollTo
+    if (scrollTo) Object.defineProperty(Element.prototype, 'scrollTo', scrollTo)
     else Reflect.deleteProperty(Element.prototype, 'scrollTo')
     vi.unstubAllGlobals()
   })
@@ -46,17 +51,28 @@ it('在课堂改图后举手，原图编号和增量连线一起送出', async (
     if (!button) throw Error(text + ' 不在当前画面 ' + box.textContent?.slice(0, 300))
     await act(async () => { button.click() })
   }
-  expect(box.querySelectorAll('[data-chalk-explore]')).toHaveLength(1)
+  expect(box.querySelectorAll('[data-chalk-explore]')).toHaveLength(later ? 2 : 1)
   await press('自己试试')
+  expect(box.textContent).not.toContain('按改后条件问')
   await press('＋ 边')
   await press('连边')
+  if (later) {
+    await press('回到板书')
+    expect(asked).toEqual([])
+    expect(box.textContent).not.toContain('按改后条件问')
+    await press('自己试试')
+    await press('＋ 边')
+    await press('连边')
+  }
   await press('按改后条件问')
   expect(asked).toHaveLength(1)
   const [text, circled, known, point, trial, edit] = asked[0]!
   expect(text).toContain('route')
   expect(edit).toMatchObject({ type: 'revise', target: 'route', add: [{ kind: 'edge', from: 'A', to: 'B' }] })
   expect([circled, known, point, trial]).toEqual([undefined, false, undefined, undefined])
-  const result = revise(graph, edit!)
+  const advanced = revise(graph, move)
+  if (!advanced.ok) throw Error(advanced.issues.join())
+  const result = revise(later ? advanced.scene : graph, edit!)
   expect(result.ok && result.scene.parts).toEqual([...graph.parts, ...edit!.add!])
   expect(graph.parts).toHaveLength(4)
 })

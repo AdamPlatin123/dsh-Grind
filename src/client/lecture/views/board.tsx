@@ -295,7 +295,7 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
-      case 'chalk': return <ChalkCard width={width} item={item} player={player} turn={turnOf(item.beat)} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
+      case 'chalk': return <ChalkCard width={width} item={item} segments={segments} player={player} turn={turnOf(item.beat)} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
