@@ -48,7 +48,7 @@ const FORMS: Readonly<Record<string, readonly [readonly (readonly [Atoms, string
 export const SPECTRA: readonly Material[] = [
   material<{ peaks: string[] }>({
     name: 'ir-bands', title: ['红外谱图：哪个凹下去的是什么键', 'Reading an infrared spectrum'], course: 'organic chemistry',
-    cue: /红外(?:光)?(?:谱|吸收)?|特征(?:吸收)?(?:峰|频率)|指纹区|官能团区|波数|infrared|\bF?T?-?IR\b(?! (?:sensor|camera))|wavenumber|fingerprint region|stretching (?:band|frequency)/i,
+    cue: /红外(?:光)?(?:谱|吸收)?|特征(?:吸收)?(?:峰|频率)|指纹区|官能团区|波数|infrared|\b(?:FT-?)?IR (?:spectr|band|peak|absorption)|\bIR\s*(?:光谱|谱|吸收)|wavenumber|fingerprint region|stretching (?:band|frequency)/i,
     shows: 'the light that gets through against wavenumber, dips where a bond soaks it up, and the name of the bond that belongs to each dip',
     inputs: { peaks: { value: ['3350 75 180', '2950 60 50', '1050 70 40'], most: 8, is: 'one dip each: "cm⁻¹ depth% width"; the width may be left out' } }, end: 1,
     check: ({ peaks }) => (!peaks.length || peaks.some((one) => { const v = nums(one); return v.length < 2 || v.length > 3 || !v.every(Number.isFinite) || v[0]! < 500 || v[0]! > 4000 || v[1]! <= 0 || v[1]! > 100 }) ? 'write each dip as "3350 75 180": 500 to 4000 cm⁻¹, depth %, width' : undefined),

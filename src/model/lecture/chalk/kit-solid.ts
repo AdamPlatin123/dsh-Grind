@@ -118,7 +118,7 @@ export const SOLID: readonly Material[] = [
   }),
   material<{ plane: string; P: string; dir: string }>({
     name: 'plane-line', title: ['平面、它的法向量，和点到它的距离', 'A plane, its normal and a distance'], course: 'calculus',
-    cue: /平面(?:的)?(?:方程|法向量|点法式|一般式)|法向量|点到平面|直线(?:与|和)平面.{0,6}(?:交点|夹角|方程)|空间直线|equation of (?:a|the) plane|normal (?:vector )?(?:to|of) (?:a|the) plane|(?:point|distance).{0,12}to (?:a|the) plane|line in space/i,
+    cue: /平面(?:(?:与|和|、)直线)?(?:的)?(?:方程|法向量|点法式|一般式)|法向量|点到平面|直线(?:与|和)平面.{0,6}(?:交点|夹角|方程)|空间直线|equation of (?:a|the) plane|normal (?:vector )?(?:to|of) (?:a|the) plane|(?:point|distance).{0,12}to (?:a|the) plane|line in space/i,
     shows: 'a piece of the plane with its normal standing on it, the point, and the shortest way down to the plane; with a direction, also where the line through the point goes through the plane',
     inputs: { plane: { value: '1 2 2 -6', is: 'A B C D of Ax + By + Cz + D = 0' }, P: { value: '3 2 4', is: 'the point as "x y z"' }, dir: { value: '', is: 'direction of a line through the point, "x y z"', opt: true, unsaid: '' } }, end: 1,
     check: ({ plane, P, dir }) => { if (!good(plane, 4) || !good(P) || (dir && !good(dir))) return 'write the plane as "A B C D" and the point as "x y z"'; const n = rowOf(plane); return Math.hypot(n[0]!, n[1]!, n[2]!) < 1e-9 ? 'A, B and C cannot all be 0' : undefined },

@@ -4,6 +4,7 @@
  * 课本的页、式子、表格和名词卡都不算图：看着一页书上的方程，看不见它在说什么形状。
  */
 import type { Element } from './check.js'
+import { cued } from './chalk/kit-cue.js'
 import { drawnWords } from './chalk/kit-said.js'
 import { materialLine, materialOf, materialsIn } from './chalk/kit-shelf.js'
 import type { Material } from './chalk/kit-types.js'
@@ -78,11 +79,11 @@ export function undrawnMaterial({ kind, title, steps, onBoard, topic }: {
   if (steps.flatMap(stepActions).some((one) => shown('target' in one ? onBoard.get(one.target)?.type ?? '' : one.type))) return undefined
   const told = steps.map(wordsOf)
   // 说得最多的那一样才是正事
-  const times = ({ cue }: Material): number => told.filter((text) => cue.test(text)).length + (cue.test(title) ? 1 : 0)
-  const named = materialsIn([title, told.join('\n')]).filter((one) => times(one) >= 2 && told.some((text) => one.cue.test(text))).sort((a, b) => times(b) - times(a))[0]
+  const times = ({ cue }: Material): number => told.filter((text) => cued(cue, text)).length + (cued(cue, title) ? 1 : 0)
+  const named = materialsIn([title, told.join('\n')]).filter((one) => times(one) >= 2 && told.some((text) => cued(one.cue, text))).sort((a, b) => times(b) - times(a))[0]
   const meant = named || !topic || drawingsOn(onBoard).length ? undefined : materialsIn([topic])[0], material = named ?? meant
   if (!material) return undefined
-  const step = told.findIndex((text) => material.cue.test(text)) + 1
+  const step = told.findIndex((text) => cued(material.cue, text)) + 1
   // 前面已经摆过这一样：接着往下推式子就行；要是拿表格把新情形列了一遍，图就该跟着换。轮到他自己做的，不替他画
   const old = [...onBoard.values()].find((one) => one.type === 'chalk' && one.parts.some(({ of }) => of === material.name)), end = steps.at(-1)?.do
   if (old) {

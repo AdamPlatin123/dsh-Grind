@@ -33,6 +33,11 @@ describe('没写 $，也没有 _ ^ \\ 的式子', () => {
   it('单独提到的 μ0、β1，编号也放低', () => {
     expect(dollared('μ0 是真空磁导率，β1 是斜率')).toBe('$μ_{0}$ 是真空磁导率，$β_{1}$ 是斜率')
   })
+  it('图纸上的直径 φ30 不是编号，相位 φ1 才是', () => {
+    for (const text of ['先车 φ30 的外圆', '钻 4×φ6 的孔', '孔写成 φ8H7', '直径 φ6 mm']) expect(dollared(text)).toBe(text)
+    expect(dollared('两束光的相位差 φ12=φ1−φ2')).toContain('φ_{1}')
+    expect(dollared('φ1 是初相位')).toBe('$φ_{1}$ 是初相位')
+  })
   it('RC 电路的截止频率是 R 乘 C，不是集电极电阻', () => {
     expect(dollared('截止频率 f = 1/(2πRC)')).toBe('截止频率 $f = 1/(2πRC)$')
     expect(dollared('输出电阻约等于 RC，接在集电极')).toContain('$R_C$')

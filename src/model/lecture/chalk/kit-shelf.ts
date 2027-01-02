@@ -3,6 +3,7 @@
  * 素材只写有哪几件零件、位置怎么由条件算；算和画都在 `kit-build.ts`、`kit-place.ts`，所以素材之间、素材和导师自己加的零件之间都能拼。
  */
 import type { Course, Material } from './kit-types.js'
+import { cueAt } from './kit-cue.js'
 import { MATH } from './kit-math.js'
 import { BASICS } from './kit-basics.js'
 import { CURVES } from './kit-curves.js'
@@ -83,11 +84,17 @@ import { ORGANS } from './kit-organs.js'
 import { BALANCE } from './kit-balance.js'
 import { ILLNESS } from './kit-illness.js'
 import { CLINIC } from './kit-clinic.js'
+import { SHEET } from './kit-sheet.js'
+import { LOADS } from './kit-loads.js'
+import { DRIVES } from './kit-drives.js'
+import { FLOWS } from './kit-flows.js'
+import { GROUND } from './kit-ground.js'
+import { INSIDE } from './kit-inside.js'
 
 let all: readonly Material[] | undefined
 export const materials = (): readonly Material[] => (all ??= [...BASICS, ...MATH, ...CURVES, ...CALCULUS, ...CHANCE, ...FORCE, ...CODE, ...SYSTEM, ...NET, ...MOVES, ...MACHINE, ...TREES, ...RUNS, ...WIRES,
   ...LINEAR, ...DISCRETE, ...FIELD, ...LIGHT, ...ATOMS, ...REACT, ...ORGANIC, ...ASSAY, ...GENES, ...CELL, ...BODY, ...DOSE, ...SCRIPT, ...LEARN, ...ANALOG, ...DIGITAL, ...HEAT, ...QUANTUM, ...SIGNAL, ...CONTROL, ...POWER, ...DRAFT, ...STRUCT, ...FLOW, ...METAL, ...SKY, ...EARTH, ...GATES,
-  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID, ...BONDS, ...LABS, ...ELECTRONS, ...SPECTRA, ...ORGANELLES, ...HEREDITY, ...PROTEIN, ...FUEL, ...ORGANS, ...BALANCE, ...ILLNESS, ...CLINIC])
+  ...TALK, ...ROUTE, ...SHARE, ...STACK, ...STORES, ...GRAPHS, ...CODING, ...NETS, ...DEEP, ...SCHOOL, ...SHAPES, ...SOLID, ...SURFACE, ...LIMITS, ...INTEGRALS, ...ODDS, ...MATRIX, ...COUNT, ...WORKS, ...CHARGE, ...RAYS, ...AMPS, ...LATCHES, ...COMMS, ...STEER, ...GRID, ...BONDS, ...LABS, ...ELECTRONS, ...SPECTRA, ...ORGANELLES, ...HEREDITY, ...PROTEIN, ...FUEL, ...ORGANS, ...BALANCE, ...ILLNESS, ...CLINIC, ...SHEET, ...LOADS, ...DRIVES, ...FLOWS, ...GROUND, ...INSIDE])
 export const materialOf = (name: string): Material | undefined => materials().find((one) => one.name === name)
 
 /** 一段话里说到了哪几样素材，按先后。 */
@@ -95,7 +102,7 @@ export function materialsIn(texts: readonly (string | undefined)[], most = 4): M
   const out: Material[] = []
   for (const text of texts) {
     if (!text) continue
-    const found = materials().flatMap((one) => { const at = text.search(one.cue); return at < 0 ? [] : [{ one, at }] }).sort((a, b) => a.at - b.at)
+    const found = materials().flatMap((one) => { const at = cueAt(one.cue, text); return at < 0 ? [] : [{ one, at }] }).sort((a, b) => a.at - b.at)
     for (const { one } of found) if (!out.includes(one)) out.push(one)
     if (out.length >= most) break
   }

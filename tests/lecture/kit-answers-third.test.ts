@@ -2,15 +2,20 @@
 import { expect, it } from 'vitest'
 
 import { AMPS } from '../../src/model/lecture/chalk/kit-amps.js'
+import { Kit } from '../../src/model/lecture/chalk/kit-build.js'
 import { CHARGE } from '../../src/model/lecture/chalk/kit-charge.js'
 import { COMMS } from '../../src/model/lecture/chalk/kit-comms.js'
+import { DRIVES } from '../../src/model/lecture/chalk/kit-drives.js'
+import { FLOWS } from '../../src/model/lecture/chalk/kit-flows.js'
 import { GRID } from '../../src/model/lecture/chalk/kit-grid.js'
+import { GROUND } from '../../src/model/lecture/chalk/kit-ground.js'
 import { LATCHES } from '../../src/model/lecture/chalk/kit-latches.js'
+import { LOADS } from '../../src/model/lecture/chalk/kit-loads.js'
 import { RAYS } from '../../src/model/lecture/chalk/kit-rays.js'
+import { SHEET } from '../../src/model/lecture/chalk/kit-sheet.js'
+import { materials } from '../../src/model/lecture/chalk/kit-shelf.js'
 import { STEER } from '../../src/model/lecture/chalk/kit-steer.js'
 import { WORKS } from '../../src/model/lecture/chalk/kit-works.js'
-import { Kit } from '../../src/model/lecture/chalk/kit-build.js'
-import { materials } from '../../src/model/lecture/chalk/kit-shelf.js'
 import { engine } from '../../src/model/lecture/chalk/kit.js'
 import type { Chalk, Field } from '../../src/model/lecture/chalk/types.js'
 
@@ -199,7 +204,7 @@ it.each(CASES)('%s 算得对', (of, fields, want) => {
 })
 
 it('第三批里只有讲样子、没有数可对的才不在这张表里', () => {
-  const own = new Set([WORKS, CHARGE, RAYS, AMPS, LATCHES, COMMS, STEER, GRID].flat().map(({ name }) => name)) // 后来补的，在 kit-answers-physics 那张表里
+  const own = new Set([WORKS, CHARGE, RAYS, AMPS, LATCHES, COMMS, STEER, GRID, SHEET, LOADS, DRIVES, FLOWS, GROUND].flat().map(({ name }) => name)) // 后来补的，在 kit-answers-physics 和 kit-answers-build 那两张表里
   const left = new Set(CASES.map(([of]) => of)), look = ['three-rays']
   const third = ['thermal physics', 'modern physics', 'signals and control', 'electric power', 'engineering drawing', 'engineering mechanics', 'fluids, heat and materials', 'earth and sky']
   expect(materials().filter(({ name, course }) => third.includes(course) && !own.has(name) && !left.has(name) && !look.includes(name)).map(({ name }) => name)).toEqual([])

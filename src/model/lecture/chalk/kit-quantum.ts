@@ -144,7 +144,7 @@ export const QUANTUM: readonly Material[] = [
   }),
   material<{ before: string[]; after: string[]; m1: number[]; m2: number[] }>({
     name: 'mass-defect', title: ['质量亏损：少掉的质量变成能量', 'Mass defect: the missing mass is energy'], course: 'modern physics',
-    cue: /质量亏损|结合能|(?:核|氘|氚|轻核|恒星).{0,4}聚变|聚变.{0,6}(?:能|反应)|核(?:反应|能).{0,10}(?:释放|能量)|质能方程|E\s*=\s*mc|mass defect|binding energy|nuclear (?:fusion|fission)|fusion (?:of|reaction|reactor).{0,16}(?:nucle|hydrogen|deuter|helium)|mass[- –]energy/i,
+    cue: /质量亏损|结合能|聚变|核(?:反应|能).{0,10}(?:释放|能量)|质能方程|E\s*=\s*mc|mass defect|binding energy|nuclear (?:fusion|fission)|fusion (?:of|reaction|reactor).{0,16}(?:nucle|hydrogen|deuter|helium)|mass[- –]energy/i,
     shows: 'the nuclei going in and the ones coming out on a balance: the products are lighter, and the missing mass times c² is the energy set free',
     inputs: { before: { value: ['²H', '³H'], most: 3, is: 'what goes in' }, m1: { value: [2.014102, 3.016049], most: 3, is: 'their masses in u' }, after: { value: ['⁴He', 'n'], most: 4, is: 'what comes out' }, m2: { value: [4.002602, 1.008665], most: 4, is: 'their masses in u' } }, end: 2,
     check: ({ before, after, m1, m2 }) => (before.length !== m1.length || after.length !== m2.length ? 'every nucleus needs its mass' : m1.concat(m2).some((v) => v < 0) ? 'masses are positive' : undefined),

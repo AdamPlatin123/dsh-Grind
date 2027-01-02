@@ -44,7 +44,7 @@ export const ELECTRONS: readonly Material[] = [
   }),
   material<{ how: string; base: string; X: string; left: string[]; right: string[] }>({
     name: 'lose-to-alkene', title: ['消除：E2 一步走完，E1 分两步', 'E1 and E2'], course: 'organic chemistry',
-    cue: /(?<![A-Za-z])E\s*[12₁₂](?!\d)|消除反应|(?:β|贝塔)[-–]?(?:消除|氢)|反式共平面|札依采夫|扎伊采夫|elimination(?: reaction)?|\bE[12]\b|zaitsev|saytzeff|anti-?periplanar/i,
+    cue: /(?<![A-Za-z])E\s*[12₁₂]\s*(?:反应|消除|机理|历程)|消除反应|(?:β|贝塔)[-–]?(?:消除|氢)|反式共平面|札依采夫|扎伊采夫|elimination(?: reaction)?|\bE[12] (?:reaction|elimination|mechanism|and E2|vs)|zaitsev|saytzeff|anti-?periplanar/i,
     shows: 'H on one carbon, a leaving group on the next. E2: base, H, double bond and leaving group all move at once, H and X on opposite sides. E1: X leaves first, then H goes',
     inputs: { how: { value: 'E2', pick: ['E2', 'E1'] }, base: { value: 'OH⁻', is: 'the base', opt: true, unsaid: (v) => (v.how === 'E1' ? 'H₂O' : 'OH⁻') }, X: { value: 'Br', is: 'the group that leaves' }, left: { value: ['CH₃', 'H'], most: 2, is: 'the two other groups on the carbon that loses H' }, right: { value: ['CH₃', 'CH₃'], most: 2, is: 'the two other groups on the carbon that loses X' } }, end: ({ how }) => (how === 'E2' ? 2 : 3),
     check: ({ left, right }) => (left.length === 2 && right.length === 2 ? undefined : 'left and right need two groups each'),

@@ -31,7 +31,7 @@ export const DEEP: readonly Material[] = [
   }),
   material<{ layers: number; d: number; heads: number; part: string }>({
     name: 'transformer-stack', title: ['Transformer 从下到上一共几步', 'The Transformer from bottom to top'], course: 'machine learning',
-    cue: /\bTransformer\b.{0,8}(?:整体|结构|架构|一层|模块)?|编码器.{0,4}解码器|残差连接|transformer (?:block|stack|architecture)|encoder[- ]decoder|residual connection/i,
+    cue: /\bTransformers?\b|编码器.{0,4}解码器|残差连接|transformer (?:block|stack|architecture)|encoder[- ]decoder|residual connection/i,
     shows: 'the blocks from words to probabilities, one per step: embedding with position, attention, add and normalise, feed forward, add and normalise, repeated, then softmax',
     inputs: { layers: num(6, 1, 96, ['叠几层', 'layers'], INT), d: num(512, 8, 16384, ['向量几维', 'width'], { step: 8 }), heads: num(8, 1, 128, ['几个头', 'heads'], INT), part: { value: 'decoder only', pick: ['decoder only', 'encoder'] } }, end: 5,
     check: ({ d, heads }) => (d % heads ? 'the width has to divide evenly among the heads' : undefined),

@@ -11,8 +11,10 @@ import { formulaOf, NAMED, splitRun } from './stretch.js'
 const EQUALS = /[=≈≤≥≠∝]/
 /** 后面跟着数字就是下标的希腊字母。π2 是 π 乘 2，Δ1、Σ1 也不是一个量。 */
 const GREEK = '[αβγδεζηθκλμνξρστφχψωϕΦΨ]'
+/** 图纸上的直径：`φ30`、`φ6 mm`、`φ8H7`、`7×φ6`。`φ12=φ1−φ2` 是相位，不算。 */
+const DIAMETER = '(?<![=≈+−-]\\s*)[φϕΦ](?:\\d{2,}(?!\\s*[=≈+−-])|\\d(?=\\s?mm|[HhGgFfKkJjNnPp]\\d))|(?<=\\d\\s?[×x]\\s?)[φϕΦ]\\d'
 /** `μ0`、`σ0²`、`α2β2`、`β1x`。`TGF-β1` 是名字，`β1,4` 是糖苷键的位置，`α0.05` 的 0.05 不是编号。 */
-const NUMBERED = new RegExp(`(?<![a-zA-Zα-ωΑ-Ω\\d_\\\\^]|[a-zA-Z]-)(?:${GREEK}[\\u0302\\u0304]?\\d{1,2}(?!\\d|[.,→]\\d|-\\d)[²³]?)+(?:[a-zA-Z](?![a-zA-Z\\d]))?`, 'g')
+const NUMBERED = new RegExp(`(?<![a-zA-Zα-ωΑ-Ω\\d_\\\\^]|[a-zA-Z]-)(?!${DIAMETER})(?:${GREEK}[\\u0302\\u0304]?\\d{1,2}(?!\\d|[.,→]\\d|-\\d)[²³]?)+(?:[a-zA-Z](?![a-zA-Z\\d]))?`, 'g')
 const GREEK_DIGIT = new RegExp(`(${GREEK}[\\u0302\\u0304]?)(\\d{1,2})`, 'g')
 
 const SMALL = '₀₁₂₃₄₅₆₇₈₉₊₋₌ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'

@@ -81,7 +81,7 @@ export const EARTH: readonly Material[] = [
   }),
   material<{ events: string[] }>({
     name: 'rock-record', title: ['地层的先后：这段历史怎么读', 'Reading the order of rock layers'], course: 'earth and sky',
-    cue: /地层.{0,8}(?:先后|顺序|新老|层序)|(?:角度)?不整合|(?:切割|侵入|层序)(?:律|关系)|侵入岩|地质(?:年代|历史|剖面)|superposition|unconformity|cross[- ]cutting|relative (?:age|dating)|geologic(?:al)? (?:history|time|cross)|strata/i,
+    cue: /地层.{0,8}(?:先后|顺序|新老|层序)|(?:角度)?不整合|(?:切割|侵入|层序)(?:律|关系)|侵入岩|地质(?:年代|历史|剖面)|superposition|unconformity|cross[- ]cutting|relative (?:age|dating)|geologic(?:al)? (?:history|time|cross)|strata|地层(?:剖面|柱状|图|学)/i,
     shows: 'the ground built up event by event: layers laid down, tilted, worn flat, covered again, cut by a dyke or a fault. Whatever cuts is younger than what it cuts',
     inputs: { events: { value: ['layer 砂岩', 'layer 页岩', 'layer 石灰岩', 'tilt 18', 'erode', 'layer 砾岩', 'dyke 花岗岩'], en: ['layer sandstone', 'layer shale', 'layer limestone', 'tilt 18', 'erode', 'layer conglomerate', 'dyke granite'], most: 10, is: 'what happened, oldest first: "layer NAME", "tilt 18" in degrees, "erode", "dyke NAME", "fault 0.8"' } }, end: ({ events }) => events.length - 1,
     check: ({ events }) => { const got = history(events); return typeof got === 'string' ? got : undefined },
