@@ -1,6 +1,6 @@
 /** 把讲过的步子叠成画面：每样东西身上带着后来加给它的圈、数值和位置。纯函数，退回上一步就是少叠一步。 */
 import type {
-  Action, Chalk, Revise, AdjustAction, AreaAction, AskAction, AskFollowAttempt, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
+  Action, Chalk, Circled, Revise, AdjustAction, AreaAction, AskAction, AskFollowAttempt, BarsAction, BraceAction, CircuitAction, ClipAction, CrossAction, CurveAction, DeriveAction, DiagramAction, ExamAction, FillAction, GrowAction, LightAction, MarkAction,
   MoleculeAction, Rewire, Schematic, PageAction, PictureAction, PlaneAction, PlotAction, PointAction, PhysicsAction, TuneAction, RayAction, SceneAction, SendAction, SetAction, Segment, TableAction, TermAction, TimelineAction, TransformAction, VectorAction, VersusAction, WriteAction,
 } from '../../model/lecture/types.js'
 import { FIGURES, SHEETS } from './views/piles.js'
@@ -53,9 +53,21 @@ type Made =
   | { readonly kind: 'said'; readonly beat: number; readonly action: { readonly type: 'said'; readonly text: string } }
   | { readonly kind: 'ask'; readonly beat: number; readonly action: AskAction; readonly segmentId: string; readonly reply: string | null | undefined; readonly fixBypassed?: boolean | undefined; readonly followup?: AskFollowAttempt | undefined }
 
+/** 这份回答对应的学习者提问：原话和（若有）圈住的地方。 */
+export interface AskedHand { readonly question?: string | undefined; readonly circled?: Circled | undefined }
 /** 连在一起的一组东西：一段课，或者插在中间的一次回答。 */
 /** `instant`：选完一项，导师马上接着说的那句，不写板书，把话留在板上。 */
-export interface Group { readonly key: string; readonly beat: number; readonly instant?: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly correction: boolean; readonly items: Item[] }
+export interface Group { readonly key: string; readonly beat: number; readonly instant?: string; readonly segmentId: string; readonly kind: 'lesson' | 'answer'; readonly title: string; readonly heading: boolean; readonly correction: boolean; readonly asked?: readonly AskedHand[] | undefined; readonly items: Item[] }
+
+function askedOf({ kind, instant, answeredHands, question, circled }: Segment): readonly AskedHand[] | undefined {
+  if (kind !== 'answer' || instant) return undefined
+  const raw = answeredHands?.length ? answeredHands.map(({ question: q, asked }) => ({ question: q, circled: asked })) : [{ question, circled }]
+  const list = raw.flatMap(({ question: q, circled: spot }) => {
+    const text = q?.trim() || undefined
+    return text || spot ? [{ ...(text ? { question: text } : {}), ...(spot ? { circled: spot } : {}) }] : []
+  })
+  return list.length > 0 ? list : undefined
+}
 
 /** 这一样东西的编号；提问的卡片没有编号。 */
 export const idOf = ({ action }: Item): string | undefined => ('id' in action ? action.id : undefined)
@@ -230,7 +242,8 @@ function board(restore?: (segment: Segment) => Map<string, Item>, narrow = false
     const key = side ? base + ':v' : base
     let group = groups.at(-1)
     if (group?.segmentId !== segment.id) {
-      group = { key: base, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, items: [] }
+      const asked = askedOf(segment)
+      group = { key: base, beat, ...(segment.instant ? { instant: segment.steps.map(({ say }) => say).join(' ') } : {}), segmentId: segment.id, kind: segment.kind, title: segment.title, heading: !titled.has(segment.id), correction: segment.correction === true, ...(asked ? { asked } : {}), items: [] }
       titled.add(segment.id)
       groups.push(group)
       const visible = segment.frame ? branch(segment) ?? latest : latest

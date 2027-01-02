@@ -28,7 +28,7 @@ export const ringsOn = (rings: readonly Ring[], at: string | undefined): Ring[] 
   return part ? [{ ...ring, circled: { ...ring.circled, ...part }, raw: undefined, tag: undefined, note: undefined, extra: true }] : []
 })
 
-const idOf = ({ at, spots, more = [] }: Circled): string => [at, ...spots, ...more.flatMap((one) => [one.at, ...one.spots])].join('|')
+export const ringIdOf = ({ at, spots, more = [] }: Circled): string => [at, ...spots, ...more.flatMap((one) => [one.at, ...one.spots])].join('|')
 /**
  * 该画哪几个圈：刚圈的、问出去还在等的、已经在板上回答过的。同一处只画一个，从圈好到答完都是它。
  * `running`：导师还在忙。它停下来却没在板上回答，圈就不再装作有人在看。
@@ -36,9 +36,13 @@ const idOf = ({ at, spots, more = [] }: Circled): string => [at, ...spots, ...mo
 export function ringsOf({ lecture, segments }: LectureView, view: PlayerView, picked: Picked | null, sent: boolean, running: boolean): Ring[] {
   const shown = new Set(view.beats.map(({ segment }) => segment.id))
   const rings = new Map<string, Ring>()
-  for (const { id, circled } of segments) if (circled && (shown.has(id) || view.phase === 'interrupted')) rings.set(idOf(circled), { id: idOf(circled), circled, thinking: false, answer: shown.has(id) ? id : undefined })
-  if (lecture.asked && running) rings.set(idOf(lecture.asked), { id: idOf(lecture.asked), circled: lecture.asked, thinking: true })
-  if (picked) rings.set(idOf(picked.circled), { id: idOf(picked.circled), circled: picked.circled, raw: picked.raw, thinking: sent })
+  for (const { id, circled, answeredHands } of segments) {
+    if (!shown.has(id) && view.phase !== 'interrupted') continue
+    const spots = answeredHands?.length ? answeredHands.flatMap(({ asked }) => (asked ? [asked] : [])) : circled ? [circled] : []
+    for (const spot of spots) rings.set(ringIdOf(spot), { id: ringIdOf(spot), circled: spot, thinking: false, answer: shown.has(id) ? id : undefined })
+  }
+  if (lecture.asked && running) rings.set(ringIdOf(lecture.asked), { id: ringIdOf(lecture.asked), circled: lecture.asked, thinking: true })
+  if (picked) rings.set(ringIdOf(picked.circled), { id: ringIdOf(picked.circled), circled: picked.circled, raw: picked.raw, thinking: sent })
   return [...rings.values()]
 }
 
