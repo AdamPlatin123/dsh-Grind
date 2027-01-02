@@ -14,6 +14,13 @@ const compare = (say: string, rows = water) => wrongWork([{ say, do: table(rows)
 const claim = '只有流量变小，其余全变大。'
 
 describe('核对当步的前后对照表', () => {
+  it('并排看全表，点名那一行，又明确说了另外几行。换列序也无法自洽', () => {
+    const rows = [['', '双泵运行', '单泵运行'], ...water.slice(1)]
+    const text = '四个量放到一起看：只有流量那一行变小，另外三行都变大了。泵功率就是 $240$ 瓦。'
+    expect(compare(text,rows)).toHaveLength(1)
+    expect(compare('判断对错：'+text,rows)).toEqual([])
+    expect(compare('假如把'+text,rows)).toEqual([])
+  })
   it('排他断言漏掉第二个变小的量，指明具体反例，保留原表和步号', () => {
     const steps = [{ say: '读数。' }, { say: claim, do: table() }]
     const saved = JSON.stringify(steps)

@@ -69,13 +69,16 @@ function covers(subject: string, size: number, rest: boolean) {
 function contrary(say: string, rows: Row[]): Row[] | undefined {
   const full = plainMath(say).trim().replace(/[。.!！]$/, '')
   const sentences = full.split(/。|\.\s+/).map(s => s.trim())
+  const intro = sentences.length <= 2 && sentences[0]?.match(/^([^：:]{1,30}(?:看|对照|对比|比较))[：:]\s*(.+)$/)
   const middle = sentences.length === 3
   if (middle && [sentences[0]!, sentences[2]!].some(s => !s || uncertain.test(s) || trend(s))) return
-  const text = (middle ? sentences[1]! : full).replace(/^(?:看表|从表中可以看出|从原条件到新条件)[，,：:]\s*/, '').replace(/^表[中里]的?/, '')
+  if (intro && (uncertain.test(full) || /[不没否并假猜别“「]/.test(intro[1]!) || trend(sentences[1] ?? ''))) return
+  const claim = intro ? intro[2]! : middle ? sentences[1]! : full
+  const text = claim.replace(/^(?:看表|从表中可以看出|从原条件到新条件)[，,：:]\s*/, '').replace(/^表[中里]的?/, '')
   const parts = text.split(/\s*(?:[，,、；;。]|\.\s+)\s*/)
   if (parts.length > 2) return
   const first = trend(parts[0]!), rest = parts[1] && trend(parts[1])
-  if ((parts.length === 2 || middle) && !rest) return
+  if ((parts.length === 2 || middle || intro) && !rest) return
   if (!first) {
     const except = /^除了?(.+?)(?:以?外)?$/.exec(parts[0]!)?.[1]?.trim()
     if (!rest || !rows.some(r => r.name === except) || !covers(rest.subject, rows.length - 1, true)) return
@@ -86,7 +89,8 @@ function contrary(say: string, rows: Row[]): Row[] | undefined {
   const only = /^(只有|仅有|恰好有|刚好有|only |exactly )(.+)$/i.exec(subject)
   if (!only) return
   const target = only[2]!.trim()
-  const named = /^(?:只有|仅有|only )$/i.test(only[1]!) ? rows.find(r => r.name === target) : undefined
+  const named = /^(?:只有|仅有|only )$/i.test(only[1]!) ? rows.find(r => r.name === target)
+    ?? rows.find(r => r.name === target.replace(/[这那]一[行项]$/, '')) : undefined
   const n = named ? 1 : count(target)
   if (!n || n > rows.length || (rest && (rest.direction === direction || !covers(rest.subject, rows.length - n, true)))) return
   if (named) return named.direction === -direction ? [named] : rows.filter(r => r !== named && r.direction === direction).slice(0, 1)
