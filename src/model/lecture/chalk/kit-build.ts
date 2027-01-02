@@ -4,6 +4,7 @@
  */
 import { filled, formula, shown } from './kit-expr.js'
 import { fitted, widened } from './kit-fit.js'
+import { aligned, anchorsOf, type Anchors } from './kit-line.js'
 import { materialLine, materialOf, materials } from './kit-shelf.js'
 import { has, type Given, type Input, type Say, type Value } from './kit-types.js'
 import type { Chalk, Field, Knob, Part } from './types.js'
@@ -21,9 +22,9 @@ export type Mark = Base & (
   | { k: 'force'; a: Pt; on?: string | undefined; size: number; angle: number; text: string; dash: boolean }
   | { k: 'dot'; a: Pt; hollow: boolean; move: readonly string[] }
   | { k: 'oval'; a: Pt; rx: number; ry: number; fill: boolean; dash: boolean }
-  | { k: 'box'; a: Pt; w?: number | undefined; h?: number | undefined; text: string; note: string; fill: boolean; dash: boolean; square: boolean }
+  | { k: 'box'; a: Pt; w?: number | undefined; h?: number | undefined; text: string; note: string; fill: boolean; dash: boolean; square: boolean; cell?: boolean }
   | { k: 'label'; a: Pt; text: string; side?: Side | undefined; big: boolean }
-  | { k: 'dim'; a: Pt; b: Pt; text: string }
+  | { k: 'dim'; a: Pt; b: Pt; text: string; from?: string | undefined; to?: string | undefined; side?: Side | undefined }
   | { k: 'thing'; a: Pt; what: string; size: number; text: string })
 /** `minor`：不动它也讲得通的条件，收起来，不堆在图下面。 */
 export interface Dial extends Knob { readonly of?: string | undefined; readonly minor?: boolean | undefined }
@@ -52,6 +53,7 @@ export class Kit {
   private at = 0
   private end = 0
   private readonly fixed = new Set<string>()
+  private anchors?: Anchors
   readonly secrets = new Set<string>()
 
   /** `cover`：还没讲到的几个读数，连图上用到它们的字一起写成「?」。 */
@@ -255,7 +257,7 @@ export class Kit {
         if (out.length > 600) wrong('too many objects at once: repeat fewer')
       }
     }
-    return out
+    return aligned(out, frames, this.anchors ??= anchorsOf(out, frames), wrong)
   }
   private loops(scope: string, part: Part): ReadonlyMap<string, number>[] {
     if (part.each === undefined) return [new Map()]
@@ -325,20 +327,26 @@ export class Kit {
         const values = listOf(part.values), a = pt('x', 'y', { x: 0, y: 0 }), hot = new Set(listOf(part.hot).map(Number))
         if (!values.length) wrong(`${part.id} needs values`)
         return values.flatMap((value, i): Mark[] => [
-          { ...base, id: `${id}.${i}`, k: 'box', tone: hot.has(i) ? 'hot' : tone, a: { x: a.x + i, y: a.y }, w: 1, h: 1, text: this.words(scope, String(value), loop, part.id).replace(/^_$/, ''), note: '', fill: hot.has(i) || fill, dash, square: true },
+          { ...base, id: `${id}.${i}`, k: 'box', tone: hot.has(i) ? 'hot' : tone, a: { x: a.x + i, y: a.y }, w: 1, h: 1, cell: true, text: this.words(scope, String(value), loop, part.id).replace(/^_$/, ''), note: '', fill: hot.has(i) || fill, dash, square: true },
           ...(part.index === true ? [{ ...base, id: `${id}#${i}`, k: 'label' as const, tone: 'muted' as const, a: { x: a.x + i, y: a.y - 0.5 }, text: String(i), side: 'below' as const, big: false }] : []),
         ]).concat(text ? [{ ...base, id: `${id}~`, k: 'label', a: { x: a.x - 0.5, y: a.y }, text, side: 'left', big: false }] : [])
       }
       case 'text': return text ? [{ ...base, k: 'label', a: pt('x', 'y'), text, side: side ?? 'center', big: part.big === true }] : wrong(`${part.id} needs text`)
-      case 'dim': return [{ ...base, k: 'dim', a: pt('x', 'y'), b: pt('x2', 'y2'), text }]
+      case 'dim': {
+        const [from, to] = [part.from, part.to].map((one) => (one === undefined ? undefined : this.named(scope, String(one), loop)))
+        return from || to ? [{ ...base, k: 'dim', a: { x: 0, y: 0 }, b: { x: 1, y: 0 }, text, from: from ?? to, to: to ?? from, side }] : [{ ...base, k: 'dim', a: pt('x', 'y'), b: pt('x2', 'y2'), text }]
+      }
       case 'thing': return [{ ...base, k: 'thing', a: pt('x', 'y'), what: String(part.what ?? ''), size: n('size', 1.4), text }]
       default: return wrong(`"${part.kind}" is not a part of kit`)
     }
   }
 
+  /** `n{i+1}` 指循环里的某一个。 */
+  private named(scope: string, name: string, loop: ReadonlyMap<string, number>): string {
+    return name.replace(/\{([^{}]+)\}/g, (_, source: string) => String(Math.round(this.value(scope, source, loop, name))))
+  }
   private find(scope: string, name: string, loop: ReadonlyMap<string, number>): { at: Pt; id: string } | undefined {
-    // `n{i+1}` 指循环里的某一个
-    const real = name.replace(/\{([^{}]+)\}/g, (_, source: string) => String(Math.round(this.value(scope, source, loop, name))))
+    const real = this.named(scope, name, loop)
     const [home, rest] = real.includes('.') && this.scopes.has(real.split('.')[0]!) ? [real.split('.')[0]!, real.slice(real.indexOf('.') + 1)] : [scope, real]
     for (const part of this.scopes.get(home)?.parts ?? []) {
       if (part.x === undefined && part.kind !== 'cells') continue
