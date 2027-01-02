@@ -6,6 +6,7 @@ import { struck } from '../../src/model/text.js'
 import { bothNames, tex } from '../../src/client/ui/tex.js'
 import { cueOf } from '../../src/client/lecture/playing.js'
 import { readTex } from '../../src/model/lecture/aloud.js'
+import { braceFractions } from '../../src/model/lecture/tokens.js'
 import { aloudOf, linesOf, mended, plainSay, sayProblem, shownOf } from '../../src/model/lecture/said.js'
 import { numberOf } from '../../src/model/lecture/symbols.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
@@ -69,6 +70,11 @@ describe('现在的课：导师写公式，程序念成话', () => {
     ['(t + \\Delta t)^2 - t^2', 't 加 delta t，整体的平方，减 t 的平方', 't plus delta t, all squared, minus t squared'],
     ['\\frac{\\Delta y}{\\Delta x}', 'delta y 除以 delta x', 'delta y over delta x'],
     ['\\frac{1}{2}', '2 分之 1', '1 over 2'],
+    ['\\frac12', '2 分之 1', '1 over 2'],
+    ['\\frac{x}23', '2 分之 x 3', 'x over 2 3'],
+    ['\\frac{12}34', '3 分之 12 4', '12 over 3 4'],
+    ['\\begin{matrix}1\\\\frac12\\end{matrix}', '1，frac 12', '1, frac 12'],
+    ['\\begin{matrix}1\\\\\\frac12\\end{matrix}', '1，2 分之 1', '1, 1 over 2'],
     ['\\frac{x^2 - 1}{x - 1}', '分子是 x 的平方减 1，分母是 x 减 1', 'x squared minus 1, all over x minus 1'],
     ['\\sqrt{x^2 + y^2} \\ge 0', '根号下 x 的平方加 y 的平方大于等于 0', 'the square root of x squared plus y squared is at least 0'],
     ["f'(x) = 2x", 'f 撇 x 等于二 x', 'f prime of x equals 2 x'],
@@ -84,6 +90,39 @@ describe('现在的课：导师写公式，程序念成话', () => {
 
   it('不认得的、没写完的也不报错，反斜杠和花括号不念出来', () => {
     for (const tex of ['\\foo{x}', '\\frac{1}', 'x^', '(1, 2', '1)', '\\begin{pmatrix} 1', '\\left( x \\right.', '{{x}', '\\sqrt', '', '\\\\', '\\text{若 } x > 0', '\\overset{a}{b}']) expect(readTex(tex, true)).not.toMatch(/[\\{}$]/)
+  })
+
+  it('省略花括号的分数紧跟小数、带分数或单位时与写全花括号一致', () => {
+    expect([readTex('\\sfrac12', true), readTex('\\sfrac12', false)]).toEqual(['2 分之 1', '1 over 2'])
+    expect(braceFractions('{\\frac{1}}2')).toBe('{\\frac{1}}2')
+    for (const [short, full] of [
+      ['\\frac{t}31.5x', '\\frac{t}{3}1.5x'],
+      ['\\frac341.5x', '\\frac{3}{4}1.5x'],
+      ['\\frac1\\frac23', '\\frac{1}{\\frac{2}{3}}'],
+      ['\\frac\\frac1234', '\\frac{\\frac{1}{2}}{3}4'],
+      ['\\frac\\frac123,000', '\\frac{\\frac{1}{2}}{3},000'],
+      ['\\frac{1+2\\frac12}3', '\\frac{1+2\\frac{1}{2}}{3}'],
+      ['\\frac{\\frac{x}2,000+y}3', '\\frac{\\frac{x}{2},000+y}{3}'],
+      ['2\\frac12', '2\\frac{1}{2}'],
+      ['2\\frac{ 1 }23', '2\\frac{ 1 }{2}3'],
+      ['\\frac{x}2,000', '\\frac{x}{2},000'],
+      ['\\frac{a^{b^{2}}}2,000', '\\frac{a^{b^{2}}}{2},000'],
+      ['\\frac{\\{1\\}}23', '\\frac{\\{1\\}}{2}3'],
+      ['\\frac12\\text{ m}', '\\frac{1}{2}\\text{ m}'],
+    ] as const) {
+      for (const zh of [true, false]) expect(readTex(short, zh), `${short} zh=${zh}`).toBe(readTex(full, zh))
+    }
+    for (const [tex, zh] of [
+      ['\\frac\\alpha 2 kg', '2 分之 alpha 千克'],
+      ['\\frac\\alpha 2 mol', '2 分之 alpha 摩尔'],
+      ['\\frac\\alpha 2\\text{ m}', '2 分之 alpha 米'],
+      ['\\frac{\\sqrt{2}}2\\text{ m}', '2 分之根号 2 米'],
+      ['\\frac{\\text{a}}2 kg', '2 分之 a 千克'],
+      ['\\frac\\alpha 2 k\\Omega', '2 分之 alpha 千欧'],
+      ['\\frac\\alpha 2\\,\\mu mol', '2 分之 alpha 微摩尔'],
+    ] as const) {
+      expect(readTex(tex, true), tex).toBe(zh)
+    }
   })
 
   it('整句：字幕原样，配音没有记号，公式里的点和逗号不断句', () => {

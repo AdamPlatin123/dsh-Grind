@@ -99,9 +99,35 @@ function inText(text: string, before: string | undefined): string {
 }
 
 const FORMULA = /(\$(?!\s)[^$\r\n]*[^$\s]\$(?!\d))/
+/** 末尾是否是合法分数（含嵌套花括号与单记号分子），用于识别紧跟其后的中文单位。 */
+function endsWithFraction(tex: string): boolean {
+  let i = tex.length
+  const oddSlashes = (before: number): boolean => { let n = 0; for (let k = before; k >= 0 && tex[k] === '\\'; k -= 1) n += 1; return n % 2 === 1 }
+  const skipArg = (): boolean => {
+    while (i > 0 && /\s/.test(tex[i - 1]!)) i -= 1
+    if (i <= 0) return false
+    if (tex[i - 1] === '}') {
+      for (let depth = 0; i > 0;) {
+        i -= 1
+        if (oddSlashes(i - 1)) continue
+        if (tex[i] === '}') depth += 1
+        else if (tex[i] === '{' && --depth === 0) return true
+      }
+      return false
+    }
+    const cmd = /\\[a-zA-Z]+$/.exec(tex.slice(0, i))
+    if (cmd && !oddSlashes(i - cmd[0].length - 1)) { i -= cmd[0].length; return true }
+    if (/[a-zA-Z\d]/.test(tex[i - 1]!)) { i -= 1; return true }
+    return false
+  }
+  if (!skipArg() || !skipArg()) return false
+  while (i > 0 && /\s/.test(tex[i - 1]!)) i -= 1
+  const head = /\\[dtcs]?frac$/.exec(tex.slice(0, i))
+  return head !== null && !oddSlashes(i - head[0].length - 1)
+}
 /** 公式末尾的那个数：「$5$ mL」「$5 \times 10^{-3}$ mol」。`x_1` 的 1 不是。 */
 const lastNumber = (tex: string): string | undefined => /(?<![a-zA-Z_\d.][\d.]*|_\{)(\d[\d.]*)(?:\s*\^\s*(?:\{\s*[-−]?\d+\s*\}|\d))?\s*$/.exec(tex)?.[1]
-  ?? (/\\[dt]?frac\s*(?:\{[^{}]*\}\s*){2}$/.test(tex) ? '1' : undefined)
+  ?? (tex.includes('frac') && endsWithFraction(tex) ? '1' : undefined)
 
 /** 一句中文里，写在公式外面的单位。公式里的由 `unitsInTex` 换。 */
 export const unitsInText = (say: string): string => say.split(FORMULA).map((piece, i, all) =>
@@ -116,13 +142,17 @@ const flat = (tex: string): string => alike(tex.replace(/\\(?:cdot|mu|Omega|circ
   .replace(new RegExp(WRAP, 'g'), (all) => all.slice(all.indexOf('{') + 1, -1)).replace(new RegExp(`${SPACE}+`, 'g'), ' ')
   .replace(/\^\s*\{\s*([^{}]*?)\s*\}/g, '^$1').replace(/−/g, '-').replace(/\^°/g, '°')).replace(/\s*([·/()^°])\s*/g, '$1').trim().replace(/ +/g, '·')
 
-const BARE = new RegExp(`(?<=(?<![a-zA-Z_\\d.}]|_\\{)\\d[\\d.]*)(${SPACE}*)(${UNIT})(?![a-zA-Z\\d_({\\\\^])`, 'g')
+const TAIL_SPACE = new RegExp(`${SPACE}+$`)
+const BARE = new RegExp(`(?:(?<=(?<![a-zA-Z_\\d.}]|_\\{)\\d[\\d.]*)|(?<=\\}))(${SPACE}*)(${UNIT})(?![a-zA-Z\\d_({\\\\^])`, 'g')
+const afterQty = (front: string): boolean => !front.endsWith('}') || (front.includes('frac') && endsWithFraction(front))
 
 /** 公式里的单位换成 `\text{毫摩尔}`。下标里的不动：`v_{\text{cm}}` 是质心的速度。 */
 export function unitsInTex(tex: string): string {
   const written = tex.replace(/\{\s*\\rm\s+([^{}]*)\}/g, '\\mathrm{$1}').replace(/\\rm\s*(?=\{)/g, '\\mathrm')
-    .replace(/(?<=\d(?:\s|\\[ ,;:]|~)*)([kM])\s*\\Omega(?![a-zA-Z])/g, '\\text{$1Ω}')
-    .replace(/(?<=\d(?:\\[ ,;:]|~)\s*)\\mu\s*(mol|[msgLAF])(?![a-zA-Z_])/g, '\\text{μ$1}')
+    .replace(/(?<=(?:\d|\})(?:\s|\\[ ,;:]|~)*)([kM])\s*\\Omega(?![a-zA-Z])/g, (all, p: string, at: number, whole: string) =>
+      (afterQty(whole.slice(0, at).replace(TAIL_SPACE, '')) ? `\\text{${p}Ω}` : all))
+    .replace(/(?<=(?:\d|\})(?:\\[ ,;:]|~)\s*)\\mu\s*(mol|[msgLAF])(?![a-zA-Z_])/g, (all, u: string, at: number, whole: string) =>
+      (afterQty(whole.slice(0, at).replace(TAIL_SPACE, '')) ? `\\text{μ${u}}` : all))
     .replace(/\\[dt]?frac\s*\{\s*(\\(?:text|mathrm)\s*\{[^{}]*\})\s*\}\s*\{\s*(\\(?:text|mathrm)\s*\{[^{}]*\})\s*\}/g, (all, top: string, bottom: string) => {
       const unit = `${flat(top)}/${flat(bottom)}`
       return WHOLE.test(unit) && sureness(unit) === 'sure' ? `\\text{${unit}}` : all
@@ -130,8 +160,8 @@ export function unitsInTex(tex: string): string {
     // `\text{18 g/mol}`：数放到外面来
     .replace(/(\\(?:text|mathrm)\s*\{)\s*(\d[\d.]*\s*)(?=[a-zA-Zμ°\\])/g, '$2$1')
     // 没包起来直接写的 `3 mmol`。`2 mg`、`2 nm` 可能是几个字母相乘
-    .split(new RegExp(`(${WRAP})`)).map((piece, i) => (i % 2 === 1 ? piece : piece.replace(BARE, (all, space: string, unit: string) =>
-      (sureness(unit) === 'sure' && (space !== '' || /^[a-zA-Z]{3}/.test(unit)) ? `${space}\\text{${unit}}` : all)))).join('')
+    .split(new RegExp(`(${WRAP})`)).map((piece, i, pieces) => (i % 2 === 1 ? piece : piece.replace(BARE, (all, space: string, unit: string, at: number, whole: string) =>
+      (sureness(unit) === 'sure' && (space !== '' || /^[a-zA-Z]{3}/.test(unit)) && (whole[at - 1] !== '}' || afterQty(pieces.slice(0, i).join('') + whole.slice(0, at))) ? `${space}\\text{${unit}}` : all)))).join('')
   const reacting = /\\(?:long)?(?:right|left)arrow|\\to(?![a-zA-Z])|\\rightleftharpoons|→|⇌/.test(written)
   let out = ''
   for (let at = 0; at < written.length;) {

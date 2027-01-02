@@ -10,7 +10,7 @@ import { joinTex } from './numbers.js'
 import { reworded } from './reword.js'
 import { arrowOf, bigOf, callable, coverOf, given, heavy, inChinese, intervalOf, isCapital, joined, measureOf, mixed, multiplied, placesOf, powerOf, rowsOf, similarOf, simple, sizeOf, tidy, times, type Item } from './phrase.js'
 import { ARROWS, CAPS, DOTS, EXTREMES, FUNCTIONS, GREEK, INTEGRALS, LIMITS, MEASURES, NAMES, OPENERS, OPERATORS, RELATIONS, SIGNS, SUMS, UNSEEN, WRAPPERS, type Pair } from './signs.js'
-import { isSkipped, tokensOf, WORDS } from './tokens.js'
+import { braceFractions, isSkipped, tokensOf, WORDS } from './tokens.js'
 import { asTex } from './typed.js'
 import { unitsInTex } from './units.js'
 
@@ -387,8 +387,7 @@ class Reader {
 
 /** 一条公式念出来是什么。`tex` 不带 $。`about`：导师这一段说的话，说不准的时候看它在讲什么。 */
 export function readTex(source: string, zh: boolean, about = ''): string {
-  // `\frac12` 是二分之一，不是 12
-  const tex = asTex(healed(source)).replace(/(\\[dtc]?frac)\s*(\d)/g, '$1{$2}').replace(/(\\[dtc]?frac\{\d\})\s*(\d)/g, '$1{$2}')
+  const tex = braceFractions(asTex(healed(source)))
   const whole = joinTex(tex)
   const written = reworded(zh ? unitsInTex(whole) : whole, zh, about).replace(CAPPED, (one) => { const [letter, cap] = one.normalize('NFD'); return `${DRAWN[cap!]}{${letter}}` })
   const reader = new Reader(tokensOf(written), zh ? 0 : 1, about)
