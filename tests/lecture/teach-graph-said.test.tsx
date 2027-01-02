@@ -18,6 +18,17 @@ const point: Revise = { type: 'revise', target: route.id, focus: ['hut', 'span',
 const line = '现在从雨亭出发，沿着箭头就能到栈桥。'
 const learner = '把栈桥指向雨亭的边反过来，其他连线保持不变。'
 
+it('举手问两边，老师在同一张静态图逐步解释相反方向', async () => {
+  const { resolveEdits } = await import('../../src/host/lecture/board-references.js')
+  const turns = resolveEdits([
+    { say: '这三个站点由单行道连接。', do: route },
+    { say: '现在把这条路倒过来。', do: { type:'revise', target: route.id, set:[{id:'span', from:'hut', to:'dock'}] } },
+    { say: '从栈桥出发，去不了雨亭。', do:{ ...point, focus:['dock','hall'] } },
+    { say: '从雨亭出发则相反，走到栈桥还能继续去书院。', do:point },
+  ], new Map(), new Set(), new Map(), '让这条路反过来。从栈桥还能去雨亭吗？从雨亭出发呢？')
+  expect(turns.steps[3]!.do).toMatchObject({ target: route.id, set: [{ id:'tour', start:'hut' }] })
+})
+
 function apply(scene: Chalk, delta: Revise) {
   const result = revise(scene, delta)
   if (!result.ok) throw Error(result.issues.join())

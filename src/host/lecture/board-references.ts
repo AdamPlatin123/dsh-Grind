@@ -3,6 +3,7 @@
 import {bindCue,type Cues} from './semantic-position.js'
 import { resolveSolidSlice } from '../../model/lecture/chalk/solid-said.js'
 import { spokenResistor } from '../../model/lecture/chalk/circuit-values.js'
+import { alignGraphStart } from '../../model/lecture/chalk/graph-said.js'
 import { noteElement, type Element } from '../../model/lecture/elements.js'
 import type { Rewire, Step } from '../../model/lecture/types.js'
 import type { Chalk, Part, Revise } from '../../model/lecture/chalk/types.js'
@@ -101,6 +102,11 @@ export function resolveEdits(steps:Step[],onBoard:ReadonlyMap<string,Element>,re
     if(a.type==='chalk'||a.type==='revise'){
       const old=a.type==='revise'?known.get(a.target):undefined
       const previous=old?.type==='chalk'?old:undefined
+      if(a.type==='revise'&&previous?.domain==='graph'){
+        const aligned=alignGraphStart(a,step.say,previous,learner)
+        if(aligned!==a)details.push('Step '+(index+1)+' moves the start marker to the named vertex "'+a.focus![0]+'". The edges are unchanged.')
+        a=aligned
+      }
       // After removing a branch, do not keep highlighting the previous
       // resistor when the teacher explicitly refers to a different survivor.
       if(a.type==='revise'&&previous?.domain==='circuit'&&a.drop?.length&&!a.focus&&!a.add&&!a.set&&!a.vars&&!a.compare){

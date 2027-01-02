@@ -18,7 +18,7 @@ function declares(text: string, names: string[], name: string) {
   const label = escape(name)
   const vertex = `(?:"${label}"|${label})`
   const lead = String.raw`(?:^|[,.;:。！!\n])\s*(?:(?:那么|现在|这次|这一回|这一步|接下来|然后|接着|再|先|我们|就|改|换|重新|now\b|then\b|we\b|let's\b)\s*){0,5}`
-  const depart = String.raw`(?:从|由)\s*(?:顶点|节点|结点)?\s*${vertex}\s*(?:出发|起步|开始)(?=\s*(?:[,.。;:！!]|$|以?后|沿|先|就|只|能|可|会|走|往|仍|还|再|顺|到))`
+  const depart = String.raw`(?:从|由)\s*(?:顶点|节点|结点)?\s*${vertex}\s*(?:出发|起步|开始)(?=\s*(?:[,.。;:！!]|$|以?后|沿|先|就|只|能|可|会|走|往|仍|还|再|顺|到|[则正却]?相反))`
   const choose = String.raw`(?:起点|源点|出发点|起始点)\s*(?:是|为|改[成为]|设为|换[成为]|在|[:=])\s*|start(?:ing)?\s+(?:at|from)\s+`
   const start = String.raw`(?:以\s*${vertex}\s*(?:作?为|作)起点|(?:${choose})${vertex})(?=\s*(?:[,.。;:！!]|$|\band\b))`
   const match = new RegExp(lead + `(?:${depart}|${start})`, 'iu').exec(text)
@@ -62,7 +62,13 @@ export function alignGraphStart(action: Revise, say: string, previous: Chalk, le
   if (action.title && origin.test(action.title) && !declares(cleanText(action.title), names, name)) return action
   if (learner) {
     const given = withoutEdgeEndpoints(cleanText(learner), names)
-    if ((origin.test(given) || endpoints(given, names).start) && !declares(given, names, name)) return action
+  if ((origin.test(given) || endpoints(given, names).start) && !declares(given, names, name)) {
+    // An interruption can ask about two origins in separate questions.
+    // Do not treat an endpoint in the first as a constraint on the second.
+    const questions = given.split(/[?？]/).slice(0, -1)
+    if (questions.length < 2 || /起点|必须|始终|只准|禁止|不要|不能改|固定/.test(given) ||
+        !questions.some(q => declares(q.trim().replace(/呢$/, ''), names, name))) return action
+  }
   }
   return { ...action, set: [{ ...update, id: walk.id, start: id }] }
 }
