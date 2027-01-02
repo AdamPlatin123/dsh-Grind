@@ -246,7 +246,7 @@ export class LecturePlayer {
     for (const fn of this.#frames) fn()
   }
 
-  dispose(): void { this.#hush(); this.#voice.cancelPrefetch?.(); this.#listeners.clear(); this.#frames.clear() }
+  dispose(): void { this.#hush(); this.#voice.cancelPrefetch?.(); this.#voice = silentVoice; this.#listeners.clear(); this.#frames.clear() }
 
   /** `keep`：后面已经上板的（插话的回答）留着，不收起来。 */
   #begin(index: number, keep = false): void {
