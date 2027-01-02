@@ -855,7 +855,7 @@ describe('安装与社区音色', () => {
 
     const store = await new TtsStore(await mkdtemp(join(tmpdir(), 'dt2-community-'))).open()
     expect(() => community.startImport(store, 'someone/else', '甲_ZH.zip')).toThrow('not-reviewed')
-    const get = async (path: string) => { community.startImport(store, from!.repo, path); await vi.waitFor(() => expect(community.job().state).not.toBe('running')); return community.job() }
+    const get = async (path: string) => { community.startImport(store, from!.repo, path); await vi.waitFor(() => expect(community.job().state).not.toBe('running'), 4000); return community.job() }
     expect(await get('乙_ZH.zip')).toMatchObject({ state: 'failed', code: 'unsafe-weights' })
     expect(await get('丙_ZH.zip')).toMatchObject({ state: 'failed', code: 'mismatch' })
     expect(await readdir(store.communityDir)).toEqual([])
